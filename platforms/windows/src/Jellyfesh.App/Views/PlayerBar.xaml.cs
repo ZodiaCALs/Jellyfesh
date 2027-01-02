@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
 using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
@@ -71,6 +72,8 @@ public sealed partial class PlayerBar : UserControl
                 BarLine.Highlight = Controls.LyricsLook.BarHighlight(Shell.Look);
             }
         };
+        SongMoves.Follow(Player, this, Art, Names);
+        Player.HeartPressed += given => Pop.Play(Heart, given);
         Loaded += (_, _) => bar.Show(true);
         Unloaded += (_, _) => bar.Show(false);
     }
@@ -80,7 +83,7 @@ public sealed partial class PlayerBar : UserControl
     public PlayerViewModel Player { get; }
 
     /// <summary>The artwork, where Now Playing's artwork grows from (a connected animation).</summary>
-    public UIElement ArtElement => Art;
+    public FrameworkElement ArtElement => Art;
 
     /// <summary>The person asked for Now Playing (and which panel).</summary>
     public event EventHandler<NowPlayingPanel>? OpenRequested;

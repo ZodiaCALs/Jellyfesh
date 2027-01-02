@@ -184,6 +184,9 @@ public sealed partial class DownloadsViewModel(ShellServices services) : PageVie
 
     public bool IsPaused => PausedText is not null;
 
+    /// <summary>The downloads are a slice of their own.</summary>
+    protected override LibraryParts Shows => LibraryParts.None;
+
     protected override Task LoadCoreAsync()
     {
         Apply(S.Hub.State.Downloads);

@@ -21,24 +21,6 @@
     xmlns:vm="using:Jellyfesh.ViewModels"
     NavigationCacheMode="Enabled">
 
-    <Page.Resources>
-        <Style x:Key="InlineListStyle" TargetType="ListView">
-            <Setter Property="SelectionMode" Value="None" />
-            <Setter Property="IsItemClickEnabled" Value="True" />
-            <Setter Property="ItemContainerStyle" Value="{StaticResource JfTrackRowStyle}" />
-            <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
-            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
-            <!-- No theme transitions of the rows' own: they show with the page (Styles/Controls.xaml, ADR-0045). -->
-            <Setter Property="ItemContainerTransitions">
-                <Setter.Value>
-                    <TransitionCollection>
-                        <ReorderThemeTransition />
-                    </TransitionCollection>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Page.Resources>
-
     <Grid Padding="{x:Bind Layout.PagePadding, Mode=OneWay}" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -60,7 +42,7 @@
                     AutomationProperties.Name="Search"
                     th:Corners.Fit="True"
                     CornerRadius="{th:Token Key=Radius.Full, Kind=Corner}"
-                    FontSize="16"
+                    FontSize="{ThemeResource JfType16}"
                     KeyDown="OnBoxKeyDown"
                     PlaceholderText="Songs, albums and artists"
                     Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -90,32 +72,32 @@
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:SearchTabItem">
-                            <controls:SidebarItem Click="OnTabClick" IsChecked="{x:Bind IsSelected, Mode=OneWay}" Label="{x:Bind Title}" Style="{StaticResource JfTabStyle}" />
+                            <controls:SidebarItem Click="OnTabClick" GroupName="SearchTabs" IsChecked="{x:Bind IsSelected, Mode=OneWay}" Label="{x:Bind Title}" Style="{StaticResource JfTabStyle}" />
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
             </Border>
         </ScrollViewer>
 
-        <ScrollViewer Grid.Row="2">
-            <StackPanel Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" Spacing="24">
+        <ScrollViewer Grid.Row="2" Margin="{x:Bind Layout.Bleed, Mode=OneWay}">
+            <StackPanel x:Name="Results" Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" Spacing="24">
                 <!-- The library's results, on All and on Library. -->
                 <StackPanel Spacing="24" Visibility="{x:Bind shell:Bind.Visible(ViewModel.ShowsLibraryResults), Mode=OneWay}">
                 <StackPanel Spacing="4" Visibility="{x:Bind shell:Bind.VisibleIfAny(ViewModel.Tracks.Count), Mode=OneWay}">
                     <TextBlock x:Uid="Search_Songs" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Songs" />
-                    <ListView x:Name="TrackList" x:Uid="Search_SongList" AutomationProperties.Name="Songs" ItemClick="OnTrackClick" ItemTemplate="{StaticResource TrackRowTemplate}" ItemsSource="{x:Bind ViewModel.Tracks}" Style="{StaticResource InlineListStyle}" />
+                    <controls:RowList x:Name="TrackList" x:Uid="Search_SongList" AutomationProperties.Name="Songs" Opens="OnTrackClick" RowTemplate="{StaticResource TrackRowTemplate}" ItemsSource="{x:Bind ViewModel.Tracks}" />
                 </StackPanel>
                 <StackPanel Spacing="4" Visibility="{x:Bind shell:Bind.VisibleIfAny(ViewModel.Albums.Count), Mode=OneWay}">
                     <TextBlock x:Uid="Search_Albums" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Albums" />
-                    <ListView x:Name="AlbumList" x:Uid="Search_AlbumList" AutomationProperties.Name="Albums" ItemClick="OnAlbumClick" ItemTemplate="{StaticResource AlbumRowTemplate}" ItemsSource="{x:Bind ViewModel.Albums}" Style="{StaticResource InlineListStyle}" />
+                    <controls:RowList x:Name="AlbumList" x:Uid="Search_AlbumList" AutomationProperties.Name="Albums" Opens="OnAlbumClick" RowTemplate="{StaticResource AlbumRowTemplate}" ItemsSource="{x:Bind ViewModel.Albums}" />
                 </StackPanel>
                 <StackPanel Spacing="4" Visibility="{x:Bind shell:Bind.VisibleIfAny(ViewModel.Artists.Count), Mode=OneWay}">
                     <TextBlock x:Uid="Search_Artists" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="Artists" />
-                    <ListView x:Name="ArtistList" x:Uid="Search_ArtistList" AutomationProperties.Name="Artists" ItemClick="OnArtistClick" ItemTemplate="{StaticResource ArtistRowTemplate}" ItemsSource="{x:Bind ViewModel.Artists}" Style="{StaticResource InlineListStyle}" />
+                    <controls:RowList x:Name="ArtistList" x:Uid="Search_ArtistList" AutomationProperties.Name="Artists" Opens="OnArtistClick" RowTemplate="{StaticResource ArtistRowTemplate}" ItemsSource="{x:Bind ViewModel.Artists}" />
                 </StackPanel>
                 </StackPanel>
                 <StackPanel Spacing="16" Visibility="{x:Bind shell:Bind.VisibleIfAll(ViewModel.ShowsAll, ViewModel.HasOnlineResults), Mode=OneWay}">
-                    <TextBlock x:Uid="Search_Online" Margin="0,8,0,0" AutomationProperties.HeadingLevel="Level2" FontSize="{th:Token Key=Type.H3}" FontWeight="Bold" Foreground="{ThemeResource JfInk90}" Text="From Your Sources" />
+                    <TextBlock x:Uid="Search_Online" Margin="0,8,0,0" AutomationProperties.HeadingLevel="Level2" FontSize="{ThemeResource JfTypeH3}" FontWeight="Bold" Foreground="{ThemeResource JfInk90}" Text="From Your Sources" />
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.OnlineGroups}">
                         <ItemsRepeater.Layout>
                             <StackLayout Spacing="24" />
@@ -134,8 +116,8 @@
                                         <controls:StrokeIcon Margin="0,1,0,0" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" Data="{StaticResource IconAlert}" Foreground="{ThemeResource JfWarning}" Size="18" />
                                         <TextBlock Grid.Column="1" IsTextSelectionEnabled="True" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind shell:Bind.Format('Search_NoAnswer', ErrorText), Mode=OneWay}" TextWrapping="Wrap" />
                                     </Grid>
-                                    <ListView AutomationProperties.Name="{x:Bind Name}" ItemClick="OnOnlineTrackClick" ItemTemplate="{StaticResource TrackRowTemplate}" ItemsSource="{x:Bind Tracks}" Loaded="OnOnlineTracksLoaded" Style="{StaticResource InlineListStyle}" Visibility="{x:Bind shell:Bind.Visible(HasTracks), Mode=OneWay}" />
-                                    <ListView AutomationProperties.Name="{x:Bind Name}" ItemClick="OnEntryClick" ItemTemplate="{StaticResource SourceEntryTemplate}" ItemsSource="{x:Bind Entries}" Loaded="OnOnlineEntriesLoaded" Style="{StaticResource InlineListStyle}" Visibility="{x:Bind shell:Bind.Visible(HasEntries), Mode=OneWay}" />
+                                    <controls:RowList AutomationProperties.Name="{x:Bind Name}" Opens="OnTrackClick" RowTemplate="{StaticResource TrackRowTemplate}" ItemsSource="{x:Bind Tracks}" Loaded="OnOnlineTracksLoaded" Visibility="{x:Bind shell:Bind.Visible(HasTracks), Mode=OneWay}" />
+                                    <controls:RowList AutomationProperties.Name="{x:Bind Name}" Opens="OnEntryClick" RowTemplate="{StaticResource SourceEntryTemplate}" ItemsSource="{x:Bind Entries}" Loaded="OnOnlineEntriesLoaded" Visibility="{x:Bind shell:Bind.Visible(HasEntries), Mode=OneWay}" />
                                 </StackPanel>
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
@@ -172,8 +154,8 @@
                             <DataTemplate x:DataType="vm:SearchKindGroup">
                                 <StackPanel Spacing="4">
                                     <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="{x:Bind Title}" />
-                                    <ListView AutomationProperties.Name="{x:Bind Title}" ItemClick="OnOnlineTrackClick" ItemTemplate="{StaticResource TrackRowTemplate}" ItemsSource="{x:Bind Tracks}" Loaded="OnOnlineTracksLoaded" Style="{StaticResource InlineListStyle}" Visibility="{x:Bind shell:Bind.Visible(IsSongs)}" />
-                                    <ListView AutomationProperties.Name="{x:Bind Title}" ItemClick="OnEntryClick" ItemTemplate="{StaticResource SourceEntryTemplate}" ItemsSource="{x:Bind Entries}" Loaded="OnOnlineEntriesLoaded" Style="{StaticResource InlineListStyle}" Visibility="{x:Bind shell:Bind.Collapsed(IsSongs)}" />
+                                    <controls:RowList AutomationProperties.Name="{x:Bind Title}" Opens="OnTrackClick" RowTemplate="{StaticResource TrackRowTemplate}" ItemsSource="{x:Bind Tracks}" Loaded="OnOnlineTracksLoaded" Visibility="{x:Bind shell:Bind.Visible(IsSongs)}" />
+                                    <controls:RowList AutomationProperties.Name="{x:Bind Title}" Opens="OnEntryClick" RowTemplate="{StaticResource SourceEntryTemplate}" ItemsSource="{x:Bind Entries}" Loaded="OnOnlineEntriesLoaded" Visibility="{x:Bind shell:Bind.Collapsed(IsSongs)}" />
                                     <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind MoreError, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.Visible(HasMoreError), Mode=OneWay}" />
                                     <Button Margin="0,8,0,0" Command="{x:Bind ShowMoreCommand}" Content="{x:Bind ShowMoreLabel, Mode=OneWay}" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(HasMore), Mode=OneWay}" />
                                 </StackPanel>

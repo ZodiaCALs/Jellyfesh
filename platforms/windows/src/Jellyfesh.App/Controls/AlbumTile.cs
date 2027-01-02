@@ -2,6 +2,7 @@ using System.Numerics;
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
 using Jellyfesh.Core;
+using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -17,8 +18,7 @@ namespace Jellyfesh.App.Controls;
 /// its tile keyboard focus lifts the cover by 4 epx onto a deeper shadow and shows a 36 px glass
 /// play button in its bottom start corner that plays the album, and More in its top end corner,
 /// which opens the menu right-click opens (docs/ui.md, "Rows and cards"; RowMoreButton); a press
-/// scales the cover to 97 %. Motion runs on the compositor (dur-1 Fluid) and becomes instant with
-/// reduced motion. The two buttons are made the first time the tile lifts: a grid of covers no
+/// makes the cover a little smaller. How far and how fast is Drawing/Movement's. The two buttons are made the first time the tile lifts: a grid of covers no
 /// one points at builds no buttons (v0.1.1 built two per tile with every page of albums).
 /// </summary>
 public sealed partial class AlbumTile : StackPanel
@@ -49,6 +49,7 @@ public sealed partial class AlbumTile : StackPanel
     private bool _hovered;
     private bool _focused;
     private bool _lifted;
+    private bool _pressed;
     private Microsoft.UI.Xaml.Controls.Primitives.SelectorItem? _container;
 
     public AlbumTile()
@@ -56,19 +57,14 @@ public sealed partial class AlbumTile : StackPanel
         Width = DefaultCoverSize;
         Spacing = 8;
         var resources = Application.Current.Resources;
-        Artwork.SetDecodeSize(_image, DecodeSize(DefaultCoverSize));
+        Artwork.SetSide(_image, DefaultCoverSize);
         _cover = new Grid
         {
             Width = DefaultCoverSize,
             Height = DefaultCoverSize,
             CenterPoint = new Vector3((float)DefaultCoverSize / 2, (float)DefaultCoverSize / 2, 0),
         };
-        _cover.Children.Add(new Border
-        {
-            CornerRadius = new CornerRadius(TokenValues.Number("Artwork.RadiusGrid")),
-            Background = (Brush)resources["JfFill"],
-            Child = _image,
-        });
+        _cover.Children.Add(new Border { Style = (Style)resources["JfCoverFrameStyle"], Child = _image });
         _title.Style = (Style)resources["JfListTitleText"];
         _subtitle.Style = (Style)resources["JfListSecondaryText"];
         Children.Add(_cover);
@@ -132,9 +128,6 @@ public sealed partial class AlbumTile : StackPanel
         set => SetValue(CoverSizeProperty, value);
     }
 
-    /// <summary>Covers decode at twice their side (crisp up to 200 % scaling), in 64 px steps so resizing rarely decodes again.</summary>
-    private static int DecodeSize(double cover) => (int)(Math.Ceiling(cover * 2 / 64) * 64);
-
     private void SizeCover(double size)
     {
         if (!double.IsFinite(size) || size <= 0)
@@ -146,22 +139,8 @@ public sealed partial class AlbumTile : StackPanel
         _cover.Width = size;
         _cover.Height = size;
         _cover.CenterPoint = new Vector3((float)size / 2, (float)size / 2, 0);
-        var decode = DecodeSize(size);
-        if (decode > Artwork.GetDecodeSize(_image))
-        {
-            // A larger cover than the picture was decoded for: decode it again at the new size.
-            Artwork.SetDecodeSize(_image, decode);
-            if (ArtworkUri is { } uri)
-            {
-                Artwork.SetUri(_image, null);
-                Artwork.SetUri(_image, uri);
-            }
-        }
+        Artwork.SetSide(_image, size);
     }
-
-    private static bool ReduceMotion => AppHost.App.ReduceMotion;
-
-    private TimeSpan Duration => ReduceMotion ? TimeSpan.Zero : TokenValues.Duration(1);
 
     private void SetHovered(bool hovered)
     {
@@ -217,7 +196,7 @@ public sealed partial class AlbumTile : StackPanel
         UpdateLift();
     }
 
-    /// <summary>Lifted 4 epx onto shadow-3 while pointed at or focused, else on shadow-2 (Luminous).</summary>
+    /// <summary>While pointed at or focused the cover rises onto shadow-3 and grows a little (Movement.Hover), else it is on shadow-2.</summary>
     private void UpdateLift()
     {
         var lifted = _hovered || _focused;
@@ -232,10 +211,10 @@ public sealed partial class AlbumTile : StackPanel
             AddButtons();
         }
 
-        Motion.Translate(_cover, new Vector3(0, lifted ? -4 : 0, lifted ? Elevation.Shadow3 : Elevation.Shadow2), Duration, TokenValues.Fluid);
+        Lift.Show(_cover, lifted, _pressed);
         if (_play is not null)
         {
-            Motion.Fade(_play, lifted && IsReady ? 1 : 0, Duration, TokenValues.Fluid);
+            Motion.Show(_play, lifted && IsReady, Movement.PlayComes(Motion.Moving));
         }
     }
 
@@ -284,7 +263,16 @@ public sealed partial class AlbumTile : StackPanel
         }
     }
 
-    private void Press(bool pressed) => Motion.Scale(_cover, pressed ? 0.97f : 1f, ReduceMotion ? TimeSpan.Zero : TokenValues.Duration(0), TokenValues.Spring);
+    private void Press(bool pressed)
+    {
+        if (pressed == _pressed)
+        {
+            return;
+        }
+
+        _pressed = pressed;
+        Lift.Show(_cover, _lifted, pressed);
+    }
 
     private void OnPlayClick(object sender, RoutedEventArgs e)
     {

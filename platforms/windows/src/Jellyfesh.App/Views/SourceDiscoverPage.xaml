@@ -34,22 +34,22 @@
             <Button x:Uid="Discover_Browse" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind ViewModel.BrowseCommand}" Content="Browse" Style="{StaticResource JfPagePillStyle}" />
         </Grid>
 
-        <ScrollViewer Grid.Row="1">
+        <ScrollViewer Grid.Row="1" Margin="{x:Bind Layout.Bleed, Mode=OneWay}">
             <StackPanel Padding="{x:Bind Layout.EndPadding, Mode=OneWay}" Spacing="28">
                 <!-- While loading: placeholders the shape of two shelves. -->
                 <StackPanel Spacing="12" Visibility="{x:Bind shell:Bind.Visible(ViewModel.IsLoading), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw">
-                    <Border Width="180" Height="22" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="6" />
+                    <Border Width="180" Height="22" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusSm}" />
                     <StackPanel Orientation="Horizontal" Spacing="16">
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
                     </StackPanel>
-                    <Border Width="140" Height="22" Margin="0,16,0,0" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="6" />
+                    <Border Width="140" Height="22" Margin="0,16,0,0" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusSm}" />
                     <StackPanel Orientation="Horizontal" Spacing="16">
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
+                        <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
                     </StackPanel>
                 </StackPanel>
 
@@ -104,7 +104,7 @@
                                     AutomationProperties.Name="{x:Bind Title}"
                                     IsItemClickEnabled="True"
                                     ItemClick="OnShelfItemClick"
-                                    ItemContainerStyle="{StaticResource JfTrackRowStyle}"
+                                    ItemContainerStyle="{StaticResource JfPageRowStyle}"
                                     ItemTemplateSelector="{StaticResource ChartRows}"
                                     ItemsSource="{x:Bind Items}"
                                     Loaded="OnShelfListLoaded"

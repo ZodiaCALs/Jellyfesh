@@ -9,12 +9,50 @@ namespace Jellyfesh.Services;
 /// with <see cref="ExitCodes.Ok"/>; a failure on the way is logged and exits with another of
 /// <see cref="ExitCodes"/>. CI runs it on the published app (scripts/smoke-test.ps1).
 /// </summary>
-public sealed record StartupOptions(bool SmokeTest)
+/// <param name="Restarted">Restart Now started it (Settings › Appearance › Language): where the window was.</param>
+public sealed record StartupOptions(bool SmokeTest, WindowPlace? Restarted = null)
 {
     public const string SmokeTestArgument = "--smoke-test";
 
-    public static StartupOptions Parse(IEnumerable<string> args) =>
-        new(args.Any(a => string.Equals(a.Trim(), SmokeTestArgument, StringComparison.OrdinalIgnoreCase)));
+    /// <summary>What Restart Now gives the next start: <c>--restarted=100,50,1280,860</c>.</summary>
+    public const string RestartedArgument = "--restarted=";
+
+    public static StartupOptions Parse(IEnumerable<string> args)
+    {
+        var given = args.Select(a => a.Trim()).ToList();
+        return new(
+            given.Any(a => string.Equals(a, SmokeTestArgument, StringComparison.OrdinalIgnoreCase)),
+            given.Where(a => a.StartsWith(RestartedArgument, StringComparison.OrdinalIgnoreCase))
+                .Select(a => WindowPlace.Parse(a[RestartedArgument.Length..]))
+                .FirstOrDefault());
+    }
+
+    /// <summary>The arguments of a start like this one.</summary>
+    public override string ToString() =>
+        string.Join(' ', new[] { SmokeTest ? SmokeTestArgument : null, Restarted is { } place ? RestartedArgument + place : null }.OfType<string>());
+}
+
+/// <summary>Where a window is, in pixels of the whole desktop, and whether it fills its screen.</summary>
+public sealed record WindowPlace(int X, int Y, int Width, int Height, bool Maximised = false)
+{
+    private const string MaximisedWord = "maximised";
+
+    /// <summary>"100,50,1280,860" or "100,50,1280,860,maximised"; a place without a size, for anything else.</summary>
+    public static WindowPlace Parse(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var parts = text.Split(',');
+        var numbers = parts.Take(4).Select(p => int.TryParse(p, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : (int?)null).ToArray();
+        return numbers is [{ } x, { } y, { } width, { } height] && width > 0 && height > 0
+            ? new(x, y, width, height, parts.Length > 4 && parts[4] == MaximisedWord)
+            : new(0, 0, 0, 0);
+    }
+
+    /// <summary>It says where: a window goes there, if a screen still has the place.</summary>
+    public bool IsSome => Width > 0 && Height > 0;
+
+    public override string ToString() =>
+        string.Create(CultureInfo.InvariantCulture, $"{X},{Y},{Width},{Height}{(Maximised ? "," + MaximisedWord : string.Empty)}");
 }
 
 /// <summary>What Jellyfesh.exe returns (docs/windows.md, "When Jellyfesh does not start").</summary>

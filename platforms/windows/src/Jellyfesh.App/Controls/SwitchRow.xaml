@@ -15,8 +15,8 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <StackPanel VerticalAlignment="Center" Spacing="2">
-            <TextBlock FontSize="15" FontWeight="SemiBold" Style="{StaticResource JfBodyText}" Text="{x:Bind Label, Mode=OneWay}" />
-            <TextBlock FontSize="13" Foreground="{ThemeResource JfInk70}" Style="{StaticResource JfBodyText}" Text="{x:Bind Hint, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Hint), Mode=OneWay}" />
+            <TextBlock FontSize="{ThemeResource JfType15}" FontWeight="SemiBold" Style="{StaticResource JfBodyText}" Text="{x:Bind Label, Mode=OneWay}" />
+            <TextBlock FontSize="{ThemeResource JfType13}" Foreground="{ThemeResource JfInk70}" Style="{StaticResource JfBodyText}" Text="{x:Bind Hint, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(Hint), Mode=OneWay}" />
         </StackPanel>
         <ToggleSwitch
             Grid.Column="1"

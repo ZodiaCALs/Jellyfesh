@@ -257,6 +257,8 @@ public enum MiniPlayerStyle
 /// this look's corners and text size; null reads as <see cref="Core.MiniWindow.Default"/>.</param>
 /// <param name="Shortcuts">The app's shortcut keys (ADR-0052): every command in the order to list them, with
 /// the keys it has now. Customize's Shortcut Keys change them while Pro is active.</param>
+/// <param name="LyricsTypeface">The lyrics' face (ADR-0059): the one the person chose for them, else the interface's.</param>
+/// <param name="LyricsFontFamily">A family on this PC for the lyrics, before <paramref name="LyricsTypeface"/>; null for none.</param>
 public sealed record LookState(
     ulong Version,
     float CornerScale,
@@ -280,7 +282,9 @@ public sealed record LookState(
     FluidSpec? Fluid = null,
     bool Vinyl = false,
     MiniWindow? MiniWindow = null,
-    IReadOnlyList<Shortcut>? Shortcuts = null)
+    IReadOnlyList<Shortcut>? Shortcuts = null,
+    Typeface LyricsTypeface = Typeface.System,
+    string? LyricsFontFamily = null)
 {
     /// <summary>The token field.aurora-strength, the default aurora.</summary>
     public const float DefaultAurora = 0.75f;
@@ -305,8 +309,14 @@ public sealed record LookState(
         GlassRecipe: GlassRecipe.Standard,
         MiniWindow: Core.MiniWindow.Default);
 
-    /// <summary>The spacing factor of <see cref="Density"/>.</summary>
-    public double Spacing => Density switch
+    /// <summary>Radii are this many times theirs, 0 to 2; once unless the look is customized.</summary>
+    public double Corners => Customized && float.IsFinite(CornerScale) ? Math.Clamp(CornerScale, 0f, 2f) : 1;
+
+    /// <summary>Type is this many times its size, 0.85 to 1.30; once unless the look is customized.</summary>
+    public double TextSize => Customized && float.IsFinite(TextScale) ? Math.Round(Math.Clamp(TextScale, 0.85f, 1.3f), 3) : 1;
+
+    /// <summary>Spacing is this many times its size, by <see cref="Density"/>; once unless the look is customized.</summary>
+    public double Spacing => !Customized ? 1 : Density switch
     {
         Density.Compact => 0.8,
         Density.Roomy => 1.2,
@@ -756,12 +766,17 @@ public static class LookRules
     /// <summary>
     /// The interface font for the look (ADR-0039): the family Customize's Typeface names, then the
     /// typeface's own faces, so XAML falls back to them where the family is missing (and for
-    /// characters it lacks). Lyrics follow it like the rest of the interface.
+    /// characters it lacks).
     /// </summary>
-    public static string FontFamily(LookState look) =>
-        global::Jellyfesh.Appearance.FontChoices.ForXaml(look.FontFamily) is { Length: > 0 } family
-            ? $"{family}, {FontFamily(look.Typeface)}"
-            : FontFamily(look.Typeface);
+    public static string FontFamily(LookState look) => FontFamily(look.FontFamily, look.Typeface);
+
+    /// <summary>The lyrics' font (ADR-0059): the one chosen for them, which the core makes the interface's when none is.</summary>
+    public static string LyricsFontFamily(LookState look) => FontFamily(look.LyricsFontFamily, look.LyricsTypeface);
+
+    private static string FontFamily(string? chosen, Typeface typeface) =>
+        global::Jellyfesh.Appearance.FontChoices.ForXaml(chosen) is { Length: > 0 } family
+            ? $"{family}, {FontFamily(typeface)}"
+            : FontFamily(typeface);
 
     /// <summary>The aurora field's opacity: its glows are drawn at the default strength, scaled down (never up) to the slice's.</summary>
     public static double AuroraOpacity(LookState look) => Math.Clamp(look.Aurora / LookState.DefaultAurora, 0, 1);

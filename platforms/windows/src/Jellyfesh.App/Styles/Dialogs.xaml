@@ -24,7 +24,7 @@
         <Setter Property="Background" Value="{ThemeResource JfCloud}" />
         <Setter Property="BorderBrush" Value="{ThemeResource JfLineSoft}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.2xl, Kind=Corner}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadius2xl}" />
         <Setter Property="PrimaryButtonStyle" Value="{StaticResource JfPillStyle}" />
         <Setter Property="SecondaryButtonStyle" Value="{StaticResource JfPillStyle}" />
         <Setter Property="CloseButtonStyle" Value="{StaticResource JfPillStyle}" />
@@ -105,7 +105,7 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <Grid x:Name="LayoutRoot" Visibility="Collapsed">
-                            <Rectangle x:Name="SmokeLayerBackground" Fill="{ThemeResource JfScrim}" />
+                            <Rectangle x:Name="SmokeLayerBackground" th:WindowCorners.Follow="True" Fill="{ThemeResource JfScrim}" />
                             <Border
                                 x:Name="BackgroundElement"
                                 MinWidth="320"
@@ -135,7 +135,7 @@
                                         HorizontalAlignment="Left"
                                         Content="{TemplateBinding Title}"
                                         ContentTemplate="{TemplateBinding TitleTemplate}"
-                                        FontSize="{th:Token Key=Type.Section}"
+                                        FontSize="{ThemeResource JfTypeSection}"
                                         FontWeight="Bold"
                                         Foreground="{TemplateBinding Foreground}"
                                         IsTabStop="False">
@@ -157,7 +157,7 @@
                                             Margin="24,12,24,4"
                                             Content="{TemplateBinding Content}"
                                             ContentTemplate="{TemplateBinding ContentTemplate}"
-                                            FontSize="14"
+                                            FontSize="{ThemeResource JfType14}"
                                             Foreground="{TemplateBinding Foreground}"
                                             TextWrapping="Wrap" />
                                     </ScrollViewer>

@@ -20,6 +20,9 @@ internal static class AppHost
 
     public static MainWindow Window { get; private set; } = null!;
 
+    /// <summary>Choices kept on this device beside the core's settings: the language, which is needed before XAML and the core start.</summary>
+    public static DevicePreferences Device { get; } = new(DevicePreferencesFile());
+
     /// <summary>The one layout's measures (ADR-0023) that pages bind their padding and titles to.</summary>
     public static ShellMetrics Metrics { get; } = new();
 
@@ -33,5 +36,20 @@ internal static class AppHost
         _app = app;
         Platform = platform;
         Window = window;
+    }
+
+    /// <summary>Null keeps the choices in memory.</summary>
+    private static string? DevicePreferencesFile()
+    {
+        try
+        {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return string.IsNullOrEmpty(local) ? null : Path.Combine(local, "Jellyfesh", "device-preferences.json");
+        }
+        catch (Exception e)
+        {
+            AppLog.Write("no folder for this device's preferences", e);
+            return null;
+        }
     }
 }

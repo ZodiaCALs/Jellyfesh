@@ -13,6 +13,9 @@ namespace Jellyfesh.ViewModels;
 public abstract partial class ArtworkItem : ObservableObject
 {
     private CancellationTokenSource? _artwork;
+
+    /// <summary>What the picture was last made of (<see cref="SetArtwork(ArtworkRef?, string?)"/>).</summary>
+    private (ArtworkRef? Artwork, string? Hash)? _given;
     private (ThumbnailService Service, double Pixels)? _wanted;
     private string? _artworkHash;
     private string? _sourceUrl;
@@ -113,6 +116,14 @@ public abstract partial class ArtworkItem : ObservableObject
     /// </summary>
     protected void SetArtwork(ArtworkRef? artwork, string? hash)
     {
+        if (_given == (artwork, hash))
+        {
+            return; // read again: the picture that shows is still its own
+        }
+
+        _given = (artwork, hash);
+        _artwork?.Cancel(); // the picture of what the row showed before
+        _artwork = null;
         ArtworkUri = artwork is ArtworkRef.File f ? FileUris.From(f.Path) : null;
         ArtworkHash = hash;
         SourceArtworkUrl = hash is null && artwork is ArtworkRef.Url u ? u.Address : null;
@@ -146,7 +157,7 @@ public sealed partial class AlbumItem : ArtworkItem, IPagedItem<Album>
         Load(album, l);
     }
 
-    public int Index { get; }
+    public int Index { get; set; }
 
     public long Id { get; private set; }
 
@@ -163,7 +174,7 @@ public sealed partial class AlbumItem : ArtworkItem, IPagedItem<Album>
         Title = model.Title;
         var artist = model.AlbumArtist ?? l.Get("Library_UnknownArtist");
         Subtitle = model.Year is { } year ? l.Format("Album_ArtistYear", artist, year) : artist;
-        ArtworkHash = model.ArtworkHash;
+        SetArtwork(null, model.ArtworkHash);
         IsLoaded = true;
         OnPropertyChanged(nameof(AccessibleName));
     }
@@ -190,7 +201,7 @@ public sealed partial class ArtistItem : ObservableObject, IPagedItem<Artist>
 
     public ArtistItem(int index) => Index = index;
 
-    public int Index { get; }
+    public int Index { get; set; }
 
     public long Id { get; private set; }
 
@@ -253,7 +264,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
 
     /// <summary>
     /// <see cref="IsFavorite"/> is known: the row's list says (Favourites, a playlist, Recently
-    /// Played), or the core answered <see cref="RequestHeartAsync"/>. The heart shows only then, so a
+    /// Played), or the core answered <see cref="Hearts"/>. The heart shows only then, so a
     /// row never shows a guess.
     /// </summary>
     [ObservableProperty]
@@ -279,9 +290,12 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
 
     public TrackItem(int index) => Index = index;
 
-    public int Index { get; }
+    public int Index { get; set; }
 
     public TrackRef? Ref { get; private set; }
+
+    /// <summary>How often the person has given or taken its heart here: an answer from before says what was.</summary>
+    internal int HeartTurn { get; private set; }
 
     /// <summary>The playlist entry id, for rows of a playlist.</summary>
     public long? EntryId { get; private set; }
@@ -348,7 +362,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
     public void Load(Track model)
     {
         var l = Localizer ?? KeyLocalizer.Instance;
-        Ref = new TrackRef.Library(model.Id);
+        Is(new TrackRef.Library(model.Id));
         Title = model.Title;
         Subtitle = model.Artist ?? l.Get("Library_UnknownArtist");
         Duration = TimeFormat.Duration(model.DurationMs);
@@ -364,7 +378,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
     public void Load(TrackRow row)
     {
         var l = Localizer ?? KeyLocalizer.Instance;
-        Ref = row.Track;
+        Is(row.Track);
         Title = row.Title;
         Subtitle = row.Artist ?? l.Get("Library_UnknownArtist");
         Duration = TimeFormat.Duration(row.DurationMs);
@@ -390,6 +404,9 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
         Done();
     }
 
+    /// <summary>The row shows this song already.</summary>
+    internal static bool IsSame(TrackItem item, TrackRow row) => item.Ref == row.Track;
+
     public void Load(PlaylistEntry entry)
     {
         EntryId = entry.EntryId;
@@ -399,7 +416,7 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
     public void Load(SourceItem item)
     {
         var l = Localizer ?? KeyLocalizer.Instance;
-        Ref = item.Track;
+        Is(item.Track);
         Title = item.Title;
         Subtitle = item.Subtitle ?? string.Empty;
         Duration = TimeFormat.Duration(item.DurationMs);
@@ -428,36 +445,53 @@ public sealed partial class TrackItem : ArtworkItem, IPagedItem<Track>, IPagedIt
     partial void OnOriginChanged(string value) => OnPropertyChanged(nameof(AccessibleName));
 
     /// <summary>
-    /// Asks the core, once, whether the song is a favourite, for a row whose list does not say (the
-    /// Songs page, an album or artist, search, a source's pages); the heart shows with the answer.
-    /// Quiet when the core cannot say: the row then shows no heart rather than a guess.
+    /// Whether the core is to be asked if the song is a favourite: once, for a row whose list does not say
+    /// (<see cref="Hearts"/>). The answer comes to <see cref="TakeHeart"/>.
     /// </summary>
-    public async Task RequestHeartAsync(ICoreClient core)
+    internal bool AsksHeart([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TrackRef? track)
     {
-        if (HeartKnown || _askingHeart || !CanHeart || Ref is not { } track)
+        track = Ref;
+        if (HeartKnown || _askingHeart || !CanHeart || track is null)
         {
-            return;
+            return false;
         }
 
         _askingHeart = true;
-        try
+        return true;
+    }
+
+    /// <summary>
+    /// The core's answer about <paramref name="track"/>; null when it could not say. The row may show another song by now, or the
+    /// person has given or taken its heart since it was asked about (<see cref="HeartTurn"/>).
+    /// </summary>
+    internal void TakeHeart(TrackRef track, bool? favourite, int turn)
+    {
+        _askingHeart = false;
+        if (favourite is { } known && Ref == track && turn == HeartTurn)
         {
-            var favourite = await Task.Run(() => core.IsFavorite(track));
-            if (Ref == track && !HeartKnown)
-            {
-                IsFavorite = favourite;
-                HeartKnown = true;
-            }
+            IsFavorite = known;
+            HeartKnown = true;
         }
-        catch (Exception e)
+    }
+
+    /// <summary>The person gives its heart, or takes it: it shows at once.</summary>
+    internal void TurnHeart()
+    {
+        HeartTurn++;
+        IsFavorite = !IsFavorite;
+        HeartKnown = true;
+    }
+
+    /// <summary>The row is this song's now; of another one's heart nothing is known.</summary>
+    private void Is(TrackRef? track)
+    {
+        if (Ref is not null && Ref != track)
         {
-            // Fire and forget from the view: an exception must not end the app.
-            System.Diagnostics.Debug.WriteLine($"heart {track}: {e.Message}");
+            HeartTurn++;
+            (HeartKnown, IsFavorite, _askingHeart) = (false, false, false);
         }
-        finally
-        {
-            _askingHeart = false;
-        }
+
+        Ref = track;
     }
 
     public override string ToString() => AccessibleName;

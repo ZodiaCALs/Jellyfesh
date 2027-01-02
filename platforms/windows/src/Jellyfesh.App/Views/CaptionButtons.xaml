@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Minimise, Maximise (Restore while the window is maximised) and Close, in the app's own frame
+    (Platform/RoundFrame): the title bar's round buttons, as far from the window's round corner as the
+    panels are from its edges. Each is reached in all of the title bar's height, Close up to the window's
+    corner, so that in a maximised window the pointer thrown into the screen's corner is on it. Windows sees
+    them as its own (its Snap Layouts open over Maximise), so what the pointer does with them comes from the
+    frame and not from XAML. The keyboard has Alt+Space and Alt+F4 for them, as everywhere in Windows.
+-->
+<UserControl
+    x:Class="Jellyfesh.App.Views.CaptionButtons"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Jellyfesh.App.Controls"
+    HorizontalAlignment="Right"
+    VerticalAlignment="Top"
+    IsTabStop="False">
+    <StackPanel x:Name="Buttons" VerticalAlignment="Top" Orientation="Horizontal" Spacing="4">
+        <Button x:Name="MinimiseButton" Click="OnMinimiseClick" IsTabStop="False" Style="{StaticResource JfWindowCircleStyle}">
+            <controls:StrokeIcon Data="{StaticResource IconMinimise}" />
+        </Button>
+        <Button x:Name="MaximiseButton" Click="OnMaximiseClick" IsTabStop="False" Style="{StaticResource JfWindowCircleStyle}">
+            <controls:StrokeIcon x:Name="MaximiseIcon" Data="{StaticResource IconMaximise}" />
+        </Button>
+        <Button x:Name="CloseButton" Click="OnCloseClick" IsTabStop="False" Style="{StaticResource JfWindowCloseStyle}">
+            <controls:StrokeIcon Data="{StaticResource IconWindowClose}" />
+        </Button>
+    </StackPanel>
+</UserControl>

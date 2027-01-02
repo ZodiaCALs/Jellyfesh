@@ -97,7 +97,7 @@ internal static class ThemeBrushes
 
         ApplyToControls(resources);
 
-        // Their edge's thickness and radius r-lg are in Styles/Controls.xaml: values XAML types itself.
+        // Their edge's thickness is in Styles/Controls.xaml and their radius r-lg the look's (LookResources).
         ApplyPanel();
 
         // The Luminous field: four large glows at the theme hue over the sky, as strong as
@@ -163,13 +163,10 @@ internal static class ThemeBrushes
         resources["SystemControlFocusVisualSecondaryBrush"] = Solid["JfSky"];
     }
 
-    /// <summary>
-    /// Restyles every brush for <paramref name="palette"/>: at once, over dur-4, or over dur-1 when
-    /// <paramref name="quick"/> (reduced motion).
-    /// </summary>
-    public static void Apply(ThemePalette palette, bool instant, bool quick = false)
+    /// <summary>Restyles every brush for <paramref name="palette"/>: a crossfade as long as <paramref name="pace"/> (Movement.Colours), or at once.</summary>
+    public static void Apply(ThemePalette palette, Pace pace)
     {
-        if (instant || ReferenceEquals(palette, _current))
+        if (pace.IsAtOnce || ReferenceEquals(palette, _current))
         {
             StopFade();
             Set(palette, palette, 1);
@@ -180,7 +177,7 @@ internal static class ThemeBrushes
         _from = _current;
         _to = palette;
         _fadeStart = DateTime.UtcNow;
-        _fadeDuration = TokenValues.Duration(quick ? 1 : 4);
+        _fadeDuration = TimeSpan.FromMilliseconds(pace.Ms);
         if (!_rendering)
         {
             CompositionTarget.Rendering += OnRendering;
@@ -413,6 +410,18 @@ internal static class ThemeBrushes
         Auroras.Add((brush, glow.Color, alpha));
         return brush;
     }
+
+    /// <summary>A brush of its own in the colour <paramref name="key"/> (JfCloud, …) has in a palette, for a window without the app's resources.</summary>
+    public static SolidColorBrush Of(ThemePalette palette, string key) => new(In(palette, key));
+
+    /// <summary>That colour as 0xRRGGBB, for what Windows draws.</summary>
+    public static uint Rgb(ThemePalette palette, string key)
+    {
+        var c = In(palette, key);
+        return ((uint)c.R << 16) | ((uint)c.G << 8) | c.B;
+    }
+
+    private static Color In(ThemePalette palette, string key) => ToColor(palette[TokenValues.Brushes.First(b => b.Key == key).Color]);
 
     public static Color ToColor(Rgba? rgba) =>
         rgba is { } c ? Color.FromArgb(c.A, c.R, c.G, c.B) : Color.FromArgb(0, 0, 0, 0);

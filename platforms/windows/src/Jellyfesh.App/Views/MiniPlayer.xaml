@@ -47,11 +47,11 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Border x:Name="Art" Width="{th:Token Key=Artwork.SizeMini}" Height="{th:Token Key=Artwork.SizeMini}" VerticalAlignment="Center" Background="{ThemeResource JfFill}" th:Corners.Fit="True" CornerRadius="{th:Token Key=Radius.Full, Kind=Corner}">
-                        <Image controls:Artwork.DecodeSize="80" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
+                        <Image controls:Artwork.Side="40" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" controls:Artwork.Next="{x:Bind Player.NextArtworkUri, Mode=OneWay}" Stretch="UniformToFill" />
                     </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock FontSize="14.5" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Player.Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock FontSize="12" Foreground="{ThemeResource JfInk70}" Text="{x:Bind Player.Artist, Mode=OneWay}" TextTrimming="CharacterEllipsis" Visibility="{x:Bind shell:Bind.Collapsed(Player.IsRemote), Mode=OneWay}" />
+                    <StackPanel x:Name="Names" Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock FontSize="{ThemeResource JfTypePlace}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk90}" Text="{x:Bind Player.Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock FontSize="{ThemeResource JfType12}" Foreground="{ThemeResource JfInk70}" Text="{x:Bind Player.Artist, Mode=OneWay}" TextTrimming="CharacterEllipsis" Visibility="{x:Bind shell:Bind.Collapsed(Player.IsRemote), Mode=OneWay}" />
                         <TextBlock Style="{StaticResource JfRemoteLineText}" Text="{x:Bind Player.RemoteDeviceText, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(Player.IsRemote), Mode=OneWay}" />
                     </StackPanel>
                 </Grid>
@@ -63,7 +63,7 @@
                 Style="{StaticResource JfHeartCircleStyle}"
                 ToolTipService.ToolTip="{x:Bind Player.HeartHint, Mode=OneWay}"
                 Visibility="{x:Bind shell:Bind.VisibleIfAll(Player.HasTrack, Player.CanFavorite), Mode=OneWay}">
-                <controls:StrokeIcon Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" Foreground="{x:Bind shell:Bind.HeartInk(Player.IsFavorite), Mode=OneWay}" />
+                <controls:StrokeIcon x:Name="Heart" Data="{StaticResource IconHeart}" Filled="{x:Bind Player.IsFavorite, Mode=OneWay}" Foreground="{x:Bind shell:Bind.HeartInk(Player.IsFavorite), Mode=OneWay}" />
             </Button>
             <Button
                 Grid.Column="2"
@@ -71,7 +71,7 @@
                 Command="{x:Bind Player.PlayPauseCommand}"
                 Style="{StaticResource JfCapsulePlayStyle}"
                 ToolTipService.ToolTip="{x:Bind Player.PlayPauseLabel, Mode=OneWay}">
-                <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" ReduceMotion="{x:Bind Shell.ReduceMotion, Mode=OneWay}" />
+                <controls:PlayPauseGlyph IsPlaying="{x:Bind Player.IsPlaying, Mode=OneWay}" />
             </Button>
             <Button
                 x:Uid="Player_NextButton"

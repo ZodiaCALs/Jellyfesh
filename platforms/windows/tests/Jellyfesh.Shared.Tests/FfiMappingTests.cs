@@ -56,6 +56,7 @@ public class FfiMappingTests
                 "ShortcutRow" => FfiMapping.ToModel(json.Deserialize(F.JellyfeshJsonContext.Default.ShortcutRow)!),
                 "ShortcutChoice" => RoundTripChoice(json),
                 "ShortcutAnswer" => FfiMapping.ToModel(json.Deserialize(F.JellyfeshJsonContext.Default.ShortcutAnswer)!),
+                "LibraryRevisions" => FfiMapping.ToModel(json.Deserialize(F.JellyfeshJsonContext.Default.LibraryRevisions)!),
                 _ => throw new Xunit.Sdk.XunitException($"unmapped sample {name}"),
             };
             Assert.NotNull(model);
@@ -242,8 +243,16 @@ public class FfiMappingTests
             AppIcon = "lagoon",
             HueSource = new M.HueSource.Fixed(120f),
             Transparency = 0.25f,
-            LyricsSize = M.LyricsSize.Large,
+            LyricsScale = 1.35f,
             LyricsAlign = M.LyricsAlign.Center,
+            LyricsFont = "Yu Mincho",
+            LyricsWeight = M.LyricsWeight.Medium,
+            LyricsColour = new M.LyricsHighlight.Custom(0x12_3456),
+            WordByWord = false,
+            WordRise = false,
+            WordGrow = false,
+            WordEstimate = true,
+            Animations = M.Animations.Calm,
             Crossfade = new M.CrossfadeSettings(true, 4_000, false),
             Eq = Samples.Eq(true, -1.5f, 6, 5, 4),
             OutputDevice = "wasapi:speakers",
@@ -255,20 +264,60 @@ public class FfiMappingTests
     }
 
     [Theory]
-    [InlineData(M.LyricsSize.Small, M.LyricsAlign.Start, "Small", "Start")]
-    [InlineData(M.LyricsSize.Medium, M.LyricsAlign.Center, "Medium", "Center")]
-    [InlineData(M.LyricsSize.Large, M.LyricsAlign.Start, "Large", "Start")]
-    public void Lyrics_size_alignment_and_transparency_reach_the_core(M.LyricsSize size, M.LyricsAlign align, string sizeJson, string alignJson)
+    [InlineData(0.6f, M.LyricsAlign.Start, "0.6", "Start")]
+    [InlineData(1f, M.LyricsAlign.Center, "1", "Center")]
+    [InlineData(1.25f, M.LyricsAlign.Start, "1.25", "Start")]
+    public void Lyrics_size_alignment_and_transparency_reach_the_core(float scale, M.LyricsAlign align, string scaleJson, string alignJson)
     {
-        var settings = M.AppSettings.Default with { Transparency = 0.75f, LyricsSize = size, LyricsAlign = align };
+        var settings = M.AppSettings.Default with { Transparency = 0.75f, LyricsScale = scale, LyricsAlign = align };
         var json = JsonSerializer.Serialize(FfiMapping.ToFfi(new M.CoreCommand.SetSettings(settings)), F.JellyfeshJsonContext.Default.Command);
         Assert.Contains("\"transparency\":0.75", json, StringComparison.Ordinal);
-        Assert.Contains($"\"lyrics_size\":\"{sizeJson}\"", json, StringComparison.Ordinal);
+        Assert.Contains($"\"lyrics_scale\":{scaleJson},", json, StringComparison.Ordinal);
         Assert.Contains($"\"lyrics_align\":\"{alignJson}\"", json, StringComparison.Ordinal);
         var command = Assert.IsType<F.Command.SetSettings>(JsonSerializer.Deserialize(json, F.JellyfeshJsonContext.Default.Command));
         var back = FfiMapping.ToModel(command.Settings);
-        Assert.Equal((0.75f, size, align), (back.Transparency, back.LyricsSize, back.LyricsAlign));
+        Assert.Equal((0.75f, scale, align), (back.Transparency, back.LyricsScale, back.LyricsAlign));
     }
+
+    [Theory]
+    [InlineData(M.Animations.Lively, "Lively")]
+    [InlineData(M.Animations.Calm, "Calm")]
+    [InlineData(M.Animations.Off, "Off")]
+    public void Animations_reach_the_core(M.Animations animations, string jsonName)
+    {
+        var settings = M.AppSettings.Default with { Animations = animations };
+        var json = JsonSerializer.Serialize(FfiMapping.ToFfi(new M.CoreCommand.SetSettings(settings)), F.JellyfeshJsonContext.Default.Command);
+        Assert.Contains($"\"animations\":\"{jsonName}\"", json, StringComparison.Ordinal);
+        var command = Assert.IsType<F.Command.SetSettings>(JsonSerializer.Deserialize(json, F.JellyfeshJsonContext.Default.Command));
+        Assert.Equal(animations, FfiMapping.ToModel(command.Settings).Animations);
+    }
+
+    /// <summary>The lyrics' own font, weight and colour are none until they are chosen: the look's (ADR-0059).</summary>
+    [Fact]
+    public void The_lyrics_own_font_weight_and_colour_reach_the_core_and_go_back_to_the_look()
+    {
+        foreach (var weight in Enum.GetValues<M.LyricsWeight>())
+        {
+            var settings = M.AppSettings.Default with { LyricsWeight = weight };
+            Assert.Equal(weight, FfiMapping.ToModel(FfiMapping.ToFfi(settings)).LyricsWeight);
+        }
+
+        foreach (var colour in new M.LyricsHighlight[] { new M.LyricsHighlight.Artwork(), new M.LyricsHighlight.Accent(), new M.LyricsHighlight.Custom(0xFF_8000) })
+        {
+            var settings = M.AppSettings.Default with { LyricsColour = colour };
+            Assert.Equal(colour, FfiMapping.ToModel(FfiMapping.ToFfi(settings)).LyricsColour);
+        }
+
+        var none = FfiMapping.ToModel(FfiMapping.ToFfi(M.AppSettings.Default));
+        Assert.Null(none.LyricsFont);
+        Assert.Null(none.LyricsWeight);
+        Assert.Null(none.LyricsColour);
+    }
+
+    /// <summary>A page reads again what changed: each part's number, in its own place.</summary>
+    [Fact]
+    public void The_librarys_revisions_keep_their_parts() =>
+        Assert.Equal(new M.LibraryRevisions(9, 1, 2, 3, 4), FfiMapping.ToModel(new F.LibraryRevisions(9, 1, 2, 3, 4)));
 
     [Theory]
     [InlineData(M.RadioExplore.Familiar, "Familiar")]
@@ -287,7 +336,7 @@ public class FfiMappingTests
     public void Default_settings_match_the_core()
     {
         Assert.Equal(0.5f, M.AppSettings.Default.Transparency);
-        Assert.Equal(M.LyricsSize.Medium, M.AppSettings.Default.LyricsSize);
+        Assert.Equal(1f, M.AppSettings.Default.LyricsScale);
         Assert.Equal(M.LyricsAlign.Start, M.AppSettings.Default.LyricsAlign);
         Assert.Equal(M.StreamingQuality.Auto, M.AppSettings.Default.StreamingQuality);
         Assert.Equal(M.RadioExplore.Balanced, M.AppSettings.Default.RadioExplore);

@@ -250,7 +250,7 @@ public class DrawingTests
     [Fact]
     public void Reduced_motion_lights_whole_lines_without_a_sweep()
     {
-        var lyrics = new LyricsPresenter(Time) { ReduceMotion = true };
+        var lyrics = new LyricsPresenter(Time) { Style = new WordStyle(WordLight.Line) };
         lyrics.Load(WordTimedLyrics(uid: 1), currentUid: 1);
         var sweeps = 0;
         lyrics.SweepChanged += _ => sweeps++;

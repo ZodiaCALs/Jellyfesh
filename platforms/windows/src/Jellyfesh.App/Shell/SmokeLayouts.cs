@@ -128,7 +128,7 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
     {
         var notice = Visuals.All<Views.NoticePanel>(window.ContentRoot).First(panel => panel.IsShown);
         await SmokeDesktop.PointAtAsync(window, (FrameworkElement)notice.FindName("DismissButton"));
-        Require(notice.IsHeld, "the pointer on a notice does not hold it");
+        await SmokeTest.UntilAsync(() => notice.IsHeld, "the pointer on a notice holds it");
         await SmokeDesktop.ClickAsync();
         await SmokeTest.UntilAsync(() => !notice.IsShown, "Dismiss closes it");
         SmokeDesktop.Park();
@@ -234,9 +234,12 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
 
         window.ShowSection("songs");
         await SmokeTest.FramesAsync(3);
-        var more = Visuals.All<RowMoreButton>(window.ShownPage!).First(button => button.ActualWidth > 0);
-        await SmokeDesktop.PointAtAsync(window, Lists.RowOf(more)!, across: 0.3);
-        await SmokeTest.UntilAsync(() => more.IsShownForSmokeTest, "a row under the pointer shows More");
+        var row = Visuals.All<SongRow>(window.ShownPage!).First(r => r is { ActualWidth: > 0, Item.IsLoaded: true });
+        Require(!Visuals.All<RowMoreButton>(row).Any(), "a row makes its More before anyone points at it");
+        await SmokeDesktop.PointAtAsync(window, row, across: 0.3);
+        RowMoreButton? made = null;
+        await SmokeTest.UntilAsync(() => (made = Visuals.All<RowMoreButton>(row).FirstOrDefault()) is { IsShownForSmokeTest: true }, "a row under the pointer shows More");
+        var more = made!;
         await SmokeDesktop.PointAtAsync(window, more);
         Require(more.IsShownForSmokeTest, "a row's More goes when the pointer comes to it");
         await SmokeDesktop.ClickAsync();
@@ -247,6 +250,26 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
         await SmokeTest.UntilAsync(() => !MenuIsOpen(), "a click elsewhere closes it");
         SmokeDesktop.Park();
         await SmokeTest.UntilAsync(() => !more.IsShownForSmokeTest, "More goes from the row that the pointer has left");
+
+        // The heart is the song's, and a click on it is not one on the row; a click on the artist's name opens their page.
+        var player = AppHost.App.Player;
+        var playing = player.TrackKey;
+        var heart = Visuals.All<RowHeartButton>(row).First();
+        foreach (var on in new[] { !row.Item!.IsFavorite, row.Item.IsFavorite })
+        {
+            await SmokeDesktop.PointAtAsync(window, heart);
+            await SmokeDesktop.ClickAsync();
+            await SmokeTest.UntilAsync(() => row.Item!.IsFavorite == on, $"a click on a song's heart {(on ? "gives" : "takes")} it");
+        }
+
+        Require(player.TrackKey == playing, "a click on a song's heart played the song");
+        var artist = Visuals.All<TextBlock>(row).First(text => text.Text == row.Item!.Subtitle);
+        await SmokeDesktop.PointAtAsync(window, artist);
+        await SmokeTest.UntilAsync(() => artist.TextDecorations == Windows.UI.Text.TextDecorations.Underline, "an artist's name under the pointer is underlined");
+        await SmokeDesktop.ClickAsync();
+        await SmokeTest.UntilAsync(() => window.ShownPage is Views.ArtistPage, "a click on an artist's name opens their page");
+        Require(player.TrackKey == playing, "a click on an artist's name played the song");
+        SmokeDesktop.Park();
     }
 
     /// <summary>Changes the settings, and waits until the core has them.</summary>

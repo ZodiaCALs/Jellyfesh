@@ -66,6 +66,12 @@ public static class Bind
 
     public static double Dim(bool dim) => dim ? 0.45 : 1.0;
 
+    /// <summary>A slider's whole number, as the person's language writes it.</summary>
+    public static string Number(double value) => value.ToString("0", AppHost.L.Culture);
+
+    /// <summary>The words of a setting that another one turns off.</summary>
+    public static double DimUnless(bool on) => Dim(!on);
+
     public static TextWrapping Wrap(bool wrap) => wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
 
     /// <summary>A colour well's fill from "#RRGGBB" (a settings field); transparent for anything else.</summary>

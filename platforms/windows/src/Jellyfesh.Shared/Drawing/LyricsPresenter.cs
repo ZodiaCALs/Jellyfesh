@@ -58,7 +58,8 @@ public readonly record struct SweepState(int Line, int Word, float Progress, Tim
     }
 }
 
-public sealed class LyricWordViewModel(string text, bool joinsNext, uint startMs, uint endMs)
+/// <param name="isHeld">It is held on a long note (the core's <c>word_held</c>).</param>
+public sealed class LyricWordViewModel(string text, bool joinsNext, uint startMs, uint endMs, bool isHeld = false)
 {
     public string Text { get; } = text;
 
@@ -67,6 +68,8 @@ public sealed class LyricWordViewModel(string text, bool joinsNext, uint startMs
     public uint StartMs { get; } = startMs;
 
     public uint EndMs { get; } = endMs;
+
+    public bool IsHeld { get; } = isHeld;
 }
 
 /// <summary>One lyric line with its translation and romanization.</summary>
@@ -85,7 +88,10 @@ public sealed partial class LyricLineViewModel : ObservableObject
     [ObservableProperty]
     private bool _showRomanization;
 
-    public LyricLineViewModel(int index, LyricLine line, string? translation, string? romanization, bool cjk, bool alternateVoice, LyricLineKind kind = LyricLineKind.Words)
+    private IReadOnlyList<SungPiece>? _pieces;
+
+    /// <param name="held">Which of the line's words are held on a long note, in their order; none when it is not known.</param>
+    public LyricLineViewModel(int index, LyricLine line, string? translation, string? romanization, bool cjk, bool alternateVoice, LyricLineKind kind = LyricLineKind.Words, ReadOnlySpan<bool> held = default)
     {
         Index = index;
         Text = line.Text;
@@ -94,7 +100,14 @@ public sealed partial class LyricLineViewModel : ObservableObject
         StartMs = line.StartMs;
         Translation = string.IsNullOrWhiteSpace(translation) ? null : translation;
         Romanization = string.IsNullOrWhiteSpace(romanization) ? null : romanization;
-        Words = line.Words.Select(w => new LyricWordViewModel(w.Text, w.JoinsNext, w.StartMs, w.EndMs)).ToArray();
+        var words = new LyricWordViewModel[line.Words.Count];
+        for (var i = 0; i < words.Length; i++)
+        {
+            var w = line.Words[i];
+            words[i] = new LyricWordViewModel(w.Text, w.JoinsNext, w.StartMs, w.EndMs, i < held.Length && held[i]);
+        }
+
+        Words = words;
         BackgroundText = line.Background.Count == 0
             ? null
             : string.Concat(line.Background.Select(w => w.JoinsNext ? w.Text : w.Text + " ")).TrimEnd();
@@ -134,6 +147,9 @@ public sealed partial class LyricLineViewModel : ObservableObject
 
     public bool HasWords => Words.Count > 0;
 
+    /// <summary>What of the line lights by itself, and when.</summary>
+    public IReadOnlyList<SungPiece> Pieces => _pieces ??= Shown.Pieces(Words);
+
     public bool TranslationVisible => ShowTranslation && Translation is not null;
 
     public bool RomanizationVisible => ShowRomanization && Romanization is not null;
@@ -157,6 +173,7 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
     private LyricPlace _place;
     private LyricDocument? _doc;
     private (int Line, int Word, bool Running, long Serial) _lastSweep = NoSweep;
+    private WordStyle _style = new(WordLight.Fills);
     private bool _showTranslation = true;
     private bool _showRomanization = true;
 
@@ -196,6 +213,9 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
 
     private static (int Line, int Word, bool Running, long Serial) NoSweep => (-1, -1, false, -1);
 
+    /// <summary>Like no sweep there is: the next one is told, whatever it is.</summary>
+    private static (int Line, int Word, bool Running, long Serial) Untold => (-2, -1, false, -1);
+
     /// <summary>The lines on show, in order: every line but those that only say when the one before them ends.</summary>
     public ObservableCollection<LyricLineViewModel> Lines { get; } = [];
 
@@ -211,11 +231,25 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
     /// <summary>Set by the view while the lyrics are visible.</summary>
     public bool IsActive { get; set; }
 
-    /// <summary>Reduced motion: no sweep, the active line lights as a whole and the view jumps.</summary>
-    public bool ReduceMotion { get; set; }
+    /// <summary>How the current line's words light; with <see cref="WordLight.Line"/> it lights as a whole and there is no sweep.</summary>
+    public WordStyle Style
+    {
+        get => _style;
+        set
+        {
+            if (_style != value)
+            {
+                _style = value;
+                _lastSweep = Untold;
+            }
+        }
+    }
 
-    /// <summary>How much of the current line is sung, or null when it is lit as a whole (line timing, reduced motion) or there is none.</summary>
+    /// <summary>How much of the current line is sung, or null when it is lit as a whole (line timing, Word by Word off, less motion) or there is none.</summary>
     public SweepState? Sweep { get; private set; }
+
+    /// <summary>Where the song is in the current line: what the view draws the words that are still to come by.</summary>
+    public SungMoment Moment { get; private set; }
 
     public event Action<SweepState?>? SweepChanged;
 
@@ -293,7 +327,7 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
         Language = doc?.Language;
         HasTranslation = doc?.Track(AuxKind.Translation) is { Lines.Count: > 0 };
         HasRomanization = doc?.Track(AuxKind.Romanization) is { Lines.Count: > 0 };
-        AddLines(doc, timeline?.LineKinds ?? []);
+        AddLines(doc, timeline ?? LyricTimelineData.Empty);
         LinesReplaced?.Invoke();
     }
 
@@ -317,8 +351,9 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
     public long? NextChangeUs(long positionUs) =>
         _timeline?.NextChange(ToMs(positionUs)) is { } next ? next * 1_000L : null;
 
-    private void AddLines(LyricDocument? doc, IReadOnlyList<LyricLineKind> kinds)
+    private void AddLines(LyricDocument? doc, LyricTimelineData timeline)
     {
+        var kinds = timeline.LineKinds;
         _rows = new int[doc?.Lines.Count ?? 0];
         if (doc is null)
         {
@@ -333,7 +368,7 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
         {
             var line = doc.Lines[i];
             // Lyrics without times keep their blank lines: they part the verses.
-            var kind = i < kinds.Count ? kinds[i] : LyricLineKind.Words;
+            var kind = i < kinds.Length ? kinds[i] : LyricLineKind.Words;
             _rows[i] = Lines.Count;
             if (kind == LyricLineKind.End)
             {
@@ -347,7 +382,8 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
                 romanization?.Lines.GetValueOrDefault(line.Id)?.Text,
                 cjkLanguage || Script.HasCjk(line.Text),
                 alternateVoice: firstAgent is not null && line.Agent is not null && line.Agent != firstAgent,
-                kind)
+                kind,
+                timeline.HeldIn(i))
             {
                 ShowTranslation = _showTranslation,
                 ShowRomanization = _showRomanization,
@@ -378,7 +414,8 @@ public sealed partial class LyricsPresenter : ObservableObject, ITimedView
 
     private void UpdateSweep(LyricsCursor cursor, uint tMs, in TimedFrame frame)
     {
-        var sweep = ReduceMotion || ActiveIndex < 0 || _place.Line is not { } line
+        Moment = new SungMoment(Math.Max(0, frame.PositionUs / 1_000.0), frame.IsRunning, cursor.Line != _place.Line);
+        var sweep = Style.Light == WordLight.Line || ActiveIndex < 0 || _place.Line is not { } line
             ? null
             : SweepState.Of(Lines[ActiveIndex], cursor.Line == line ? cursor : null, tMs, frame.IsRunning);
 

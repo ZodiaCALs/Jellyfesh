@@ -1,3 +1,4 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml.Controls;
@@ -85,7 +86,7 @@ public sealed partial class SourceBrowsePage : JfPage
     private void OnAccountsClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
     {
         var l = AppHost.L;
-        var menu = new MenuFlyout();
+        var menu = Grow.From(new MenuFlyout());
         var accounts = ViewModel.Accounts;
         foreach (var account in accounts)
         {

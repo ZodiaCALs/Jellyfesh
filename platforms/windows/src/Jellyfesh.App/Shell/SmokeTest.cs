@@ -23,7 +23,8 @@ namespace Jellyfesh.App.Shell;
 /// with sample music playing when JF_SMOKE_MUSIC names a folder of it. Every step is timed
 /// (<see cref="Timing"/>): Home's first content, each page it opens and the covers on it; with
 /// JF_SMOKE_TIMING=1 and albums in the library (a second start with the sample library) it also plays
-/// the first album and opens Now Playing twice.
+/// the first album and opens Now Playing twice. The run in another language ends with Restart Now
+/// (<see cref="SmokeRestart"/>).
 /// </summary>
 internal static class SmokeTest
 {
@@ -50,6 +51,12 @@ internal static class SmokeTest
             if (shots is not null)
             {
                 Startup.ArmWatchdog(SmokeScreenshots.Budget, ExitCodes.TimedOut, "the smoke test with screenshots");
+            }
+
+            if (Startup.Options.Restarted is { } was)
+            {
+                await SmokeRestart.ComeBackAsync(window, was);
+                return;
             }
 
             Startup.EnterStage("smoke test: drawing the main window");
@@ -106,6 +113,8 @@ internal static class SmokeTest
             }
             else if (shots is not null)
             {
+                await new SmokeWindow(window, shots).RunAsync();
+
                 // The player bar over a page, an album with its playing row, and Now Playing, in
                 // the light appearance and then the dark one.
                 await shots.PlayAsync();
@@ -127,11 +136,20 @@ internal static class SmokeTest
                 }
 
                 await new SmokeLayouts(window, shots, shapes).RunAsync();
+                if (shots.HasSampleMusic)
+                {
+                    await StepAsync("Customize's Corners, Text Size and Density", new SmokeLook(window, shots, shapes).RunAsync);
+                    await StepAsync("what moves", new SmokeMotion(window, shots).RunAsync);
+                    await StepAsync("words one by one", () => new SmokeWords(window).PictureAsync(shots));
+                }
+
                 await new SmokeShortcuts(window, shots, shapes).RunAsync();
             }
             else if (Timed)
             {
                 await PlayAndOpenNowPlayingAsync(window);
+                await StepAsync("what the lyrics cost", new SmokeWords(window).MeasureAsync);
+                await StepAsync("long lists", new SmokeScroll(window).RunAsync);
             }
 
             // The welcome guide (ADR-0042) opens over the window and closes again; with pictures, the other dialogs too.
@@ -186,6 +204,12 @@ internal static class SmokeTest
             if (Failed.Count > 0)
             {
                 throw new InvalidOperationException($"{Failed.Count} steps failed: {string.Join("; ", Failed)}");
+            }
+
+            if (shots is { ForWords: true })
+            {
+                await SmokeRestart.LeaveAsync(window);
+                return;
             }
 
             Startup.EnterStage("smoke test: closing");

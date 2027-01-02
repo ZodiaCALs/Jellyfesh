@@ -212,6 +212,11 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
 
     protected override bool RefreshReadsAgain => false;
 
+    /// <summary>The library does not change what a source lists.</summary>
+    protected override LibraryParts Shows => LibraryParts.None;
+
+    protected override IEnumerable<TrackItem> Hearted => Rows.OfType<TrackItem>();
+
     protected override void OnRefreshSent(ulong request)
     {
         // A page asked for before it is dropped when it comes.
@@ -223,7 +228,7 @@ public sealed partial class SourceBrowseViewModel : PageViewModel
 
     protected override Task LoadCoreAsync()
     {
-        // Pages come as events; the library's revision does not change what a source lists.
+        // Pages come as events.
         if (!_started)
         {
             _started = true;

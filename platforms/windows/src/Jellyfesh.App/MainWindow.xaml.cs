@@ -80,7 +80,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
     private readonly AppViewModel _vm;
     private readonly ShellPlatform _platform;
-    private readonly BackdropController _backdrop;
+    private readonly GlassController _glass;
+    private readonly RoundFrame _frame;
     private readonly UISettings _ui = new();
     private readonly AccessibilitySettings _accessibility = new();
     private readonly DispatcherQueueTimer _noticeTimer;
@@ -92,6 +93,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     private NetworkStateReporter? _network;
     private bool _visible = true;
     private bool _nowPlayingOpen;
+    private bool _hadTrack; // when the player was last shown or hidden
     private long _nowPlayingMoved = long.MinValue / 2; // when it last opened or closed
     private readonly DispatcherQueueTimer _due; // what opens by itself
     private OpeningCover? _opening; // the opening animation while it plays
@@ -148,6 +150,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         // is logged until the first frame is drawn (Startup.Step): a crash names its step.
         Startup.Step("the view model");
         var queue = DispatcherQueue.GetForCurrentThread();
+        FullCollections.Start(queue);
         var l = new ResourceLocalizer();
         _platform = new ShellPlatform(this, l);
         IProStore? store = null;
@@ -165,7 +168,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             new DispatcherOneShotTimer(queue),
             store,
             AppHost.Website,
-            new DevicePreferences(DevicePreferencesFile()),
+            AppHost.Device,
             automated: Startup.SmokeTest);
         AppHost.Set(_vm, _platform, this);
 
@@ -176,6 +179,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Startup.Step("loading MainWindow.xaml");
         InitializeComponent();
         Startup.Step("MainWindow.xaml is loaded");
+        Artwork.Room = Pictures;
+        PageCover.Layer = Flights;
 
         // Every place's page is kept once built (ADR-0045): the frame caches as many pages as there
         // are places, so going back to one never builds it again (eight evicted pages from the
@@ -193,6 +198,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _vm.Pro.SheetRequested += () => _ = ProDialogs.ShowSheetAsync(_platform, _vm.Pro, l);
         _vm.Pro.CodeEntryRequested += entry => _ = ProDialogs.ShowCodeEntryAsync(_platform, entry, l);
         _vm.Pro.SignInRequested += offer => _ = ProDialogs.ShowSignInAsync(_platform, _vm.Pro, offer, l);
+        _vm.Pro.AccountSignInRequested += account => _ = ProDialogs.ShowAccountSignInAsync(_platform, _vm.Pro, account);
+        _vm.Pro.AccountRequested += account => _ = Views.AccountDialog.ShowAsync(_platform, account, _vm.Pro);
         // The welcome guide (ADR-0042): once at launch, until it has been seen, and from Settings › About.
         _vm.Welcome.Requested += () => _ = WelcomeDialog.ShowAsync(_platform, _vm.Welcome, l);
         // The plugin guide (ADR-0048): once after it, and from Settings › Sources, Extensions and About.
@@ -229,12 +236,13 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
 
         Title = "Jellyfesh";
+        _frame = new RoundFrame(this) { Radius = WindowOutline.Radius(TokenValues.Number("Radius.2xl")) };
+        _frame.Changed += ShowFrame;
+        WindowButtons.Follow(_frame);
         Optional("the title bar", () =>
         {
-            ExtendsContentIntoTitleBar = true;
-            SetTitleBar(AppTitleBar);
-            AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall; // its buttons as high as ours beside them
-            _regions = new TitleRegions(this, Root, TitleParts);
+            _frame.Use(own: !_accessibility.HighContrast);
+            _regions = new TitleRegions(this, Root, _frame, () => AppTitleBar.Height, TitleParts, () => WindowButtons.Places(Root));
         });
         NowPlaying.TopInset = ShellLayout.TitleBar;
         _pageEdges = EdgeFade.TryCreate(PageEdges, Field);
@@ -243,10 +251,10 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _hwnd = WindowNative.GetWindowHandle(this);
         Optional("placing the window", PlaceWindow);
         ContentFrame.NavigationFailed += OnNavigationFailed;
+        ContentFrame.Navigating += OnNavigating;
 
-        Startup.Step("the window's material");
-        _backdrop = new BackdropController(this);
-        _backdrop.Changed += ApplyMaterial;
+        Startup.Step("the glass");
+        _glass = new GlassController(queue);
         _noticeTimer = queue.CreateTimer();
         _noticeTimer.IsRepeating = false;
         _noticeTimer.Tick += (_, _) =>
@@ -288,7 +296,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         VisibilityChanged += OnVisibilityChanged;
         Activated += (_, args) =>
         {
-            if (args.WindowActivationState == WindowActivationState.Deactivated)
+            var active = args.WindowActivationState != WindowActivationState.Deactivated;
+            WindowButtons.ShowActive(active);
+            if (!active)
             {
                 _vm.Services.Recorder.Stop(); // a row that listened for a key
             }
@@ -296,6 +306,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         AppWindow.Closing += OnClosing;
         Closed += OnClosed;
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnRootPointerPressed), handledEventsToo: true);
+        Presses.Follow(Root);
 
         Startup.Step("the core's first state");
         var firstState = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -305,8 +316,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             $"timing: reading the core's snapshot: {_vm.Services.Hub.SnapshotTook.TotalMilliseconds:F0} ms on the thread pool while the window was built, of which the window waited {_vm.Services.Hub.SnapshotWaited.TotalMilliseconds:F0} ms"));
         Startup.Step("the system's colours and animation setting");
         Optional("the system's colours and animation setting", ReadSystemPreferences);
-        Startup.Step("the window's material and the theme");
-        _backdrop.Refresh();
+        Startup.Step("the glass and the theme");
+        _glass.Refresh();
         Startup.Step("the Windows parts");
 
         // The Windows parts: each that fails is logged and left out, and the window opens without it.
@@ -317,8 +328,19 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Optional("the window icon", () => _shell?.SetIcon(_vm.AppIcon));
         _vm.Services.Send(new CoreCommand.RefreshDevices());
 
-        Startup.Step("opening Home");
-        SelectSection("home");
+        if (Startup.Options.Restarted is null)
+        {
+            Startup.Step("opening Home");
+            SelectSection("home");
+        }
+        else
+        {
+            // Restart Now: back to the row it was pressed in.
+            Startup.Step("opening Settings");
+            SelectSection("settings");
+            (ContentFrame.Content as SettingsPage)?.ShowLanguage();
+        }
+
         Startup.Step("the layout");
         UpdateActivity();
 
@@ -334,10 +356,19 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         {
             CompositionTarget.Rendering -= OnFirstFrame;
             Startup.MarkFirstFrame();
+            Optional("the window's shadow", _frame.ShowShadow);
             queue.TryEnqueue(DispatcherQueuePriority.Low, StartWindowsParts);
         }
 
         Root.Loaded += (_, _) => Startup.Step("the window's content is loaded");
+        Root.Loaded += (_, _) =>
+        {
+            // WinUI finds something for the first focus only in a window whose title bar is its own.
+            if (FocusManager.GetFocusedElement(Root.XamlRoot) is null)
+            {
+                (ContentFrame.Content as JfPage)?.TakeFocus();
+            }
+        };
         Root.Loaded += (_, _) => Root.XamlRoot.Changed += (_, _) =>
         {
             // Another display, another scale.
@@ -350,7 +381,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         // A cold start: the icon draws itself while the pages come in under it (a smoke test plays it as a
         // step). The core's settings are here already, so no copy of them is kept for this.
-        if (!Startup.SmokeTest && _vm.Settings.OpeningAnimation)
+        if (!Startup.SmokeTest && Startup.Options.Restarted is null && _vm.Settings.OpeningAnimation && _vm.Moving != Moving.Nothing)
         {
             PlayOpening();
         }
@@ -359,6 +390,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     }
 
     public AppViewModel ViewModel => _vm;
+
+    /// <summary>The ground every page stands on, into which a page's own edges fade (Controls/EdgeFade).</summary>
+    internal UIElement Ground => Field;
 
     /// <summary>The Windows parts the first frame does not need: the media controls, audio device and network notifications.</summary>
     private void StartWindowsParts()
@@ -372,6 +406,40 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _media ??= Optional("the system media controls", () => new MediaTransport(_hwnd, _vm.Player, _vm.Services, queue));
         _devices ??= Optional("the audio device notifications", () => new AudioDeviceNotifications(queue, c => _vm.Services.Send(c)));
         _network ??= Optional("the network state", () => new NetworkStateReporter(queue, c => _vm.Services.Send(c)));
+    }
+
+    /// <summary>
+    /// Restart Now (Settings › Appearance › Language): the window closes as ever, which saves the session, and Main then
+    /// opens Jellyfesh again with its window here.
+    /// </summary>
+    internal void Restart()
+    {
+        Startup.RestartWith = new StartupOptions(Startup.SmokeTest, Place());
+        Close();
+    }
+
+    /// <summary>After Restart Now the window fills its screen again, if it did.</summary>
+    internal void FillScreenAgain()
+    {
+        if (Startup.Options.Restarted is { Maximised: true })
+        {
+            Win32.ShowWindow(_hwnd, Win32.SW_MAXIMIZE);
+        }
+    }
+
+    /// <summary>Where the window is, or goes back to from the whole screen.</summary>
+    private WindowPlace Place()
+    {
+        var placement = new Win32.Placement { Length = System.Runtime.InteropServices.Marshal.SizeOf<Win32.Placement>() };
+        if (Win32.IsZoomed(_hwnd) && Win32.GetWindowPlacement(_hwnd, ref placement))
+        {
+            var (bounds, work) = (Displays.Of(AppWindow.Id).Bounds, Displays.Of(AppWindow.Id).Work);
+            var normal = placement.Normal;
+            return new(normal.Left + work.X - bounds.X, normal.Top + work.Y - bounds.Y, normal.Right - normal.Left, normal.Bottom - normal.Top, Maximised: true);
+        }
+
+        var (at, size) = (AppWindow.Position, AppWindow.Size);
+        return new(at.X, at.Y, size.Width, size.Height);
     }
 
     /// <summary>Shows the window after another start was redirected here (single instance).</summary>
@@ -389,22 +457,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     }
 
     /// <summary>The system keeps glass solid (transparency effects off, battery saver, high contrast): Settings says menus stay solid.</summary>
-    public bool SystemSolidGlass => _backdrop.IsSystemSolid;
-
-    /// <summary>Where this device kept its own choices (the Panel Material before the core held it, moved to the core once); null keeps them in memory.</summary>
-    private static string? DevicePreferencesFile()
-    {
-        try
-        {
-            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            return string.IsNullOrEmpty(local) ? null : Path.Combine(local, "Jellyfesh", "device-preferences.json");
-        }
-        catch (Exception e)
-        {
-            AppLog.Write("no folder for this device's preferences", e);
-            return null;
-        }
-    }
+    public bool SystemSolidGlass => _glass.IsSystemSolid;
 
     /// <summary>Opens a page in the content frame (detail pages pass what to show).</summary>
     public void Navigate(Type page, object? parameter = null)
@@ -425,7 +478,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Optional("noting the card that opens the page", () => { opener = RememberReturn(parameter); });
         var depth = ContentFrame.BackStack.Count;
 
-        // Pages fade in and rise 8 px (OnNavigated, Misty's motion tokens), not the system's transitions.
+        // The pages move as ComesAs says (ADR-0056), not with the system's transitions; a card's cover grows into the page's own.
+        _flies = Sections.ContainsKey(page) && opener is not null && ContentFrame.Content is FrameworkElement left
+            && CardOf(left, opener) is { } card && PageCover.Leave(PageCover.Of(card));
         ContentFrame.Navigate(page, parameter, new SuppressNavigationTransitionInfo());
         if (focused)
         {
@@ -495,10 +550,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         var cards = Cards(page);
         var opener = -1;
-        if (page.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused && Lists.RowOf(focused) is { } container
-            && ItemsControl.ItemsControlFromItemContainer(container) is ListViewBase list)
+        if (page.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused && Lists.RowOf(focused) is { } row
+            && Lists.PlaceOf(row) is var (list, item))
         {
-            var item = list.ItemFromContainer(container);
             opener = cards.FindIndex(c => ReferenceEquals(c.List, list) && ReferenceEquals(c.Item, item));
         }
 
@@ -521,10 +575,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
                 var at = target.Find(cards.ConvertAll(c => c.Key));
                 if (at >= 0)
                 {
-                    var (list, item, _) = cards[at];
-                    list.ScrollIntoView(item);
-                    list.UpdateLayout();
-                    (list.ContainerFromItem(item) as Control)?.Focus(FocusState.Keyboard);
+                    Lists.BringIntoView(cards[at].List, cards[at].Item)?.Focus(FocusState.Keyboard);
                     return;
                 }
 
@@ -544,19 +595,33 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     }
 
     /// <summary>A page's cards and rows in order, list by list, each with its key (ReturnKeys).</summary>
-    private static List<(ListViewBase List, object Item, string? Key)> Cards(FrameworkElement page)
+    private static List<(FrameworkElement List, object Item, string? Key)> Cards(FrameworkElement page)
     {
-        var cards = new List<(ListViewBase List, object Item, string? Key)>();
+        var cards = new List<(FrameworkElement List, object Item, string? Key)>();
         var pending = new Stack<DependencyObject>();
         pending.Push(page);
-        var lists = new List<ListViewBase>();
+        var lists = new List<FrameworkElement>();
+        var rows = new HashSet<DependencyObject>();
         while (pending.Count > 0)
         {
             var node = pending.Pop();
+            if (rows.Contains(node))
+            {
+                continue; // a list's own rows are read from its items; what stands under them may have lists of its own
+            }
+
             if (node is ListViewBase list)
             {
                 lists.Add(list);
-                continue; // a list's own rows are read from its items
+                if (list.ItemsPanelRoot is { } panel)
+                {
+                    rows.Add(panel);
+                }
+            }
+            else if (node is Controls.RowList listed)
+            {
+                lists.Add(listed);
+                continue;
             }
 
             for (var i = VisualTreeHelper.GetChildrenCount(node) - 1; i >= 0; i--)
@@ -567,7 +632,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         foreach (var list in lists)
         {
-            foreach (var item in list.Items)
+            foreach (var item in Lists.ItemsIn(list))
             {
                 cards.Add((list, item, ReturnKeys.Of(item)));
             }
@@ -659,6 +724,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             return;
         }
 
+        FullCollections.Soon();
         if (_nowPlayingOpen)
         {
             NowPlaying.ShowPanel(panel);
@@ -667,13 +733,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         _nowPlayingOpen = true;
         _nowPlayingMoved = Environment.TickCount64;
-        if (!_vm.ReduceMotion)
-        {
-            // The artwork grows from the mini player's or the bar's (a connected animation).
-            NowPlaying.PrepareArtworkFrom(ShowsBar ? Bar.ArtElement : Mini.ArtElement);
-        }
-
-        // Under reduced motion Now Playing fades in (dur-1) without moving.
+        // The artwork grows out of the player's (with Lively).
+        PlayerCover.Leave(PlayerArt);
         NowPlaying.Open(animate: true, panel);
         UpdateActivity();
         ShowRefresh();
@@ -784,6 +845,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         }
     }
 
+    /// <summary>The cover in the player: the bar's, or the capsule's.</summary>
+    private FrameworkElement PlayerArt => ShowsBar ? Bar.ArtElement : Mini.ArtElement;
+
     public void CloseNowPlaying()
     {
         if (!_nowPlayingOpen)
@@ -793,8 +857,20 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
         _nowPlayingOpen = false;
         _nowPlayingMoved = Environment.TickCount64;
+
+        // The artwork goes back into the player.
+        var flies = NowPlaying.SendArtworkBack();
         NowPlaying.Close(animate: true);
         UpdateActivity();
+        if (flies)
+        {
+            Dock.UpdateLayout(); // the player shows again
+            if (!PlayerCover.Arrive(PlayerArt))
+            {
+                PlayerCover.Forget();
+            }
+        }
+
         ShowRefresh();
         ShowBack();
         if (ShowsBar)
@@ -810,6 +886,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// <summary>The window's width picks the layout: the sidebar or the phone tabs, the player bar or the capsule.</summary>
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        FullCollections.Soon();
         if (LayoutFor(e.NewSize.Width) != _layout)
         {
             UpdateActivity();
@@ -823,6 +900,17 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// <summary>A first size of about 1280 × 860 epx, kept inside the screen, centred.</summary>
     private void PlaceWindow()
     {
+        if (Startup.Options.Restarted is { IsSome: true } was
+            && DisplayArea.GetFromRect(new(was.X, was.Y, was.Width, was.Height), DisplayAreaFallback.None) is not null)
+        {
+            // Twice: on a screen with another scale Windows gives the window that screen's size for it.
+            var place = new Windows.Graphics.RectInt32(was.X, was.Y, was.Width, was.Height);
+            AppWindow.MoveAndResize(place);
+            AppWindow.MoveAndResize(place);
+            LimitSize();
+            return;
+        }
+
         var scale = Math.Max(1.0, Win32.GetDpiForWindow(_hwnd) / 96.0);
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var width = (int)Math.Min(1280 * scale, area.Width * 0.92);
@@ -916,6 +1004,12 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// <summary>The smoke test opens the welcome guide as About's Welcome Guide… does.</summary>
     internal void ShowWelcomeGuide() => _vm.Welcome.Show();
 
+    /// <summary>The player bar, or the capsule.</summary>
+    internal FrameworkElement BarForSmokeTest => ShowsBar ? Bar : Mini;
+
+    /// <summary>As the title bar's Back.</summary>
+    internal void BackForSmokeTest() => GoBack();
+
     /// <summary>The page shown (the smoke test waits for its content).</summary>
     internal FrameworkElement? ShownPage => ContentFrame.Content as FrameworkElement;
 
@@ -951,6 +1045,19 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         await SmokeTest.FramesAsync(2);
     }
 
+    /// <summary>The window's frame, its buttons and its regions, for the smoke test.</summary>
+    internal RoundFrame Frame => _frame;
+
+    /// <summary>Whether the pages fade out at their edges, for the smoke test to see what that costs.</summary>
+    internal bool FadesForSmokeTest
+    {
+        set => PageEdges.Visibility = Bind.Visible(value);
+    }
+
+    internal CaptionButtons ButtonsForSmokeTest => WindowButtons;
+
+    internal int RegionsPutBack => _regions?.PutBack ?? 0;
+
     /// <summary>The top bar while it stands in the title bar's place, and the place shown, for the smoke test.</summary>
     internal TopBar? ShownTopBar => BarShows ? _bar : null;
 
@@ -981,8 +1088,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         var floating = player.HasTrack && !_nowPlayingOpen && !_compact;
         var mini = floating && !ShowsBar;
         var bar = floating && ShowsBar;
-        Mini.Visibility = mini ? Visibility.Visible : Visibility.Collapsed;
-        Bar.Visibility = bar ? Visibility.Visible : Visibility.Collapsed;
+        ShowPlayer(Mini, mini);
+        ShowPlayer(Bar, bar);
+        _hadTrack = player.HasTrack;
         player.Progress.IsActive = _visible && _nowPlayingOpen && !_compact;
         player.BarProgress.IsActive = _visible && bar;
         player.MiniProgress.IsActive = _compact || (_visible && mini);
@@ -994,6 +1102,31 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         _vm.Lyrics.IsActive = _visible && _nowPlayingOpen && !_compact && NowPlaying.ShowsLyrics;
         NowPlaying.FluidActive = _visible && _nowPlayingOpen && !_compact;
         _vm.Services.Ticker.Invalidate();
+    }
+
+    /// <summary>
+    /// The player bar or the capsule: with the first song it rises from below the window's edge, and with the end of the queue it goes
+    /// back there; under Now Playing, or where the other one takes its place, it only fades (ADR-0056).
+    /// </summary>
+    private void ShowPlayer(FrameworkElement player, bool shown)
+    {
+        if (shown == (player.Visibility == Visibility.Visible))
+        {
+            return;
+        }
+
+        var height = Dock.ActualHeight + Dock.Margin.Bottom;
+        if (shown)
+        {
+            var first = !_hadTrack && Startup.FirstFrameDrawn;
+            Motion.Swap(goes: null, default, player, first ? Movement.PlayerComes(_vm.Moving, height > 40 ? height : 96) : Passage.AtOnce);
+        }
+        else
+        {
+            Motion.Swap(player, _vm.Player.HasTrack ? Movement.Leaves(_vm.Moving) : Movement.PlayerLeaves(_vm.Moving, height), comes: null, default);
+        }
+
+        player.Visibility = Bind.Visible(shown);
     }
 
     private void OnVisibilityChanged(object sender, WindowVisibilityChangedEventArgs args)
@@ -1051,8 +1184,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     /// The Look slice, live (ADR-0020 §2): the sidebar's places in its order (a separator before
     /// Search and Sources), the phone tabs and the Library switcher in the same order, the platform's
     /// face for its typeface (or the family Customize's Typeface names, with the typeface's faces
-    /// after it where it is missing; ADR-0039), the aurora's strength, the glass (the Transparency
-    /// setting times the look's glass, in the glass style's recipe) and Desktop Lyrics' highlight.
+    /// after it where it is missing; ADR-0039), the corners, the text size and the density of everything
+    /// (Theming/LookResources), the window's own corners with them, the aurora's strength, the glass (the
+    /// Transparency setting times the look's glass, in the glass style's recipe) and Desktop Lyrics' highlight.
     /// The lyrics, the lyrics bar, Now Playing's layout and backdrop and the bottom player's style
     /// follow it in their views.
     /// </summary>
@@ -1063,10 +1197,11 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         var rebuilt = _placesOrder;
         BuildPlaces();
         rebuilt = ReferenceEquals(rebuilt, _placesOrder) ? null : _placesOrder;
+        var measured = LookResources.Set(look);
         var family = LookRules.FontFamily(look);
-        if (family != _appliedFace || rebuilt is not null)
+        if (family != _appliedFace || rebuilt is not null || measured)
         {
-            // A new FontFamily lays out every text below it again: only when the face (or the places) changed.
+            // A new FontFamily lays out every text below it again: only when the face, the measures or the places changed.
             _appliedFace = family;
             var face = new Microsoft.UI.Xaml.Media.FontFamily(family);
             ContentFrame.FontFamily = face;
@@ -1076,21 +1211,41 @@ public sealed partial class MainWindow : Window, IShortcutWindow
                 item.FontFamily = face;
             }
 
-            _bar?.NamesChanged(face);
             NowPlaying.FontFamily = face;
             Bar.FontFamily = face;
             Mini.FontFamily = face;
+
+            // Text without a size of its own.
+            ContentFrame.FontSize = NowPlaying.FontSize = Bar.FontSize = Mini.FontSize = LookResources.Type(14);
+            _bar?.NamesChanged(face);
         }
 
+        if (measured)
+        {
+            LookResources.Refresh(Root);
+        }
+
+        _frame.Radius = WindowOutline.Radius(PanelCorner);
         Glows.Opacity = LookRules.AuroraOpacity(look);
         UpdateActivity(); // the mini-player style: the bar, a compact bar or the floating capsule
         ThemeBrushes.SetTransparency(LookRules.GlassTransparency(look, _vm.Settings.Transparency));
         ThemeBrushes.SetGlassStyle(look.Recipe);
         if (_desktopLyrics is { } desktop)
         {
-            desktop.Highlight = LyricsLook.BarHighlight(look);
+            DressDesktopLyrics(desktop);
         }
     }
+
+    /// <summary>Desktop Lyrics in this look: the colour of its words, its lines' size and its corners.</summary>
+    private void DressDesktopLyrics(DesktopLyricsWindow desktop)
+    {
+        desktop.Highlight = LyricsLook.BarHighlight(_vm.Look);
+        desktop.TextSize = _vm.Look.TextSize;
+        desktop.Corner = PanelCorner;
+    }
+
+    /// <summary>The panels' corner radius in this look (r-2xl; Customize's Corners changes it).</summary>
+    private double PanelCorner => TokenValues.Number("Radius.2xl") * _vm.Look.Corners;
 
     /// <summary>Desktop Lyrics follows its setting: opened when on, closed when off; its close button turns it off.</summary>
     private void SyncDesktopLyrics()
@@ -1103,8 +1258,9 @@ public sealed partial class MainWindow : Window, IShortcutWindow
                 var window = new DesktopLyricsWindow(_vm.LyricsBar, _vm.Services.L, () =>
                     _vm.Services.Send(new CoreCommand.SetSettings(_vm.Services.Hub.State.Settings with { DesktopLyrics = false })));
                 window.Closed += (_, _) => _desktopLyrics = null;
-                window.Highlight = LyricsLook.BarHighlight(_vm.Look);
+                DressDesktopLyrics(window);
                 window.Theme = Root.RequestedTheme;
+                Motion.Opens((FrameworkElement)window.Content);
                 window.Activate();
                 return window;
             });
@@ -1141,24 +1297,34 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Startup.Step("the theme");
         var dark = _vm.Appearance == Core.Appearance.Dark;
         Root.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
+        Optional("the window's frame", () =>
+        {
+            _frame.Dark = dark;
+            _frame.Colour = ThemeBrushes.Rgb(_vm.Palette, "JfSky");
+            if (_frame.IsOwn == _accessibility.HighContrast)
+            {
+                _frame.Use(own: !_accessibility.HighContrast); // high contrast has Windows' own frame and buttons
+            }
+        });
         if (_desktopLyrics is { } lyrics)
         {
             lyrics.Theme = Root.RequestedTheme;
         }
 
+        Glows.Visibility = Bind.Collapsed(_accessibility.HighContrast); // nothing behind the text but Windows' own colour
         if (_accessibility.HighContrast)
         {
             ThemeBrushes.ApplyHighContrast(_ui);
         }
         else
         {
-            ThemeBrushes.Apply(_vm.Palette, instant: !_themeApplied, quick: _vm.ReduceMotion);
+            ThemeBrushes.Apply(_vm.Palette, _themeApplied ? Movement.Colours(_vm.Moving) : Pace.AtOnce);
         }
 
         _themeApplied = true;
         ThemeBrushes.SetTransparency(LookRules.GlassTransparency(_vm.Look, _vm.Settings.Transparency));
         ThemeBrushes.SetPanelMaterial(_vm.Settings.PanelMaterial); // menus and popovers (v0.0.10)
-        _backdrop.SetReduceEffects(_vm.Settings.ReduceEffects);
+        _glass.SetReduceEffects(_vm.Settings.ReduceEffects);
         Optional("the window icon", () => _shell?.SetIcon(_vm.AppIcon));
         if (_vm.AppIcon != _appliedIcon)
         {
@@ -1176,12 +1342,23 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         NowPlaying.ApplyTheme();
     }
 
-    private void ApplyMaterial()
+    /// <summary>
+    /// The window's corners as they are now: round while it stands free, square while it is maximised or
+    /// snapped, or with Windows' own frame. Everything the window shows is cut to them, and what is in a corner
+    /// keeps clear of it.
+    /// </summary>
+    private void ShowFrame()
     {
-        // Mica shows through a transparent root; without it the window shows the field's high sky.
-        Root.Background = _backdrop.HasMica ? null : (Brush)Application.Current.Resources["JfSkyHigh"];
+        var corners = new CornerRadius(_frame.Shown);
+        Root.CornerRadius = corners;
+        WindowEdge.CornerRadius = corners;
+        WindowEdge.Visibility = Bind.Visible(_frame is { IsOwn: true, IsMaximised: false });
+        WindowButtons.Visibility = Bind.Visible(_frame.IsOwn);
+        WindowCorners.Show(_frame.Shown);
+        ApplyTitleBar();
     }
 
+    /// <summary>The colours of Windows' own buttons, which are there with its own frame.</summary>
     private void ApplyCaptionButtons(bool dark)
     {
         var bar = AppWindow.TitleBar;
@@ -1446,7 +1623,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
 
     /// <summary>The window's layout as its width, the look and Settings › Appearance › Layout have it.</summary>
     private ShellLayout LayoutFor(double width) =>
-        ShellLayout.For(width > 0 ? width : 1280, _vm.Player.HasTrack, _vm.Look.MiniPlayer, _vm.Settings.Navigation);
+        ShellLayout.For(width > 0 ? width : 1280, _vm.Player.HasTrack, _vm.Look.MiniPlayer, _vm.Settings.Navigation, _vm.Look.Spacing, _vm.Look.TextSize);
 
     /// <summary>
     /// The layout for the window's width (ShellLayout, Jellyfesh Web's measures): where the places are,
@@ -1492,8 +1669,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
     private bool BarShows => _layout.Places == ShellPlaces.TopBar && !_nowPlayingOpen;
 
     /// <summary>
-    /// The title bar, or the top bar in its place: how high the strip is that moves the window, how much
-    /// room Windows' caption buttons take at its end, and where the notices stand.
+    /// The title bar, or the top bar in its place: how high the strip is that moves the window, where the
+    /// window's buttons are and how much room they take at its end, and where the notices stand.
     /// </summary>
     private void ApplyTitleBar()
     {
@@ -1506,9 +1683,12 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         BarHost.Visibility = Bind.Visible(_layout.Places == ShellPlaces.TopBar);
         TitleBarRow.Visibility = Bind.Visible(!bar);
         AppTitleBar.Height = bar ? _layout.Strip : ShellLayout.TitleBar;
+        var middle = bar ? ShellLayout.S3 + (ShellLayout.TopBarHeight / 2) : ShellLayout.TitleBar / 2;
+        WindowButtons.Place(AppTitleBar.Height, middle, _frame.Shown);
+        BackButton.Margin = new Thickness(WindowOutline.ButtonInset(_frame.Shown, TopBarFit.Circle, middle), 0, 0, 0);
         var caption = CaptionRoom();
         CaptionColumn.Width = new GridLength(caption);
-        BarHost.Margin = new Thickness(ShellLayout.S3, ShellLayout.S3, caption + 8, 0);
+        BarHost.Margin = new Thickness(ShellLayout.S3, ShellLayout.S3, caption + ShellLayout.S3, 0);
         PlaceNotices(bar, caption);
         _regions?.Changed();
     }
@@ -1547,9 +1727,14 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         return bar;
     }
 
-    /// <summary>What Windows' caption buttons take at the title bar's end, in epx.</summary>
+    /// <summary>What the window's buttons take at the title bar's end, in epx.</summary>
     private double CaptionRoom()
     {
+        if (_frame.IsOwn)
+        {
+            return WindowButtons.Room;
+        }
+
         var room = 138.0;
         Optional("the caption buttons' room", () =>
         {
@@ -1577,24 +1762,94 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         var end = caption + 60;
         var (left, right) = _layout.Phone ? (start, end) : (Math.Max(start, end), Math.Max(start, end));
         var below = bar || width - left - right < 240;
-        Notices.Margin = below ? new Thickness(16, (bar ? _layout.Strip : ShellLayout.TitleBar) + ShellLayout.S3, 16, 0) : new Thickness(left, 5, right, 0);
+        Notices.Margin = below ? new Thickness(16, (bar ? _layout.Strip : ShellLayout.TitleBar) + ShellLayout.S3, 16, 0) : new Thickness(left, 8, right, 0);
     }
 
     private void OnNoticesSizeChanged(object sender, SizeChangedEventArgs e) => _regions?.Changed();
 
+    // ---- one page gives way to another (ADR-0056; docs/ui.md, "Movement") ----
+
+    /// <summary>A cover has left the page shown for the one that opens, or for the card it came from.</summary>
+    private bool _flies;
+
+    /// <summary>The card or row that Back goes to.</summary>
+    private ReturnTarget? _backTo;
+
+    private void OnNavigating(object sender, NavigatingCancelEventArgs e)
+    {
+        if (ContentFrame.Content is UIElement left)
+        {
+            Motion.Swap(left, Movement.Leaves(_vm.Moving), comes: null, default);
+        }
+    }
+
     private void OnNavigated(object sender, NavigationEventArgs e)
     {
-        // Pages fade in and rise 8 px (switching.page-in, Fluid; ADR-0045); going back fades
-        // (switching.page-back), and every page only fades under reduced motion.
-        if (e.Content is UIElement page)
+        FullCollections.Soon();
+        if (e.Content is FrameworkElement page)
         {
-            var (duration, rise) = SwitchMotion.Page(e.NavigationMode == NavigationMode.Back, _vm.ReduceMotion);
-            Motion.Enter(page, new System.Numerics.Vector3(0, (float)rise, 0), duration, TokenValues.Fluid);
+            if (_section is null)
+            {
+                Cascade.Hold(); // the first page comes with the window
+            }
+            else
+            {
+                Motion.Swap(goes: null, default, page, ComesAs(page, e));
+            }
         }
 
+        _flies = false;
+        _backTo = null;
         ShowBack();
         MarkPlace(SectionOf(e.SourcePageType));
         FollowRefresh(e.Content as JfPage);
+    }
+
+    /// <summary>
+    /// How the page that has just been put in the frame comes: a place from where it is in the list of places, a page out of
+    /// the cover that opened it (the cover flies, its words rise, the rest fades in) or from below, and Back with the cover going
+    /// where it was, else from above.
+    /// </summary>
+    private Passage ComesAs(FrameworkElement page, NavigationEventArgs e)
+    {
+        var moving = _vm.Moving;
+        Stage.Open(null);
+        if (e.NavigationMode == NavigationMode.Back)
+        {
+            Cascade.Hold(); // what it shows has come before
+            if (!_flies)
+            {
+                return Movement.BackComes(moving);
+            }
+
+            page.UpdateLayout(); // the card has its place again
+            if (_backTo is { } target && CardOf(page, target) is { } card && PageCover.Of(card) is { } cover && PageCover.Arrive(cover))
+            {
+                return Movement.Arrives(moving);
+            }
+
+            PageCover.Forget();
+            return Movement.BackComes(moving);
+        }
+
+        if (_flies)
+        {
+            Stage.Open(page as Page);
+            PageCover.Expect(page);
+            return Movement.Arrives(moving);
+        }
+
+        return Movement.PlaceComes(moving, Sections.ContainsKey(e.SourcePageType) || PlaceAt(SectionOf(e.SourcePageType)) > PlaceAt(_section));
+    }
+
+    /// <summary>Where a place stands in the list of places; Settings is at its foot.</summary>
+    private int PlaceAt(string? place) => place == "settings" ? int.MaxValue : place is null ? -1 : _places.Keys.ToList().IndexOf(place);
+
+    /// <summary>The container of a card or row on a page, if the page has made it.</summary>
+    private static Control? CardOf(FrameworkElement page, ReturnTarget target)
+    {
+        var cards = Cards(page);
+        return target.Find(cards.ConvertAll(c => c.Key)) is >= 0 and var at ? Lists.RowFor(cards[at].List, cards[at].Item) : null;
     }
 
     // ---- Refresh (v0.1.1, ADR-0044) ----
@@ -1728,6 +1983,8 @@ public sealed partial class MainWindow : Window, IShortcutWindow
             var depth = ContentFrame.BackStack.Count - 1;
             var target = depth < _returns.Count ? _returns[depth] : null;
             var focused = FocusGoesWithPage();
+            _backTo = target;
+            _flies = ContentFrame.Content is Page left && PageCover.Leave(Stage.CoverOf(left));
             ContentFrame.GoBack();
             if (focused)
             {
@@ -1927,6 +2184,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         Optional("closing the network notifications", () => _network?.Dispose());
         Optional("closing the taskbar buttons", () => _shell?.Dispose());
         _vm.Dispose(); // saves the session and shuts the core down
+        Optional("closing the window's frame", _frame.Dispose);
         AppLog.Write("shut down");
     }
 }

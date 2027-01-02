@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The devices a Jellyfesh Pro account is signed in on (docs/ui.md, "Accounts"): what each is, its Jellyfesh and when it
+    was used last, and what can be done with it: Sign Out in Your Account, Sign Out and Sign In Here where the account
+    is signed in on as many as it allows. This PC says so instead, and has no button.
+-->
+<UserControl
+    x:Class="Jellyfesh.App.Views.AccountDevices"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Jellyfesh.App.Controls"
+    xmlns:shell="using:Jellyfesh.App.Shell"
+    xmlns:vm="using:Jellyfesh.ViewModels"
+    IsTabStop="False">
+    <Border Padding="16,6" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusLg}">
+        <ItemsControl x:Name="List" IsTabStop="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AccountDeviceRow">
+                    <controls:SettingRow Margin="0,10">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:StrokeIcon VerticalAlignment="Center" Data="{x:Bind shell:Bind.Glyph(Icon)}" Foreground="{ThemeResource JfInk70}" Size="20" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Name}" />
+                                <TextBlock Style="{StaticResource JfNoteText}" Text="{x:Bind Detail}" />
+                            </StackPanel>
+                        </Grid>
+                        <Button VerticalAlignment="Center" Click="OnClick" Loaded="OnButtonLoaded" Style="{StaticResource JfSmallPillStyle}" Tag="{x:Bind}" Visibility="{x:Bind shell:Bind.Collapsed(IsThisDevice)}" />
+                    </controls:SettingRow>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Border>
+</UserControl>

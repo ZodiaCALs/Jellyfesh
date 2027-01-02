@@ -16,8 +16,9 @@ public sealed partial class LyricsBarPresenter : ObservableObject, ITimedView
     private readonly IDrawingTime _time;
     private ILyricsCursor? _cursor;
     private LyricDocument? _doc;
-    private IReadOnlyList<LyricLineKind> _kinds = [];
+    private LyricTimelineData _timeline = LyricTimelineData.Empty;
     private ulong? _uid;
+    private WordStyle _style = new(WordLight.Fills);
     private bool _showTranslation = true;
     private int _shown;
     private (int Line, int Word, bool Running, long Serial) _lastSweep = (-1, -1, false, -1);
@@ -35,6 +36,9 @@ public sealed partial class LyricsBarPresenter : ObservableObject, ITimedView
 
     public LyricsBarPresenter(IDrawingTime time) => _time = time;
 
+    /// <summary>Like no sweep there is: the next one is told, whatever it is.</summary>
+    private static (int Line, int Word, bool Running, long Serial) Untold => (-2, -1, false, -1);
+
     /// <summary>Raised when the sweep of <see cref="Line"/> changes: the word being sung, or all sung in a pause.</summary>
     public event Action<SweepState?>? SweepChanged;
 
@@ -50,8 +54,22 @@ public sealed partial class LyricsBarPresenter : ObservableObject, ITimedView
         _shown = Math.Max(0, _shown + (shown ? 1 : -1));
     }
 
-    /// <summary>Reduced motion: the line lights as a whole, no sweep.</summary>
-    public bool ReduceMotion { get; set; }
+    /// <summary>How the line's words light; with <see cref="WordLight.Line"/> it lights as a whole and there is no sweep.</summary>
+    public WordStyle Style
+    {
+        get => _style;
+        set
+        {
+            if (_style != value)
+            {
+                _style = value;
+                _lastSweep = Untold;
+            }
+        }
+    }
+
+    /// <summary>Where the song is in the line: what the view draws the words that are still to come by.</summary>
+    public SungMoment Moment { get; private set; }
 
     public bool ShowTranslation
     {
@@ -100,7 +118,7 @@ public sealed partial class LyricsBarPresenter : ObservableObject, ITimedView
 
         _uid = state?.Uid;
         _doc = state?.Doc;
-        _kinds = state?.Timeline?.LineKinds ?? [];
+        _timeline = state?.Timeline ?? LyricTimelineData.Empty;
         _cursor = state?.Timeline is { } t && _doc is { IsSynced: true } ? _time.CreateCursor(t) : null;
         if (_cursor is { IsEmpty: true })
         {
@@ -142,7 +160,8 @@ public sealed partial class LyricsBarPresenter : ObservableObject, ITimedView
 
         // Told again only when the word, the line, running or the anchor changes (not every wake).
         var cursor = _cursor.Cursor(tMs);
-        var sweep = ReduceMotion || Line is not { } line ? null : SweepState.Of(line, cursor.Line == line.Index ? cursor : null, tMs, frame.IsRunning);
+        Moment = new SungMoment(Math.Max(0, frame.PositionUs / 1_000.0), frame.IsRunning, cursor.Line != Line?.Index);
+        var sweep = Style.Light == WordLight.Line || Line is not { } line ? null : SweepState.Of(line, cursor.Line == line.Index ? cursor : null, tMs, frame.IsRunning);
         var key = sweep is { } s ? (s.Line, s.Word, s.Running, frame.AnchorSerial) : (-1, -1, false, frame.AnchorSerial);
         if (key != _lastSweep)
         {
@@ -160,7 +179,7 @@ public sealed partial class LyricsBarPresenter : ObservableObject, ITimedView
         var line = doc.Lines[index];
         var translation = doc.Track(AuxKind.Translation)?.Lines.GetValueOrDefault(line.Id)?.Text;
         return new LyricLineViewModel(index, line, translation, null, Jellyfesh.Formatting.Script.IsCjkLanguage(doc.Language) || Jellyfesh.Formatting.Script.HasCjk(line.Text), alternateVoice: false,
-            index < _kinds.Count ? _kinds[index] : LyricLineKind.Words)
+            index < _timeline.LineKinds.Length ? _timeline.LineKinds[index] : LyricLineKind.Words, _timeline.HeldIn(index))
         {
             // The bar's own copy, whatever Now Playing's line does.
             IsActive = true,

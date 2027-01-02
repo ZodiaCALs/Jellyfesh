@@ -1,0 +1,103 @@
+using System.Numerics;
+using Jellyfesh.App.Shell;
+using Jellyfesh.Drawing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+
+namespace Jellyfesh.App.Controls;
+
+/// <summary>
+/// A dialog's sheet grows out of the middle of the window and goes back, and the window under it dims (ADR-0056), instead of
+/// with the transition WinUI gives it. The dialog shows in a popup that it makes when it is asked to show and opens a moment later, over
+/// another that dims the window; both get our movement in its place. It takes clicks and keys from its first frame.
+/// </summary>
+internal static class Sheets
+{
+    /// <summary>To be called as soon as the dialog has been asked to show: its popup is there then, and not open yet.</summary>
+    public static void Follow(ContentDialog dialog)
+    {
+        if (dialog.Parent is not Popup popup)
+        {
+            AppLog.Write("a dialog is not in a popup: it comes and goes in WinUI's own way");
+            return;
+        }
+
+        popup.ChildTransitions = null;
+        FrameworkElement? sheet = null;
+        Rectangle? dims = null;
+        dialog.Loaded += Come;
+        dialog.SizeChanged += Sized;
+        dialog.Opened += Opened;
+        dialog.Closing += Go;
+        dialog.Closed += Closed;
+
+        void Come(object sender, RoutedEventArgs e)
+        {
+            dialog.Loaded -= Come;
+            sheet = Visuals.Named(dialog, "BackgroundElement");
+            if (sheet is not null)
+            {
+                Motion.Enter(sheet, Movement.SheetComes(Motion.Moving), () => new((float)(sheet.ActualWidth / 2), (float)(sheet.ActualHeight / 2), 0));
+            }
+
+            Dim();
+        }
+
+        void Sized(object sender, SizeChangedEventArgs e) => Dim();
+
+        void Opened(ContentDialog sender, ContentDialogOpenedEventArgs e)
+        {
+            dialog.Opened -= Opened;
+            dialog.SizeChanged -= Sized;
+            Dim();
+        }
+
+        // What dims the window is the dialog's own once its template is there and it has its size, and something else of WinUI's
+        // before; with it the popup gets its transitions again.
+        void Dim()
+        {
+            popup.ChildTransitions = null;
+            foreach (var open in VisualTreeHelper.GetOpenPopupsForXamlRoot(dialog.XamlRoot))
+            {
+                if (open.Child is Rectangle all && !ReferenceEquals(all, dims))
+                {
+                    dims = all;
+                    Motion.Enter(all, Movement.Arrives(Motion.Moving), () => default);
+                }
+            }
+        }
+
+        // The dialog is asked to close: it does once its sheet has gone, a tenth of a second later.
+        void Go(ContentDialog sender, ContentDialogClosingEventArgs e)
+        {
+            if (e.Cancel || sheet is null || Motion.Moving is Moving.Nothing)
+            {
+                return;
+            }
+
+            var wait = e.GetDeferral();
+            Motion.Centre(sheet);
+            Motion.Go(sheet, Movement.SheetLeaves(Motion.Moving), wait.Complete, new(0, 0, sheet.Translation.Z));
+            if (dims is not null)
+            {
+                Motion.Go(dims, Movement.Leaves(Motion.Moving), () => { });
+            }
+        }
+
+        void Closed(ContentDialog sender, ContentDialogClosedEventArgs e)
+        {
+            dialog.Closing -= Go;
+            dialog.Closed -= Closed;
+            foreach (var part in new FrameworkElement?[] { sheet, dims })
+            {
+                if (part is not null)
+                {
+                    (part.Opacity, part.Scale) = (1, Vector3.One); // whole again, should it be shown another time
+                }
+            }
+        }
+    }
+}

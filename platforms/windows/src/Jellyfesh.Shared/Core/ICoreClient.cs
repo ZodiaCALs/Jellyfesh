@@ -59,6 +59,12 @@ public interface ICoreClient : IDisposable
 
     bool IsFavorite(TrackRef track);
 
+    /// <summary>Which of these songs are favourites, in their order: one question for a page of a list.</summary>
+    IReadOnlyList<bool> FavoritesAmong(IReadOnlyList<TrackRef> tracks);
+
+    /// <summary>What a page's rows come from, each with a number that changes with it: a page whose numbers are the same has nothing to read again.</summary>
+    LibraryRevisions LibraryRevisions();
+
     /// <summary>A square JPEG of the artwork with this hash at about <paramref name="sizePx"/>, made on first use.</summary>
     string? ArtworkThumbnail(string hash, uint sizePx);
 
@@ -85,6 +91,21 @@ public interface ICoreClient : IDisposable
     /// <paramref name="sizePx"/> is about the size drawn: 64, 128, 256, 512 or 1024.
     /// </summary>
     string? SourceArtwork(string url, uint sizePx);
+
+    /// <summary>The row that wanted a source's picture has scrolled past: the core leaves it, unless it is on its way. Whether it did.</summary>
+    bool ForgetSourceArtwork(string url, uint sizePx);
+
+    /// <summary>The language the app is shown in (en, zh-Hans, zh-Hant or ja; ADR-0055): the plugins' names and what sources say come in it. At the start and after a change.</summary>
+    void SetLanguage(string language);
+
+    /// <summary>
+    /// How the core asks which proxies the system has for an address, in the order to try them (docs/proxy.md): once, right
+    /// after the core starts. Called from the core's threads, several at once; an exception counts as no proxy.
+    /// </summary>
+    void SetSystemProxies(Func<string, IReadOnlyList<string>> proxiesFor);
+
+    /// <summary>Whether the core takes this for a proxy's address (Settings › Sources › Proxy, Custom). Cheap: for every letter typed.</summary>
+    bool ProxyAddressOk(string address);
 
     /// <summary>
     /// The plugin's settings schema with its translations for a BCP 47 tag (zh-Hans, ja-JP;

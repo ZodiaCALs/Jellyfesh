@@ -44,6 +44,7 @@ public sealed partial class LyricLineView : Button
     private readonly StackPanel _under = new() { Spacing = 4 };
 
     private SweepState? _sweep;
+    private SungMoment _moment;
     private LyricsLook? _look;
     private bool _gradual;
     private LyricsAlign _align;
@@ -80,9 +81,6 @@ public sealed partial class LyricLineView : Button
         set => SetValue(LineProperty, value);
     }
 
-    /// <summary>Reduced motion: the current line lights as a whole, and colours change over dur-1.</summary>
-    public bool ReduceMotion { get; set; }
-
     /// <summary>Gradual Change (ADR-0051): colours change slowly, and a word fills with a soft edge.</summary>
     public bool Gradual
     {
@@ -98,7 +96,7 @@ public sealed partial class LyricLineView : Button
     private bool IsTimed => Line?.StartMs is not null;
 
     /// <summary>How long a line's colours take to change when it becomes the current one or stops being it.</summary>
-    private TimeSpan Change => LyricsLook.Change(Gradual, ReduceMotion);
+    private TimeSpan Change => LyricsLook.Change(Gradual, Motion.Moving);
 
     /// <summary>The size of the text and where it starts: the Lyrics settings and the pane's width.</summary>
     public void SetLayout(double size, LyricsAlign align)
@@ -113,11 +111,16 @@ public sealed partial class LyricLineView : Button
         ApplyLayout();
     }
 
-    /// <summary>The look's lyrics (ADR-0020): the lines' weight and the current line's colour.</summary>
+    /// <summary>The look's lyrics (ADR-0020): the lines' font and weight, and the current line's colour.</summary>
     internal void SetLook(LyricsLook look)
     {
         if (_look != look)
         {
+            if (_look?.Font != look.Font)
+            {
+                FontFamily = new FontFamily(look.Font);
+            }
+
             _look = look;
             ApplyLayout();
             ApplyInk(TimeSpan.Zero);
@@ -125,12 +128,13 @@ public sealed partial class LyricLineView : Button
     }
 
     /// <summary>
-    /// How much of the current line is sung (LyricsPresenter.Sweep); null lights it as a whole. A line that is
-    /// not the current one keeps its ink.
+    /// How much of the current line is sung, and where the song is in it (LyricsPresenter.Sweep and Moment); null lights
+    /// it as a whole. A line that is not the current one keeps its ink.
     /// </summary>
-    public void ApplySweep(SweepState? sweep)
+    public void ApplySweep(SweepState? sweep, SungMoment moment)
     {
         _sweep = sweep is { } s && s.Line == Line?.Index ? sweep : null;
+        _moment = moment;
         if (Line is { IsActive: true } line)
         {
             ShowSung(line, TimeSpan.Zero);
@@ -194,6 +198,9 @@ public sealed partial class LyricLineView : Button
 
     /// <summary>For the smoke test: where the letters of the line stand; null before the layout.</summary>
     internal string? LayoutForSmokeTest() => _text.LettersForSmokeTest();
+
+    /// <summary>For the smoke test: the line's own text.</summary>
+    internal SungText TextForSmokeTest => _text;
 
     // ---- the line ----
 
@@ -323,18 +330,20 @@ public sealed partial class LyricLineView : Button
 
         // The inks are one colour in different strengths, so one opacity says which.
         var full = ((SolidColorBrush)res["JfInk90"]).Color.A;
-        Motion.Fade(_under, full > 0 ? Math.Min(1f, ink.Color.A / (float)full) : 1, IsLoaded ? change : TimeSpan.Zero, TokenValues.Fluid);
+        Motion.Fade(_under, full > 0 ? Math.Min(1f, ink.Color.A / (float)full) : 1, IsLoaded ? Pace.In((int)change.TotalMilliseconds) : Pace.AtOnce);
     }
 
-    /// <summary>The current line: word by word as far as it is sung, or as a whole without word timing and with reduced motion.</summary>
+    /// <summary>The current line: word by word, or as a whole without word timing, without Word by Word and when less is to move.</summary>
     private void ShowSung(LyricLineViewModel line, TimeSpan change)
     {
         var res = Application.Current.Resources;
         var sung = _look?.Highlight ?? (Brush)res["JfInk90"];
-        if (line.HasWords && !ReduceMotion)
+        var style = AppHost.App.WordStyle;
+        if (line.HasWords && style.Light != WordLight.Line)
         {
             // Its first word is still to come until the sweep says more.
-            _text.Show(_sweep ?? new SweepState(line.Index, 0, 0, TimeSpan.Zero, false), sung, (Brush)res["JfInk70"], change);
+            var (sweep, moment) = _sweep is { } told ? (told, _moment) : (new SweepState(line.Index, 0, 0, TimeSpan.Zero, false), new SungMoment(line.Words[0].StartMs, false, false));
+            _text.Show(line, sweep, moment, style, sung, (Brush)res["JfInk70"], change);
         }
         else
         {
