@@ -77,8 +77,9 @@ out. Each kind of movement has a class of its own beside it: `Stage` (a page tha
 * **WinUI's own movements are off** where ours are: page transitions, list items' theme transitions, the flyouts' and the dialogs'.
 * **A dialog** (`Sheets`) is in a popup that only the list of open popups gives. Its transitions are taken away in `Loading`, as WinUI sets
   them up with the first layout. It goes before it closes: `Closing` waits for the sheet, 0.4 s at most, as nothing moves in a window that
-  is minimised. **A menu** goes at once: WinUI takes it out of the window as it closes. Behind a solid one there is no acrylic of
-  Windows', which showed round it while it grew.
+  is minimised. What moves has no `RenderTransform`: WinUI throws when it is asked for both (the sheet had the one of WinUI's template).
+* **A menu** goes at once: WinUI takes it out of the window as it closes. Behind a solid one there is no acrylic of Windows', which
+  showed round it while it grew.
 * **Rows** (`RowGlide`) are measured against the one the list keeps in its place: scrolled down, nothing glides for what goes above.
 * `Motion.Moving` is what the setting, Windows' animation effects and Reduce Motion and Transparency come to.
   Where Windows' effects are off, everything changes at once and Settings says so.
@@ -113,7 +114,7 @@ window's thread decides whether frames are dropped, and what else happens meanwh
   its container instead of 59. Nothing in it is bound part by part, the same words again cost nothing, and its play button, More and the level
   glyph are made when the row is first pointed at or plays.
 * **The other rows** (queue, artists, albums, playlists, a source's entries, downloads) have the place of their More button
-  (`Controls/RowMore`); the button itself is eight elements and is made when a row is first pointed at: 11 in place of 20.
+  (`Controls/RowMore`); the button itself is eight elements and is made when a row is first pointed at: 12 in place of 20.
 * **Lists inside a page** (a source's liked songs, what a search found) are `Controls/RowList`, which makes the rows in view.
   A `ListView` inside a `ScrollViewer` made all of them.
 * **A page follows only what it shows** (`PageViewModel.Shows`, the core's `library_revisions`). A song played and a heart
