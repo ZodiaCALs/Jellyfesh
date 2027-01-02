@@ -26,9 +26,12 @@ says otherwise.
   (`Platform/WindowEntrance.swift`) and light and dark (`Platform/WindowCrossfade.swift`).
 * **Pages.** SwiftUI's `NavigationStack` puts pages in and out with nothing between them on a Mac, so the window has its
   own stack (`Views/PageStack.swift`). A page that another covers stays as it was, with its scrolling; until it is back it
-  takes no click or key, is hidden from VoiceOver and, once the movement is over, draws nothing that moves.
+  takes no click or key, is hidden from VoiceOver and, once the movement is over, draws nothing that moves. A page is as
+  large as its place and is never asked for a size (`Design/FillsItsPlace.swift`): in a frame of `maxWidth: .infinity` every
+  stack around it asked, with the whole page to lay out for each answer.
 * **A cover that flies** is drawn once over both pages at its larger size, and only moved and scaled. Where a cover is in
-  the window is asked when it is to fly: a list of covers has no more views for it than before. Without a place (scrolled
+  the window is asked when it is to fly: a list of covers has no more views for it than before. SwiftUI makes views that it
+  never shows, so a `CoverPort` keeps all that have its place and takes the one in the window. Without a place (scrolled
   away, another window size) the page comes as any other.
 * **What goes asks again.** A `Passing` asks for its `Transit` as it leaves, because only then is it known which way the
   next one came. Whatever holds it has to animate with the change (`.animation(moves.holding, value:)`), or SwiftUI takes
@@ -38,8 +41,9 @@ says otherwise.
 * **The system's own.** Sheets, alerts, the menus the system draws, popovers, tooltips, switches and a list's dragged row
   move as macOS moves them.
 * **Films.** `Tests/FilmTests.swift` films each movement on a clock eight times slower and puts its frames side by side
-  (`strip-*.png` among the screenshots, macOS 15 only). `Tests/SwitchTimeTests.swift` logs how long each switch takes to
-  show its page, and what the lyrics cost the processor while they are sung.
+  (`strip-*.png` among the screenshots, macOS 15 only). A test has no pointer that a view hears of: the card that is pointed
+  at is told (`\.pointedCover`). `Tests/SwitchTimeTests.swift` logs how long each switch takes to show its page, the first time
+  and later, and what the lyrics cost the processor while they are sung; `Tests/StartCostTests.swift` what a start takes.
 
 ### The lyrics' menu, and words one by one (ADR-0059)
 
@@ -66,6 +70,8 @@ says otherwise.
   has the keyboard; one layout (`SongColumns`) puts the album in a column or after the artist.
 * **What changed is read again, and only by the page that is seen** (`.reads(at:)`): the library store has a revision for songs,
   playlists, hearts and plays each. A song that was played moves the plays alone.
+* A row that is tried in two ways with `ViewThatFits` is laid out several times over. Where there are dozens of them, one
+  `Layout` does both: `SongColumns` here, `LabelAndControl` in Settings (`SettingsCards.swift`).
 * A source's liked songs are rows of Favourites' own list, which makes them as they come into sight; `TrackStack` does the same
   from 20 songs on. A source's cover that every row has left before the core began to fetch it is taken back.
 * `Tests/ScrollCostTests.swift` scrolls Songs, a playlist and a source's liked songs with thousands of rows and logs how long
