@@ -1119,14 +1119,14 @@ impl ListRow {
     /// What the buttons that come with the pointer are called, naming the song.
     fn name_buttons(&self, title: &str) {
         let extras = &self.imp().extras;
-        for (button, words) in [
-            (extras.play.borrow().as_ref(), "Play {title}"),
-            (extras.more.borrow().as_ref(), "More for {title}"),
-        ] {
-            if let Some(button) = button {
-                let label = trf(words, &[("title", title)]);
-                button.update_property(&[gtk::accessible::Property::Label(&label)]);
-            }
+        let title = [("title", title)];
+        if let Some(play) = extras.play.borrow().as_ref() {
+            let label = trf("Play {title}", &title);
+            play.update_property(&[gtk::accessible::Property::Label(&label)]);
+        }
+        if let Some(more) = extras.more.borrow().as_ref() {
+            let label = trf("More for {title}", &title);
+            more.update_property(&[gtk::accessible::Property::Label(&label)]);
         }
     }
 
