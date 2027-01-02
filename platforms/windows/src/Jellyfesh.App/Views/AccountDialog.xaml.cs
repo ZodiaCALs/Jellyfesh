@@ -52,6 +52,7 @@ public sealed partial class AccountDialog : ContentDialog
         account.PropertyChanged += OnChanged;
         account.Finished += Hide;
         account.DeletionAsked += OnDeletionAsked;
+        DialogParts.FollowWindow(this, Body, window => Body.Width = DialogParts.WidthIn(window, Widest));
         DialogParts.BeginAt(this, () => account.IsChanging ? CurrentBox.Box : PasswordButton);
         Refresh();
     }
@@ -65,7 +66,6 @@ public sealed partial class AccountDialog : ContentDialog
     internal static async Task ShowAsync(ShellPlatform platform, AccountViewModel account, ProViewModel pro)
     {
         var dialog = new AccountDialog(account, pro);
-        dialog.Body.Width = DialogParts.WidthIn(AppHost.Window.Content.XamlRoot, Widest);
         Current = dialog;
         try
         {
@@ -106,7 +106,7 @@ public sealed partial class AccountDialog : ContentDialog
         PasswordProblem.Visibility = Bind.VisibleIf(Account.PasswordError);
         Working.IsActive = Account.IsWorking;
         Working.Visibility = Bind.Visible(Account.IsWorking);
-        PasswordButton.Visibility = Bind.Collapsed(Account.IsChanging);
+        Actions.Visibility = Bind.Collapsed(Account.IsChanging); // the fields take the place of all of them
         var (fields, changing) = (Bind.Visible(Account.IsChanging), PasswordPanel.Visibility == Visibility.Visible);
         PasswordPanel.Visibility = fields;
         if (Account.IsChanging == changing || !IsLoaded)

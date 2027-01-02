@@ -1,6 +1,8 @@
 using Jellyfesh.App.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 
 namespace Jellyfesh.App.Shell;
 
@@ -52,7 +54,40 @@ internal static class DialogParts
     }
 
     /// <summary>How wide a dialog's content is in this window: <paramref name="widest"/>, or what a narrow one leaves beside the sheet's margins (16) and its own (24).</summary>
-    public static double WidthIn(XamlRoot root, double widest) => Math.Clamp(root.Size.Width - 82, 270, widest);
+    public static double WidthIn(Size window, double widest) => Math.Clamp(window.Width - 82, 270, widest);
+
+    /// <summary>A dialog with a width of its own (<paramref name="body"/>'s, <paramref name="fit"/> sets it) fits the window, also one that is sized while it is open.</summary>
+    /// <remarks>
+    /// WinUI makes the dialog, or the root of its template, as large as the window, with the sheet in its middle, and
+    /// follows the window's size only while the dialog is shown the first time: once a question had taken its place, a dialog
+    /// that came back was left beside a window that got smaller.
+    /// </remarks>
+    public static void FollowWindow(ContentDialog dialog, FrameworkElement body, Action<Size> fit)
+    {
+        var root = AppHost.Window.Content.XamlRoot;
+        fit(root.Size);
+        dialog.Opened += (_, _) =>
+        {
+            root.Changed -= OnChanged;
+            root.Changed += OnChanged;
+            OnChanged(root, null);
+        };
+        dialog.Closed += (_, _) => root.Changed -= OnChanged;
+
+        void OnChanged(XamlRoot sender, XamlRootChangedEventArgs? e)
+        {
+            var window = sender.Size;
+            for (DependencyObject? around = body; around is not null; around = VisualTreeHelper.GetParent(around))
+            {
+                if (around is FrameworkElement part && (part.Name == "LayoutRoot" || ReferenceEquals(part, dialog)) && !double.IsNaN(part.Width))
+                {
+                    (part.Width, part.Height) = (window.Width, window.Height);
+                }
+            }
+
+            fit(window);
+        }
+    }
 
     /// <summary>Buttons or links beside each other, 8 apart.</summary>
     public static WrapPanel Row(params UIElement[] parts)

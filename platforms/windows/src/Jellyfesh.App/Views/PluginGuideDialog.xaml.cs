@@ -52,8 +52,9 @@ public sealed partial class PluginGuideDialog : ContentDialog
         guide.PropertyChanged += OnGuideChanged;
         guide.Finished += Hide;
         Plugins.SignInRequested += SourceDialogs.ShowSignIn;
-        Opened += OnOpened;
+        Opened += (_, _) => Announce();
         DialogParts.BeginAt(this, () => NextButton);
+        DialogParts.FollowWindow(this, Body, FitWindow);
         ShowPage();
     }
 
@@ -64,7 +65,6 @@ public sealed partial class PluginGuideDialog : ContentDialog
     internal static async Task ShowAsync(ShellPlatform platform, PluginGuideViewModel guide)
     {
         var dialog = new PluginGuideDialog(guide);
-        dialog.FitWindow(AppHost.Window.Content.XamlRoot);
         Current = dialog;
         try
         {
@@ -89,47 +89,17 @@ public sealed partial class PluginGuideDialog : ContentDialog
         Guide.PropertyChanged -= OnGuideChanged;
         Guide.Finished -= Hide;
         Plugins.SignInRequested -= SourceDialogs.ShowSignIn;
-        if (XamlRoot is { } root)
-        {
-            root.Changed -= OnRootChanged;
-        }
     }
 
     /// <summary>Whether a page's own part shows.</summary>
     private Visibility On(PluginGuidePage page, string name) => Bind.Visible(page.ToString() == name);
 
-    private void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
-    {
-        XamlRoot.Changed -= OnRootChanged;
-        XamlRoot.Changed += OnRootChanged;
-        Announce();
-    }
-
-    private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => FitWindow(sender);
-
     /// <summary>As high on every page, so the buttons stay where they are, and inside the window (the dialog keeps 16 around it).</summary>
-    internal void FitWindow(XamlRoot root)
+    private void FitWindow(Windows.Foundation.Size window)
     {
-        FillWindow(root.Size);
-        Body.Width = DialogParts.WidthIn(root, PageWidth);
-        Body.Height = Math.Clamp(root.Size.Height - 76, 300, PageHeight);
+        Body.Width = DialogParts.WidthIn(window, PageWidth);
+        Body.Height = Math.Clamp(window.Height - 76, 300, PageHeight);
         Grid.SetRow(Dots, Body.Width < Narrow ? 0 : 1);
-    }
-
-    /// <summary>
-    /// WinUI makes the dialog, or the root of its template, as large as the window, with the sheet in its middle, and
-    /// follows the window's size only while the dialog is shown the first time: once a question had taken its place,
-    /// the guide was left beside a window that got smaller.
-    /// </summary>
-    private void FillWindow(Windows.Foundation.Size window)
-    {
-        for (DependencyObject? around = Body; around is not null; around = VisualTreeHelper.GetParent(around))
-        {
-            if (around is FrameworkElement part && (part.Name == "LayoutRoot" || ReferenceEquals(part, this)) && !double.IsNaN(part.Width))
-            {
-                (part.Width, part.Height) = (window.Width, window.Height);
-            }
-        }
     }
 
     private void OnGuideChanged(object? sender, PropertyChangedEventArgs e)

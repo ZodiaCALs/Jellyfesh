@@ -1068,6 +1068,7 @@
         <Setter Property="Margin" Value="0,0,12,16" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusGrid}" />
         <!-- Nothing behind a cover, which lifts itself, and nothing that cuts it: WinUI's own item clips its content to the
              corners the keyboard's ring follows, and with large ones they took a piece of the words at its foot. -->
         <Setter Property="Template">

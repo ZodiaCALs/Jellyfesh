@@ -42,6 +42,7 @@ public sealed partial class AccountSignInDialog : ContentDialog
         account.PropertyChanged += OnChanged;
         account.Finished += Hide;
         // Signed out from elsewhere: the name is there, and the password is asked for.
+        DialogParts.FollowWindow(this, Body, window => Body.Width = DialogParts.WidthIn(window, Widest));
         DialogParts.BeginAt(this, () => account.Name.Length > 0 && NameBox.Text == account.Name && PasswordBox.Password.Length == 0 ? PasswordBox.Box : NameBox);
         Refresh();
     }
@@ -55,7 +56,6 @@ public sealed partial class AccountSignInDialog : ContentDialog
     internal static async Task ShowAsync(ShellPlatform platform, AccountSignInViewModel account)
     {
         var dialog = new AccountSignInDialog(account);
-        dialog.FitWindow(AppHost.Window.Content.XamlRoot);
         Current = dialog;
         try
         {
@@ -70,8 +70,6 @@ public sealed partial class AccountSignInDialog : ContentDialog
             dialog.PasswordBox.Password = string.Empty; // it is in no field that is not shown
         }
     }
-
-    private void FitWindow(XamlRoot root) => Body.Width = DialogParts.WidthIn(root, Widest);
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e) => Refresh();
 
