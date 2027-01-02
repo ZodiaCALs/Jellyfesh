@@ -417,7 +417,7 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 .tour .screen picture.on, html:not(.fx) .tour .screen picture:first-child { opacity: 1; }
 .tour .screen img { height: 100%; object-fit: cover; border-radius: 0; }
 .tour .glow.tinted:not(.on) { opacity: 0; }
-.fx .tour .step { opacity: 0.7; transition: opacity var(--dur-3) var(--ease-fluid); }
+.fx .tour .step { opacity: 0.86; transition: opacity var(--dur-3) var(--ease-fluid); }
 .fx .tour .step.on { opacity: 1; }
 
 /* Feature rows: words on one side, a framed screen on the other. */
