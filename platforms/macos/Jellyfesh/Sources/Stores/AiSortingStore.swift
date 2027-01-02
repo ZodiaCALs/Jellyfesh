@@ -98,6 +98,11 @@ final class AiSortingStore {
         send(.makeGroupPlaylists(names))
     }
 
+    /// The model that songs are sorted with: at once when it is here, else as soon as the core has downloaded it.
+    func choose(model id: String) {
+        send(.chooseTextModel(id: id))
+    }
+
     func download(model id: String) {
         send(.downloadTextModel(id: id))
     }

@@ -14,39 +14,45 @@
   <a href="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml"><img src="https://github.com/ZodiaCALs/Jellyfesh/actions/workflows/web.yml/badge.svg?branch=main" alt="Jellyfesh Web status"></a>
 </p>
 
-> **v0.1.2 "Prelude".** An opening animation of the app icon; a guide to
-> managing plugins; a top bar with search, an icon rail and a compact Home; a
-> mini player in the layout, shape and size you like, which can hide at the
-> screen's edge (Jellyfesh Pro); lyrics that stay still, play from the line
-> you click and change softly; shortcut keys of your own (Jellyfesh Pro);
-> one shape for every button; and lists that wait for a busy service instead
-> of ending. Read the [release notes](docs/releases/v0.1.2.md) for what is
-> new, what has been tested and what is known not to work yet.
+> **v0.2.0 "Movement".** The whole app moves, Lively, Calm or not at all;
+> lyrics light up word by word, and a menu beside them has their font, size,
+> weight and colour; your language is a choice in Settings; you sign in to
+> Jellyfesh Pro with an account instead of a code, and its server runs on a
+> NAS too; sources work behind a proxy or a VPN; AI Lyrics has ten models to
+> choose from; and on Windows the window's corners match the app in it and
+> the app's folder is tidy. Read the
+> [release notes](docs/releases/v0.2.0.md) for what is new, what has been
+> tested and what is known not to work yet.
+
+<p align="center">
+  <a href="https://zodiacals.github.io/Jellyfesh/#new"><img src="website/assets/lyrics-sing.svg" width="100%" alt="Lyrics that light up word by word: each word fills as it is sung and rises a little, the last one swells letter by letter, and the lines glide up"></a><br>
+  <sub>Lyrics as Jellyfesh draws them, with an invented song. Try their size and colour on <a href="https://zodiacals.github.io/Jellyfesh/#new">the website</a>.</sub>
+</p>
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/home-top-bar-compact-dark-desktop-mock-server.webp"><img src="website/assets/shots/home-top-bar-compact-light-desktop-mock-server.webp" alt="Home under the Top Bar: the places and the search field in one bar, and small rows in columns"></picture>
-      <p><strong>Your layout.</strong> The places in the sidebar, in a top bar with the search field or in a narrow rail of icons, and Home in covers or compact rows.</p>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/lyrics-look-dark-desktop-mock-server.webp"><img src="website/assets/shots/lyrics-look-light-desktop-mock-server.webp" alt="Now Playing with Lyrics Look open beside the lyrics: size, font, weight, colour and the switches for the words"></picture>
+      <p><strong>Lyrics Look.</strong> Any font and any size, beside the lyrics it changes; with Jellyfesh Pro their weight and colour too.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/linux/mini-player-light.png" alt="The mini player on Linux as a round Cover, a Card and a Bar">
-      <p><strong>Your mini player.</strong> A cover, a card or a bar, in three shapes and at any size. With Jellyfesh Pro it hides at the screen’s edge until you point at it.</p>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/your-account-dark-desktop-mock-server.webp"><img src="website/assets/shots/your-account-light-desktop-mock-server.webp" alt="Your Account: the name, how Pro stands, and the devices that are signed in, each with Sign Out"></picture>
+      <p><strong>Your account.</strong> Sign in to Jellyfesh Pro with a name and a password instead of a code, and see every device that is.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/shortcut-keys-dark-desktop-mock-server.webp"><img src="website/assets/shots/shortcut-keys-light-desktop-mock-server.webp" alt="Shortcut Keys in Customize: a row for each command, from Play or Pause to Add to Favourites, with its key"></picture>
-      <p><strong>Your own keys</strong> (Jellyfesh Pro). Press the key you want for any of 31 commands, in Customize.</p>
+      <img src="docs/screenshots/linux/on-device-models-light.png" alt="The on-device models of AI Lyrics on Linux: ten, from Tiny to Large, each with its size, what it is good at and the memory it needs">
+      <p><strong>Ten models</strong> for AI Lyrics on your own device (Jellyfesh Pro), from a small quick one to the most accurate.</p>
     </td>
     <td width="50%" valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/plugin-guide-source-dark-desktop-mock-server.webp"><img src="website/assets/shots/plugin-guide-source-light-desktop-mock-server.webp" alt="Managing Plugins, the plugin guide, at Add a Source: Jellyfin, Navidrome and Subsonic, with Skip, Back and Continue"></picture>
-      <p><strong>Managing Plugins.</strong> Five short pages at the first start: adding a source, turning plugins on and off, and removing them.</p>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="website/assets/shots/home-top-bar-compact-dark-desktop-mock-server.webp"><img src="website/assets/shots/home-top-bar-compact-light-desktop-mock-server.webp" alt="Home under the Top Bar: the places and the search field in one bar, and small rows in columns"></picture>
+      <p><strong>Your layout, your language.</strong> The places in a sidebar, a top bar or a rail of icons, in English, 简体中文, 繁體中文 or 日本語, whatever your system's language is.</p>
     </td>
   </tr>
 </table>
 
-<p align="center"><sub>Jellyfesh Web and the Linux app, with invented sample music. <a href="https://zodiacals.github.io/Jellyfesh/#new">See the opening animation</a> on the website.</sub></p>
+<p align="center"><sub>Jellyfesh Web and the Linux app, with invented sample music, names and devices.</sub></p>
 
 <p align="center">
   <a href="https://zodiacals.github.io/Jellyfesh/#film"><img src="website/assets/video/jellyfesh-v0.1.1-refrain-play.jpg" width="720" alt="Play the Jellyfesh film, v0.1.1 Refrain, on the website"></a><br>
@@ -67,18 +73,21 @@
   **Explore** sets how far it reaches, from Familiar to Adventurous.
 - **Lyrics that follow every word.** Word-timed lyrics from LRC, enhanced
   LRC, TTML and WebVTT, with translations (shown or hidden from Now Playing)
-  and romanization, synchronised to within about 10 ms of what you hear, in
-  crisp lines that stay still in Now Playing, a lyrics bar and a floating
-  Desktop Lyrics window. Click a line to play from there.
+  and romanization, synchronised to within about 10 ms of what you hear. Each
+  word fills as it is sung and rises a little, and a long note swells letter
+  by letter. **Lyrics Look**, a menu beside them, has any font and any size
+  and, with Pro, their weight and colour. They show in Now Playing, a lyrics
+  bar and a floating Desktop Lyrics window; click a line to play from there.
 - **AI Lyrics** (Pro). Synced lyrics for songs that have none, and timing
-  for plain lyrics: on your device with an open Whisper model, or online
-  with your own OpenAI, Groq or self-hosted key, only after you agree.
+  for plain lyrics: on your device with one of ten open Whisper models, from
+  a small quick one to the most accurate, or online with your own OpenAI,
+  Groq or self-hosted key, only after you agree.
 - **AI Sorting** (Pro). Group a playlist by language, singer, style or
   mood on your device, then sort it or make a playlist for each group.
 - **Customize** (Pro). Corners, glass and its styles, aurora, any font on
-  your device, text size, density, lyrics style and layout, the Fluid
-  backdrop and a turning vinyl record, applied live in every app, and
-  shortcut keys of your own on computers.
+  your device, text size, density and layout, the Fluid backdrop and a
+  turning vinyl record, applied live in every app, and shortcut keys of your
+  own on computers.
 - **Servers and services in one place.** Jellyfin, Navidrome and other
   Subsonic servers; QQ Music, Spotify and NetEase Cloud Music through
   official plugins; Apple Music on macOS. Sign in to Jellyfin from your
@@ -89,7 +98,9 @@
   your own; For You gathers their recommendations; each source can hold
   several accounts; each service keeps its own view where its terms ask
   for it. Refresh loads any page again from your sources, and Shuffle
-  gathers a source's whole album, playlist or liked songs.
+  gathers a source's whole album, playlist or liked songs. They go through
+  your system's proxy, one you enter, or your VPN, as your browser does, and
+  say in your language what is in the way when a service can't be reached.
 - **Offline and in your control.** Download albums and playlists from your
   own Jellyfin or Navidrome server to play offline, and songs your account
   can already play from the unofficial plugins, with the folder, quality and
@@ -105,26 +116,30 @@
 - **Luminous design.** The colour of the cover fills the room: an aurora at
   the artwork's hue, glass where it helps, a Now Playing stage with large
   lyrics, artist and album names that open their pages and every control
-  in one floating dock, and quick switches that move only what is cheap to
-  move. Light and dark, with Reduce Motion and Transparency honoured
-  everywhere.
+  in one floating dock. Light and dark, with Reduce Motion and Transparency
+  honoured everywhere.
+- **It moves.** Covers grow into their pages, panels slide to the side you
+  choose, rows glide to their places and the next song comes from its own
+  side: Lively, Calm or Off. Nothing waits for it; a page takes clicks from
+  its first frame.
 - **Careful playback.** Gapless playback, crossfade that keeps albums
   continuous, ReplayGain, a ten-band equalizer with presets, and output
   device switching while playing.
-- **Private and contained.** No account, no analytics and no tracking, and
-  nothing about you is sent anywhere unless you sign this device in with a
-  Jellyfesh Pro code. Every online source is a
-  sandboxed WebAssembly plugin that can reach only the servers its manifest
-  names, within strict CPU, memory and time limits; sign-ins are kept in
-  your system's keychain.
+- **Private and contained.** No account needed, no analytics and no
+  tracking, and nothing about you is sent anywhere unless you sign this
+  device in to Jellyfesh Pro, with a code or an account. Every online source
+  is a sandboxed WebAssembly plugin that can reach only the servers its
+  manifest names, within strict CPU, memory and time limits; sign-ins are
+  kept in your system's keychain.
 - **One app, one layout, five platforms.** The same places, words, steps
   and layout in every app, Jellyfesh Web's, each drawn natively over one
   Rust core ([`docs/ui.md`](docs/ui.md), ADR-0023). English, Simplified
-  Chinese, Traditional Chinese and Japanese.
+  Chinese, Traditional Chinese and Japanese: choose yours in Settings,
+  whatever your system's is.
 
 ## Platforms
 
-| App | Requirements | Status in v0.1.2 |
+| App | Requirements | Status in v0.2.0 |
 | --- | --- | --- |
 | **macOS** (SwiftUI) | macOS 14.2 or later, Apple silicon or Intel | Released. A disk image, or an installer package for you or for all users; built and tested by CI; signed and notarized when the release has the Apple signing secrets (the installer package also needs its Developer ID Installer secrets). |
 | **Windows** (WinUI 3, .NET 10) | Windows 10 version 1809 or later, x64 or Arm64 | Released. One installer, for you or for all users, in the folder you choose; built, tested and started by CI on every change; signed when the release has the Windows signing secrets. |
@@ -136,16 +151,20 @@ The macOS, Windows and Android apps are built and tested by continuous
 integration on every change (the Windows app is also started there), but
 this release's builds have not been run on physical devices; see the
 release notes' known limitations. Jellyfesh is free, Radio, downloads and
-QR sign-in included; **Jellyfesh Pro** adds AI Lyrics, AI Sorting and
-Customize, and lets the mini player hide at the screen's edge. It is
-unlocked with a code in Settings › Extensions › Jellyfesh Pro. A code can
-have an expiry date and, when the seller uses the Jellyfesh Pro server, a
-device limit; Jellyfesh asks before it signs a device in with a code entered
-earlier
+QR sign-in included; **Jellyfesh Pro** adds AI Lyrics, AI Sorting,
+Customize and the lyrics' weight and colour, and lets the mini player hide at
+the screen's edge. It is unlocked in Settings › Extensions › Jellyfesh Pro,
+with a code or, when the seller uses the Jellyfesh Pro server, with an
+account of your own: a name and a password, which never leaves your device.
+A code can have an expiry date and, with the server, a device limit;
+Jellyfesh asks before it signs a device in with a code entered earlier
 ([ADR-0021](docs/adr/0021-jellyfesh-pro.md),
 [ADR-0032](docs/adr/0032-pro-codes.md),
 [ADR-0043](docs/adr/0043-pro-devices-limits-expiry-review.md),
-[ADR-0054](docs/adr/0054-pro-sessions-and-the-control-panel.md)).
+[ADR-0054](docs/adr/0054-pro-sessions-and-the-control-panel.md),
+[ADR-0057](docs/adr/0057-accounts.md)). The server runs for free on
+Cloudflare, or on a NAS or any computer with Docker
+([`docs/pro-server.md`](docs/pro-server.md)).
 
 ## Sources
 
@@ -158,8 +177,8 @@ earlier
 | **Spotify** (remote control, beta) | Search and browse your library, then play on your own Spotify devices with Jellyfesh as the remote | Spotify Premium; sign in with your Spotify account (or use your own Spotify developer app) |
 | **NetEase Cloud Music** (official open platform, beta) | Your playlists, streamed in Jellyfesh | Your own NetEase open-platform App ID and key |
 | **Apple Music** (macOS, beta) | Search and play the Apple Music catalogue through MusicKit | An Apple Music subscription, and a build signed with Jellyfesh's MusicKit identity (not yet available) |
-| **NetEase Cloud Music** (unofficial, community) | Search, your liked songs and playlists, streaming and synced lyrics | Sign in by QR code with your NetEase Cloud Music account; turn on Allow Unofficial Plugins first |
-| **QQ Music** (unofficial, community) | Search, your liked songs and playlists, streaming and synced lyrics | Sign in by QR code with WeChat; turn on Allow Unofficial Plugins first |
+| **NetEase Cloud Music** (unofficial, community) | Search, your liked songs and playlists, streaming and synced lyrics | Sign in by QR code with your NetEase Cloud Music account, or paste the cookies of a browser that is signed in; turn on Allow Unofficial Plugins first |
+| **QQ Music** (unofficial, community) | Search, your liked songs and playlists, streaming and synced lyrics | Sign in by QR code with WeChat or QQ; turn on Allow Unofficial Plugins first |
 | **Other unofficial plugins** | Plugins you install from a file, off until you allow them | Allow Unofficial Plugins |
 
 Official plugins are bundled with the apps and signed with the Jellyfesh
@@ -189,7 +208,8 @@ rights, or for all users, in a folder you choose), `-Linux.flatpak` and
 Android signing key: a later version can't install over it, so uninstall it
 first) and `-Web.zip`, plus `-Community-Plugins.zip` with the unofficial
 plugins as files (the apps include them; the zip is for installing one
-again after uninstalling it), and `SHA256SUMS.txt`. Each release's text
+again after uninstalling it), `-Pro-Server.zip` for sellers who run the
+Jellyfesh Pro server themselves, and `SHA256SUMS.txt`. Each release's text
 says how to install each file, and the
 [installation guide](docs/install.md) has each platform's steps, where
 Jellyfesh goes and how to choose another folder, and how to uninstall. A
@@ -226,7 +246,11 @@ built with [`tools/jf-plugin`](tools/jf-plugin/) and the SDK in
 | Installing, where each app goes and how to uninstall | [`docs/install.md`](docs/install.md) |
 | One UI in every app (places, words, settings, keys, Luminous) | [`docs/ui.md`](docs/ui.md) |
 | Shortcut keys: the commands, each platform's keys, and how an app reads and records one | [`docs/shortcut-keys.md`](docs/shortcut-keys.md) |
+| Accounts for Jellyfesh Pro: what the apps show and say, what is sent and what is kept | [`docs/accounts.md`](docs/accounts.md) |
+| The Jellyfesh Pro server, step by step: on Cloudflare, or on a NAS with a free tunnel, Cloudflare's or your own address | [`docs/pro-server.md`](docs/pro-server.md) |
 | Signing a device in with a Jellyfesh Pro code: when the apps ask, and the words | [`docs/sign-in-this-device.md`](docs/sign-in-this-device.md) |
+| Proxies and VPN programs: the setting, and what each app asks its system | [`docs/proxy.md`](docs/proxy.md) |
+| The AI models on your device: each one's size, what it needs, and the list to choose from | [`docs/models.md`](docs/models.md) |
 | Busy sources: what an app shows while a long list waits, and the words | [`docs/busy-sources.md`](docs/busy-sources.md) |
 | The core API and the FFI | [`docs/core-api.md`](docs/core-api.md), [`docs/ffi.md`](docs/ffi.md) |
 | Plugins: SDK, authoring, official plugins | [`docs/plugins/`](docs/plugins/) |

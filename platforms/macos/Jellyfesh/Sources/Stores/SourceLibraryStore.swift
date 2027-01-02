@@ -127,6 +127,43 @@ final class SourceLibraryStore {
         return String(localized: "Updated \(age)")
     }
 
+    // MARK: Liked songs as rows
+
+    /// A list's songs as their rows show them: made once for the list as it is, and not each time a page is drawn. A
+    /// person may like thousands.
+    @ObservationIgnored private var madeRows: [String: (entries: [SourceListEntry], rows: [TrackItem])] = [:]
+
+    func songRows(of list: SourceList, plugin: String) -> [TrackItem] {
+        let key = Self.moreKey(plugin, list.part)
+        if let made = madeRows[key], made.entries == list.entries { return made.rows }
+        let rows = list.entries.enumerated().map { place, entry in
+            TrackItem(result: entry.item, artwork: entry.item.artworkSource).at(place)
+        }
+        madeRows[key] = (list.entries, rows)
+        return rows
+    }
+
+    /// The liked songs of every source, in Favourites' order.
+    var likedSongRows: [TrackItem] {
+        likes.flatMap { shown in
+            shown.source.lists.filter { $0.part == .likedSongs }.flatMap { songRows(of: $0, plugin: shown.id) }
+        }
+    }
+
+    /// What plays from a liked song on: the songs of its list that play here, and its place among them.
+    func queue(from item: TrackItem) -> (tracks: [TrackReference], start: Int)? {
+        for shown in likes {
+            for list in shown.source.lists where list.part == .likedSongs {
+                let rows = songRows(of: list, plugin: shown.id)
+                guard rows.contains(where: { $0.id == item.id }) else { continue }
+                let playable = rows.filter(\.canPlay)
+                guard let start = playable.firstIndex(where: { $0.id == item.id }) else { return nil }
+                return (playable.compactMap(\.track), start)
+            }
+        }
+        return nil
+    }
+
     // MARK: More and Save as Playlist…
 
     static func moreKey(_ plugin: String, _ part: SourceListPart) -> String {

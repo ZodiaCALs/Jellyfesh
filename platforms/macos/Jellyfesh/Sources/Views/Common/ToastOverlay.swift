@@ -15,23 +15,23 @@ struct ToastOverlay: View {
     @Environment(\.effects) private var effects
 
     var body: some View {
+        let moves = effects.moves
         let place = onSheet ? ShellLayout.MessagePlace()
             : ShellLayout.messages(over: router.places, nowPlaying: router.nowPlayingShown)
         VStack(spacing: 0) {
             if let progress = gathering.progress, !onSheet {
                 GatheringNotice(progress: progress)
                     .padding(.top, Tokens.Space.s3)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(Passing { moves.notice(edge: -1) })
             }
             toast
         }
         .padding(.horizontal, Tokens.Space.s3)
         .padding(.leading, place.leading)
         .padding(.top, place.top)
-        .animation(Motion.unless(effects.reduceMotion, Motion.move), value: gathering.progress?.request)
+        .animation(moves.holding, value: gathering.progress?.request)
         // The notice grows and shrinks with its words.
-        .animation(Motion.unless(effects.reduceMotion, Motion.move),
-                   value: gathering.progress.flatMap(GatheringText.reason))
+        .animation(moves.rows, value: gathering.progress.flatMap(GatheringText.reason))
     }
 
     private var toast: some View {
@@ -61,10 +61,10 @@ struct ToastOverlay: View {
                 .elevation(Tokens.Elevation.shadow2)
                 .frame(maxWidth: 520)
                 .padding(.top, Tokens.Space.s3)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(Passing { effects.moves.notice(edge: -1) })
             }
         }
-        .animation(Motion.unless(effects.reduceMotion, Motion.move), value: toasts.message)
+        .animation(effects.moves.holding, value: toasts.message)
     }
 }
 

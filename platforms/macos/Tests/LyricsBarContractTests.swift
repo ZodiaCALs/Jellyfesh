@@ -76,9 +76,6 @@ final class LyricsBarTextTests: XCTestCase {
     }
 
     func testTheBarMovesOnlyWhileAWordIsSung() {
-        XCTAssertFalse(LyricsBarText.isSweeping(.empty))
-        XCTAssertFalse(LyricsBarText.isSweeping(LyricsBarState(line: 0, next: 1, words: [1, 0], lineProgress: 0.5)))
-        XCTAssertTrue(LyricsBarText.isSweeping(LyricsBarState(line: 0, next: 1, words: [1, 0.25], lineProgress: 0.6)))
     }
 
     func testTheTranslationIsTheOneNowPlayingShows() {

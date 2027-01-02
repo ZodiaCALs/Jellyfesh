@@ -22,7 +22,7 @@ enum ButtonBacking {
 }
 
 /// An icon button: a glyph in a circle, in one of the sizes the app has (CircleSize). Rest, hover
-/// (a soft fill), pressed (92 %), disabled (40 %).
+/// (a soft fill), pressed (it gives way), disabled (40 %).
 struct IconButtonStyle: ButtonStyle {
     /// The circle's diameter and its glyph's size.
     var side: CGFloat
@@ -48,7 +48,7 @@ struct IconButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         IconButtonBody(configuration: configuration, side: side, glyph: glyph, prominent: prominent, backing: backing,
-                       isOn: nil, busy: busy)
+                       isOn: nil, marked: false, busy: busy)
     }
 }
 
@@ -57,10 +57,12 @@ struct ToggleButtonStyle: ButtonStyle {
     var isOn: Bool
     var size = CircleSize.large
     var backing = ButtonBacking.none
+    /// The circle under it is a mark that glides from one to the next (GlidingMark.swift), and not its own.
+    var marked = false
 
     func makeBody(configuration: Configuration) -> some View {
         IconButtonBody(configuration: configuration, side: size.side, glyph: size.glyph, prominent: false,
-                       backing: backing, isOn: isOn, busy: false)
+                       backing: backing, isOn: isOn, marked: marked, busy: false)
     }
 }
 
@@ -71,6 +73,7 @@ private struct IconButtonBody: View {
     let prominent: Bool
     let backing: ButtonBacking
     let isOn: Bool?
+    let marked: Bool
     let busy: Bool
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled
@@ -80,10 +83,11 @@ private struct IconButtonBody: View {
         configuration.label
             .labelStyle(.iconOnly)
             .modifier(IconFace(side: side, glyph: glyph, prominent: prominent, backing: backing, isOn: isOn,
-                               hovering: hovering && isEnabled, pressed: configuration.isPressed))
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
-            .animation(Motion.unless(effects.reduceMotion, Motion.press), value: configuration.isPressed)
-            .animation(Motion.unless(effects.reduceMotion, Motion.hover), value: hovering)
+                               marked: marked, hovering: hovering && isEnabled, pressed: configuration.isPressed))
+            .pressed(configuration.isPressed)
+            .animation(effects.moves.hover, value: hovering)
+            // A switch's circle and colour change with its shape.
+            .animation(effects.moves.shapes, value: isOn)
             .onHover { hovering = $0 }
             .opacity(isEnabled || busy ? 1 : 0.4)
     }
@@ -96,6 +100,7 @@ private struct IconFace: ViewModifier {
     var prominent: Bool
     var backing: ButtonBacking
     var isOn: Bool?
+    var marked = false
     var hovering: Bool
     var pressed: Bool
     @Environment(\.palette) private var palette
@@ -135,7 +140,7 @@ private struct IconFace: ViewModifier {
 
     private var fill: Color {
         if backing == .plate { return Color.white.opacity(pressed ? 0.3 : (hovering ? 0.18 : 0)) }
-        if isOn == true { return palette[Tokens.Accent.accentSoft] }
+        if isOn == true { return marked ? .clear : palette[Tokens.Accent.accentSoft] }
         if pressed { return palette[Tokens.Ink.ink10] }
         if hovering { return palette[Tokens.Ink.ink06] }
         return .clear
@@ -178,7 +183,7 @@ struct IconMenu<Items: View>: View {
 }
 
 /// The one accent-filled action on Now Playing: play and pause. Hover adds a soft halo; a press
-/// darkens and scales to 92 %.
+/// darkens it, and it gives way.
 struct PlayButtonStyle: ButtonStyle {
     var size: CGFloat = 60
     /// Its glyph's size; nil, two fifths of the circle.
@@ -214,9 +219,8 @@ private struct PlayButtonBody: View {
                     .padding(hovering && !configuration.isPressed ? -6 : 0)
             )
             .contentShape(Circle())
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
-            .animation(Motion.unless(effects.reduceMotion, Motion.press), value: configuration.isPressed)
-            .animation(Motion.unless(effects.reduceMotion, Motion.hover), value: hovering)
+            .pressed(configuration.isPressed)
+            .animation(effects.moves.hover, value: hovering)
             .onHover { hovering = $0 }
     }
 }
@@ -246,19 +250,21 @@ struct SegmentedControl<Value: Hashable>: View {
     var options: [Option]
     var label: LocalizedStringKey
     var size = SegmentSize.regular
-    @Namespace private var namespace
     @Environment(\.effects) private var effects
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options) { option in
-                Segment(title: option.title, selected: option.value == selection, size: size, namespace: namespace) {
-                    withAnimation(Motion.unless(effects.reduceMotion, Motion.move)) {
-                        selection = option.value
-                    }
+                Segment(title: option.title, selected: option.value == selection, size: size) {
+                    selection = option.value
                 }
+                .markPlace(option.value)
             }
+        }
+        // Over Now Playing they are its panes' tabs, whose mark goes with the panes.
+        .glidingMark(at: selection, on: size == .bar ? effects.moves.mark : effects.moves.choice) {
+            SegmentThumb()
         }
         .padding(SegmentSize.inset)
         .modifier(SegmentTrack(size: size))
@@ -269,12 +275,11 @@ struct SegmentedControl<Value: Hashable>: View {
     }
 }
 
-/// One of a segmented control's words, on the raised thumb while it is the choice.
+/// One of a segmented control's words, over the raised thumb while it is the choice.
 private struct Segment: View {
     var title: Text
     var selected: Bool
     var size: SegmentSize
-    var namespace: Namespace.ID
     var choose: () -> Void
 
     @Environment(\.palette) private var palette
@@ -283,17 +288,11 @@ private struct Segment: View {
     var body: some View {
         Button(action: choose) {
             title
-                .lookFont(size: SegmentSize.text, weight: .semibold)
+                .lookFont(size: size.text, weight: .semibold)
                 .lineLimit(1)
                 .foregroundStyle(palette[selected || hovering ? Tokens.Ink.ink90 : Tokens.Ink.ink70])
-                .padding(.horizontal, SegmentSize.padding)
+                .padding(.horizontal, size.padding)
                 .frame(height: size.thumb)
-                .background {
-                    if selected {
-                        SegmentThumb()
-                            .matchedGeometryEffect(id: "selection", in: namespace)
-                    }
-                }
                 .contentShape(Rectangle())
                 .contentShape(.focusEffect, Capsule())
         }
@@ -332,7 +331,7 @@ private struct SegmentTrack: ViewModifier {
         let track = content.background(shape.fill(palette[Tokens.Ink.ink06]))
         return Group {
             switch size {
-            case .regular:
+            case .regular, .small:
                 track.overlay(shape.strokeBorder(palette[Tokens.Line.lineSoft], lineWidth: 1))
             case .bar:
                 track

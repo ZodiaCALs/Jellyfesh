@@ -29,9 +29,10 @@ struct AlbumsView: View {
                     }
                 }
                 LazyVGrid(columns: columns, alignment: .leading, spacing: look.spacing(Tokens.Space.s7)) {
-                    ForEach(list.items) { album in
+                    ForEach(Array(list.items.enumerated()), id: \.element.id) { index, album in
                         AlbumCard(album: album)
-                            .onAppear { list.rowAppeared(album) }
+                            .comesIn(index, covers: true)
+                            .onAppear { list.rowAppeared(index: index) }
                     }
                 }
                 // No albums in the library, above the sources' liked albums.
@@ -53,14 +54,12 @@ struct AlbumsView: View {
         .onAppear {
             sourceLibrary.pageOpened(.albums)
         }
-        .navigationTitle(Text("Albums"))
+        .pageTitle(Text("Albums"))
         // Refresh (ADR-0044): the albums read again, and the sources' liked albums asked for again.
         .pageRefresh(.albums, reload: {
-            Task { await list.reload(revision: library.revision) }
+            Task { await list.reload(revision: library.songsRevision) }
         })
-        .task(id: library.revision) {
-            await list.load(revision: library.revision)
-        }
+        .reads(at: library.songsRevision) { await list.load(revision: library.songsRevision) }
     }
 
     private func emptyState(error: String?) -> some View {
@@ -75,7 +74,7 @@ struct AlbumsView: View {
         PillMenu {
             Picker("Sort By", selection: Binding(
                 get: { albums.order },
-                set: { order in Task { @MainActor in await albums.choose(order, revision: library.revision) } }
+                set: { order in Task { @MainActor in await albums.choose(order, revision: library.songsRevision) } }
             )) {
                 Text("Title").tag(AlbumOrder.title)
                 Text("Artist").tag(AlbumOrder.artist)
@@ -85,7 +84,7 @@ struct AlbumsView: View {
             .pickerStyle(.inline)
             Toggle("Descending", isOn: Binding(
                 get: { albums.descending },
-                set: { value in Task { @MainActor in await albums.setOrder(albums.order, descending: value, revision: library.revision) } }
+                set: { value in Task { @MainActor in await albums.setOrder(albums.order, descending: value, revision: library.songsRevision) } }
             ))
         } words: {
             Label("Sort", systemImage: "arrow.up.arrow.down")

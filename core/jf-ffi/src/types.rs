@@ -222,7 +222,7 @@ pub enum Command {
     /// The password of the Proxy setting's name, for the proxy it names now; blank forgets it. It
     /// goes to the keystore, never into the settings (`ProxySettings.has_password`).
     SetProxyPassword {
-        password: String,
+        password: Password,
     },
     SetMuted {
         muted: bool,

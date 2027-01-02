@@ -7,6 +7,7 @@
 //   as its top comes up the window; the stylesheet turns them into transforms and the lyrics'
 //   word-by-word fill. "pin" measures a sticky section, "leave" the hero scrolling away, and the
 //   default an element crossing the window. Only elements on screen are measured, once a frame.
+// * The lyrics that sing: words that fill, rise and swell one by one, as the apps draw them since v0.2.0.
 // * The opening: the apps' opening animation plays as it comes into view, and again on a click.
 // * The tour: the held screen shows the step at the middle of the window.
 // * Glows: an image with data-tint lends the hues of its artwork to the glows it names.
@@ -19,6 +20,7 @@
   try {
     words();
     reveals();
+    sings();
     openings();
     tours();
     tints();
@@ -67,6 +69,161 @@
     items.forEach((el) => io.observe(el));
     // Someone who turns Reduce Motion on mid-page sees the rest at once.
     still.addEventListener("change", () => still.matches && items.forEach((el) => el.classList.add("in")));
+  }
+
+  // A spring of the apps (its response in ms and its bounce; docs/ui.md, "Movement") as CSS `linear()`, and how
+  // long it takes to settle.
+  function spring(response, bounce) {
+    const w = (2 * Math.PI) / response, z = 1 - bounce, d = w * Math.sqrt(1 - z * z);
+    const ms = Math.round(Math.log(1000) / (z * w));
+    const at = (t) => 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + ((z * w) / d) * Math.sin(d * t));
+    const stops = Array.from({ length: 33 }, (_, k) => (k === 32 ? "1" : at((ms * k) / 32).toFixed(4)));
+    return { ms, curve: `linear(${stops.join(", ")})` };
+  }
+
+  // The new section's lyrics, by the apps' rules (ADR-0059): a word fills from its start to its end and, with
+  // Lively, rises as it begins; one held for 900 ms or more swells letter by letter, each letter for half of the
+  // word; and the lines glide up on the standard spring, each 40 ms after the one above it. With Calm a word only
+  // fills, with Off it is lit as it begins. They run while they are on screen, and their button holds them.
+  // With Reduce Motion the lines stand there, lit; their size and colour can be tried all the same.
+  function sings() {
+    const LEAD = 700, PAUSE = 600, REST = 2000, HELD = 900, LATER = 40, GAP = 18;
+    const glide = spring(340, 0.16);
+    for (const sing of document.querySelectorAll("[data-sing]")) {
+      const stage = sing.querySelector(".stage");
+      const box = sing.querySelector(".lines");
+      let clock = LEAD;
+      const lines = [...box.querySelectorAll(".line")].map((el) => {
+        const start = clock;
+        const lengths = el.dataset.ms.split(" ").map(Number);
+        const texts = el.textContent.trim().split(/\s+/);
+        el.textContent = "";
+        const words = texts.map((text, k) => {
+          const word = { el: document.createElement("span"), start: clock, ms: lengths[k], lit: 0 };
+          word.el.className = "w";
+          word.el.style.setProperty("--len", `${word.ms}ms`);
+          if (word.ms < HELD) word.el.textContent = text;
+          else {
+            const each = word.ms / 2;
+            word.el.classList.add("long");
+            word.el.style.setProperty("--n", text.length);
+            word.el.style.setProperty("--each", `${each}ms`);
+            [...text].forEach((letter, i) => {
+              const l = document.createElement("span");
+              l.className = "l";
+              l.textContent = letter;
+              l.style.setProperty("--i", i);
+              l.style.setProperty("--at", `${Math.round((i * each) / Math.max(1, text.length - 1))}ms`);
+              word.el.append(l);
+            });
+          }
+          if (k) el.append(" ");
+          el.append(word.el);
+          clock += word.ms;
+          return word;
+        });
+        clock += PAUSE;
+        return { el, start, words };
+      });
+      const end = clock - PAUSE + REST;
+      if (window.CSS?.supports("transition-timing-function", "linear(0, 1)")) {
+        box.style.setProperty("--glide", glide.curve);
+        box.style.setProperty("--glide-ms", `${glide.ms}ms`);
+      }
+
+      let at = 0, current = 0, last = 0, frame = 0, seen = false, held = false;
+      // The lines with the one at `index` 30 % down the stage, at once or on their way.
+      const place = (index, moving) => {
+        const lively = sing.dataset.level === "lively";
+        const tops = [];
+        let top = 0;
+        for (const { el } of lines) {
+          tops.push(top);
+          top += el.offsetHeight + GAP;
+        }
+        const from = box.clientHeight * 0.3 - tops[index];
+        box.classList.toggle("set", !moving);
+        lines.forEach(({ el }, k) => {
+          el.classList.toggle("past", k < index);
+          el.classList.toggle("now", k === index);
+          el.style.setProperty("--y", `${Math.round(from + tops[k])}px`);
+          el.style.setProperty("--wait", `${lively ? Math.max(0, k - index + 1) * LATER : 0}ms`);
+        });
+        current = index;
+        if (moving) return;
+        void box.offsetWidth; // Read in between, so that nothing is on its way from where it was.
+        box.classList.remove("set");
+      };
+      const light = (word, lit) => {
+        if (lit === word.lit) return;
+        word.lit = lit;
+        word.el.style.setProperty("--f", lit.toFixed(3));
+        word.el.classList.toggle("up", lit > 0);
+      };
+      const begin = () => {
+        at = 0;
+        for (const { words } of lines) for (const word of words) light(word, 0);
+        place(0, false);
+        box.classList.remove("gone");
+      };
+      const draw = () => {
+        let index = 0;
+        while (index + 1 < lines.length && lines[index + 1].start <= at) index += 1;
+        if (index !== current) place(index, true);
+        const off = sing.dataset.level === "off";
+        for (const word of lines[index].words) light(word, off ? Number(at >= word.start) : clamp((at - word.start) / word.ms));
+      };
+      const step = (now) => {
+        at += Math.min(64, Math.max(0, now - last));
+        last = now;
+        if (at >= end) begin();
+        else {
+          box.classList.toggle("gone", at >= end - 320);
+          draw();
+        }
+        frame = requestAnimationFrame(step);
+      };
+      const run = () => {
+        const go = seen && !held && !document.hidden && !still.matches;
+        if (go && !frame) {
+          last = performance.now();
+          frame = requestAnimationFrame(step);
+        } else if (!go && frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+      };
+      const rest = () => {
+        sing.classList.toggle("sings", !still.matches);
+        if (!still.matches) begin();
+        run();
+      };
+
+      const size = sing.querySelector('input[type="range"]');
+      const chosen = (name) => sing.querySelector(`[name="${name}"]:checked`).value;
+      const take = () => {
+        sing.dataset.level = chosen("sing-level");
+        stage.style.setProperty("--lit", chosen("sing-colour"));
+        stage.style.setProperty("--scale", size.value / 100);
+        sing.querySelector("output").textContent = `${size.value} %`;
+        if (!still.matches) place(current, false);
+      };
+      take(); // A browser may have kept what was chosen before the page was loaded again.
+      sing.querySelector(".look").addEventListener("input", take);
+      sing.querySelector(".hold-it").addEventListener("click", () => {
+        held = !held;
+        sing.classList.toggle("held", held);
+        run();
+      });
+      rest();
+      still.addEventListener("change", rest);
+      document.addEventListener("visibilitychange", run);
+      new ResizeObserver(() => still.matches || place(current, false)).observe(box);
+      new IntersectionObserver((entries) => {
+        seen = entries[entries.length - 1].isIntersecting;
+        run();
+      }, { threshold: 0.25 }).observe(stage);
+    }
   }
 
   // With Reduce Motion the finished icon stands there, and there is nothing to press.

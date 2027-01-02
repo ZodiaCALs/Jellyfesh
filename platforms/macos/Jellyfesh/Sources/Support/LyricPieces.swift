@@ -70,22 +70,19 @@ struct LyricPiece: Equatable, Sendable {
     }
 }
 
-/// Where the pieces of a laid-out lyric line stand, and which part of the line has been sung: plain
-/// geometry in the text's own points, so the view only cuts two copies of the text by it.
+/// Where the pieces of a laid-out lyric line stand, and how far a word of it has been sung: plain geometry in the
+/// text's own points, so the view only draws the letters by it.
 struct LyricSweepGeometry: Equatable {
-    /// The line at one moment: what is all sung, and with a soft edge the words that are being sung. The
-    /// rectangles lie within `bounds` and do not overlap; the rest of the line is still to come.
-    struct Cut: Equatable {
-        var sung: [CGRect] = []
-        var filling: [Filling] = []
-    }
-
-    /// A word that is being sung, or its part in a row: all sung up to `from`, nothing yet at `to`, and from the
-    /// one to the other little by little. In a word that reads from its right end `from` is right of `to`.
-    struct Filling: Equatable {
-        var rect: CGRect
+    /// A word that is being sung, in one of the line's rows: all sung up to `from`, nothing yet at `to`, and from the
+    /// one to the other little by little. In a word that reads from its right end `from` is right of `to`. With a
+    /// sharp edge they are one place.
+    struct Reach: Equatable {
+        var row: Int
         var from: CGFloat
         var to: CGFloat
+        /// The word has not come to this row yet, or has left it.
+        var isAhead = false
+        var isBehind = false
     }
 
     /// A piece of the line in one row: a word or a part of one, or the text after one.
@@ -162,75 +159,30 @@ struct LyricSweepGeometry: Equatable {
         self.bounds = bounds
     }
 
-    /// The line when its words have been sung as far as `fills` says, 0 to 1 each: the edge moves through a
-    /// word in step with it. A soft edge is `edge` points wide (0: sharp).
-    func cut(_ fills: [Float], edge: CGFloat = 0) -> Cut {
-        var out = Cut()
-        for band in bands {
-            var row: [(low: CGFloat, high: CGFloat)] = []
-            for (index, part) in band.parts.enumerated() {
+    /// Where a word's edge is when `fill` of it has been sung, 0 to 1, in each row that has a part of it. A soft edge
+    /// is `edge` points wide: it starts with its end at the word's start and ends with its start at the word's end, so
+    /// that a word is unmarked before it is sung and after.
+    func reach(of word: Int, fill: CGFloat, edge: CGFloat = 0) -> [Reach] {
+        bands.enumerated().flatMap { row, band in
+            band.parts.filter { $0.run.timed && $0.run.word == word && $0.to > $0.from }.map { part -> Reach in
                 let run = part.run
-                var share = Self.sungShare(of: part, fills)
-                if edge > 0, let soft = Self.softEdge(of: part, fills, width: edge) {
-                    if soft.isAhead { continue }
-                    if soft.isBehind {
-                        share = 1
-                    } else {
-                        let low = index == 0 ? bounds.minX : run.minX
-                        let high = index + 1 == band.parts.count ? bounds.maxX : run.maxX
-                        out.filling.append(Filling(rect: CGRect(x: low, y: band.minY, width: high - low,
-                                                                height: band.maxY - band.minY),
-                                                   from: soft.from, to: soft.to))
-                        continue
-                    }
+                // Along the word, from its first letter.
+                let length = (run.maxX - run.minX) / (part.to - part.from)
+                let end = fill * (length + edge)
+                let start = end - edge
+                let (first, last) = (part.from * length, part.to * length)
+                func place(_ along: CGFloat) -> CGFloat {
+                    run.rightToLeft ? run.maxX - (along - first) : run.minX + (along - first)
                 }
-                guard share > 0 else { continue }
-                let whole = share >= 1
-                let width = (run.maxX - run.minX) * share
-                var low = whole || !run.rightToLeft ? run.minX : run.maxX - width
-                var high = whole || run.rightToLeft ? run.maxX : run.minX + width
-                // A row's two ends take what reaches past them.
-                if index == 0, whole || !run.rightToLeft { low = bounds.minX }
-                if index + 1 == band.parts.count, whole || run.rightToLeft { high = bounds.maxX }
-                if let last = row.last, low <= last.high + 0.5 {
-                    row[row.count - 1].high = max(last.high, high)
-                } else {
-                    row.append((low: low, high: high))
-                }
+                return Reach(row: row, from: place(start), to: place(end), isAhead: end <= first, isBehind: start >= last)
             }
-            let height = band.maxY - band.minY
-            out.sung += row.map { CGRect(x: $0.low, y: band.minY, width: $0.high - $0.low, height: height) }
         }
-        return out
     }
 
-    /// Where the soft edge of a word that is being sung is, for its part in a row; nil for any other piece. It
-    /// starts with its end at the word's start and ends with its start at the word's end, so that a word is
-    /// unmarked before it is sung and after.
-    private static func softEdge(of part: Part, _ fills: [Float],
-                                 width edge: CGFloat) -> (from: CGFloat, to: CGFloat, isAhead: Bool, isBehind: Bool)? {
-        let run = part.run
-        guard run.timed, run.word >= 0, run.word < fills.count, part.to > part.from else { return nil }
-        let fill = CGFloat(fills[run.word])
-        guard fill > 0, fill < 1 else { return nil }
-        // Along the word, from its first letter.
-        let word = (run.maxX - run.minX) / (part.to - part.from)
-        let end = fill * (word + edge)
-        let start = end - edge
-        let (first, last) = (part.from * word, part.to * word)
-        func place(_ along: CGFloat) -> CGFloat {
-            run.rightToLeft ? run.maxX - (along - first) : run.minX + (along - first)
-        }
-        return (from: place(start), to: place(end), isAhead: end <= first, isBehind: start >= last)
-    }
-
-    /// How much of a run has been sung, 0 to 1.
-    private static func sungShare(of part: Part, _ fills: [Float]) -> CGFloat {
-        guard part.run.word >= 0 else { return 1 }
-        let fill = part.run.word < fills.count ? CGFloat(fills[part.run.word]) : 0
-        if fill >= 1 { return 1 }
-        guard part.run.timed, part.to > part.from else { return 0 }
-        return min(max((fill - part.from) / (part.to - part.from), 0), 1)
+    /// The rows from their top to their bottom, with the line's room: two rows meet halfway between them.
+    func band(ofRow row: Int) -> CGRect? {
+        guard bands.indices.contains(row) else { return nil }
+        return CGRect(x: bounds.minX, y: bands[row].minY, width: bounds.width, height: bands[row].maxY - bands[row].minY)
     }
 
     /// The runs of one piece in a row (a word in two fonts) as one.

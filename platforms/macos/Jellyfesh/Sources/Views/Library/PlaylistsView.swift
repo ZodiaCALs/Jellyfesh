@@ -31,11 +31,13 @@ struct PlaylistsView: View {
             }
             .padding(.vertical, Tokens.Space.s4)
             .trackListRow()
-            ForEach(library.playlists) { playlist in
-                NavigationLink(value: Route.playlist(playlist.id)) {
+            ForEach(Array(library.playlists.enumerated()), id: \.element.id) { index, playlist in
+                PageRow(route: .playlist(playlist.id)) { port, pointed in
+                    let artwork = playlist.artworkHash.map(ArtworkSource.hash)
                     HStack(spacing: Tokens.Space.s3) {
-                        ArtworkView(source: playlist.artworkHash.map(ArtworkSource.hash), size: 40,
-                                    placeholder: "music.note.list")
+                        ArtworkView(source: artwork, size: 40, placeholder: "music.note.list")
+                            .coverPort(port, cover: artwork, radius: Tokens.Artwork.radiusList, elevation: nil,
+                                       known: pointed && artwork != nil)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(playlist.name)
                                 .typography(Tokens.TypeRoles.listTitle)
@@ -52,6 +54,7 @@ struct PlaylistsView: View {
                     }
                     .frame(height: Tokens.Player.rowHeight)
                 }
+                .comesIn(index)
                 .trackListRow()
                 .contextMenu {
                     Button("Play") { playback.play(.playlist(id: playlist.id)) }
@@ -74,6 +77,7 @@ struct PlaylistsView: View {
                     .trackListRow()
             }
         }
+        .rowsGlide(library.playlists.map(\.id))
         .fieldList()
         .overlay {
             if library.playlists.isEmpty && sourceLibrary.playlists.isEmpty {
@@ -89,7 +93,7 @@ struct PlaylistsView: View {
         .onAppear {
             sourceLibrary.pageOpened(.playlists)
         }
-        .navigationTitle(Text("Playlists"))
+        .pageTitle(Text("Playlists"))
         // Refresh (ADR-0044): the playlists read again, and the sources' playlists asked for again.
         .pageRefresh(.playlists, reload: {
             Task { await library.refresh(force: true) }
@@ -103,7 +107,7 @@ struct PlaylistDetailView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(PlaybackStore.self) private var playback
     @Environment(Router.self) private var router
-    @State private var entries: PagedList<PlaylistRow>?
+    @State private var entries: PagedList<PlaylistSong>?
     @State private var selection = Set<TrackItem.ID>()
     @State private var renaming = false
     @State private var newName = ""
@@ -115,31 +119,32 @@ struct PlaylistDetailView: View {
 
     var body: some View {
         let rows = entries?.items ?? []
-        let items = rows.map { TrackItem(row: $0.row, id: "e\($0.entryID)") }
+        // Its entries, and what the library says of their songs and hearts.
+        let revision = max(library.playlistsRevision, library.songsRevision, library.favoritesRevision)
         List(selection: $selection) {
             header(count: rows.count)
                 .padding(.vertical, Tokens.Space.s5)
                 .trackListRow()
                 .selectionDisabled()
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                TrackRowView(item: item, isCurrent: item.track == playback.nowPlaying?.track,
-                             isPlaying: playback.isPlaying, showsActions: selection.contains(item.id),
-                             play: { playback.play(.playlist(id: playlistID), from: index) })
-                    .trackListRow()
-                    .tag(item.id)
-                    .onAppear { entries?.rowAppeared(index: index) }
+            ForEach(rows) { song in
+                ListedTrackRow(item: song.item, selected: selection.contains(song.item.id)) {
+                    playback.play(.playlist(id: playlistID), from: $0)
+                }
+                .comesIn(song.item.place)
+                .trackListRow()
+                .tag(song.item.id)
+                .onAppear { entries?.rowAppeared(index: song.item.place) }
             }
             .onMove { from, to in
                 guard let first = from.first, from.count == 1 else { return }
-                library.moveEntry(from: first, to: to, in: rows, playlist: playlistID)
+                library.moveEntry(from: first, to: to, in: rows.map(\.entry), playlist: playlistID)
             }
         }
+        .rowsGlide(rows.map(\.id))
         .fieldList()
-        .trackListActions(items) { index in
-            playback.play(.playlist(id: playlistID), from: index)
-        }
+        .trackListActions({ rows.map(\.item) }) { playback.play(.playlist(id: playlistID), from: $0.place) }
         .onDeleteCommand {
-            let ids = rows.filter { selection.contains("e\($0.entryID)") }.map(\.entryID)
+            let ids = rows.filter { selection.contains($0.item.id) }.map(\.id)
             library.removeEntries(ids, fromPlaylist: playlistID)
             selection = []
         }
@@ -149,7 +154,7 @@ struct PlaylistDetailView: View {
                            message: "Add songs from their menu with Add to Playlist.", error: list.error)
             }
         }
-        .navigationTitle(Text(info?.name ?? ""))
+        .pageTitle(Text(info?.name ?? ""))
         .alert("Rename Playlist", isPresented: $renaming) {
             TextField("Name", text: $newName)
             Button("Rename") { library.renamePlaylist(playlistID, to: newName) }
@@ -165,20 +170,20 @@ struct PlaylistDetailView: View {
             Text("The songs stay in your library.")
         }
         .task(id: playlistID) {
-            let list = PagedList<PlaylistRow>(pageSize: 200) { [client = library.client, playlistID] offset, limit in
-                try await client.playlistEntries(id: playlistID, offset: offset, limit: limit)
+            let list = PagedList<PlaylistSong>(pageSize: 200) { [client = library.client, playlistID] offset, limit in
+                try await client.playlistEntries(id: playlistID, offset: offset, limit: limit).enumerated().map { place, entry in
+                    PlaylistSong(entry, place: offset + place)
+                }
             }
             entries = list
-            await list.load(revision: library.revision)
+            await list.load(revision: revision)
         }
-        .task(id: library.revision) {
-            await entries?.load(revision: library.revision)
-        }
+        .reads(at: revision) { await entries?.load(revision: revision) }
         // Refresh (ADR-0044): the playlist and its songs read again.
         .pageRefresh(.playlist(id: playlistID), reload: {
             Task {
                 await library.refresh(force: true)
-                await entries?.reload(revision: library.revision)
+                await entries?.reload(revision: revision)
             }
         })
     }

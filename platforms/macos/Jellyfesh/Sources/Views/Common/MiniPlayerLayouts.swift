@@ -119,7 +119,7 @@ private struct MiniArtworkButton: View {
                 .contentShape(shape)
                 .contentShape(.focusEffect, shape)
         }
-        .buttonStyle(PressScaleStyle(scale: 0.97))
+        .buttonStyle(PressStyle())
         .accessibilityLabel(Text("Open Jellyfesh"))
         .help(Text("Open Jellyfesh"))
     }
@@ -192,6 +192,7 @@ private struct MiniSungLine<Otherwise: View>: View {
     @ViewBuilder var otherwise: Otherwise
 
     @Environment(PlaybackStore.self) private var playback
+    @Environment(SettingsStore.self) private var settings
     @Environment(LyricsStore.self) private var lyrics
     @Environment(\.effects) private var effects
 
@@ -200,8 +201,7 @@ private struct MiniSungLine<Otherwise: View>: View {
         Group {
             if let item = playback.playing, !item.isRemote, let document = lyrics.document(for: uid),
                let timeline = lyrics.timeline(for: uid) {
-                TimelineView(LyricsSchedule(timeline: timeline, start: playback.scheduleStart(),
-                                            active: effects.windowVisible)) { _ in
+                TimelineView(LyricsSchedule(timeline, of: playback, settings: settings.current, effects: effects)) { _ in
                     let ms = lyricMilliseconds(playback.positionUs())
                     if let index = timeline.place(atMs: ms).line, index < document.lines.count {
                         LyricsBarLine(line: document.lines[index], index: index, timeline: timeline, tMs: ms,

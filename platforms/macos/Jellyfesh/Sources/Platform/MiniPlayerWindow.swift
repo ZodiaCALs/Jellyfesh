@@ -25,8 +25,8 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
     private let content: () -> AnyView
     private let tabContent: () -> AnyView
     private let menu: () -> NSMenu
-    /// Fades instead of slides: the system's Reduce Motion, or Reduce Motion and Transparency.
-    private let still: () -> Bool
+    /// How much moves. It fades instead of sliding while less movement is asked for.
+    private let movement: () -> Moves
     /// Nil keeps no place (tests).
     private let placeName: String?
 
@@ -62,14 +62,14 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
 
     /// `content` makes the window's view the first time it shows, `tab` its tab's and `menu` its menu each time.
     init(player: MiniPlayerStore, content: @escaping () -> AnyView, tab: @escaping () -> AnyView,
-         menu: @escaping () -> NSMenu, still: @escaping () -> Bool,
+         menu: @escaping () -> NSMenu, movement: @escaping () -> Moves,
          placeName: String? = MiniPlayerWindow.frameName) {
         self.player = player
         self.placeName = placeName
         self.content = content
         self.tabContent = tab
         self.menu = menu
-        self.still = still
+        self.movement = movement
         super.init()
     }
 
@@ -80,8 +80,7 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
         self.panel = panel
         applyLevel()
         panel.setFrame(placed(panel.frame), display: true)
-        panel.alphaValue = 1
-        panel.orderFrontRegardless()
+        WindowEntrance.open(panel, movement())
         dockAgain(.opened)
     }
 
@@ -355,11 +354,12 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
         }
     }
 
-    /// Slides the window past the edge or back, or fades it where it is under Reduce Motion.
+    /// Slides the window past the edge or back, or fades it where it is while less movement is asked for.
     private func move(_ panel: MiniPanel, to place: CGRect, out: Bool, then: @escaping @MainActor () -> Void = {}) {
         moves += 1
         let move = moves
-        let still = self.still()
+        let moving = movement()
+        let still = !moving.movement.travels
         let shown = out ? panel.frame : place
         if still {
             panel.setFrame(shown, display: true)
@@ -371,7 +371,7 @@ final class MiniPlayerWindow: NSObject, MiniPlayerHost {
             context.timingFunction = CAMediaTimingFunction(controlPoints: Float(curve.x1), Float(curve.y1),
                                                            Float(curve.x2), Float(curve.y2))
             if still {
-                context.duration = Double(Tokens.Motion.dur1Ms) / 1_000
+                context.duration = moving.window.fade
                 panel.animator().alphaValue = out ? 0 : 1
             } else {
                 context.duration = Double(out ? Tokens.MiniWindow.slideOutMs : Tokens.MiniWindow.slideInMs) / 1_000

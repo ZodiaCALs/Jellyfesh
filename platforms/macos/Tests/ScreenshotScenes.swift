@@ -34,7 +34,7 @@ struct ScreenshotScene {
     /// What happens once that has settled, as a pointer comes to a line that is there.
     var then: (@MainActor (_ props: SceneProps) -> Void)?
 
-    static let all: [ScreenshotScene] = lyrics + buttons + layouts + busySources + sheets
+    static let all: [ScreenshotScene] = lyrics + lyricsLook + buttons + layouts + busySources + sheets
 
     // MARK: Lyrics
 
@@ -48,7 +48,7 @@ struct ScreenshotScene {
                 settings(&$0)
             }])
             model.handle(sample.playing(lyrics, atMs: atMs))
-            model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+            model.router.showNowPlaying(true, panel: .lyrics)
         } then: { props in
             props.pointedLyric = pointed
         }
@@ -66,7 +66,7 @@ struct ScreenshotScene {
         sing("lyrics-pointed-dark", SampleLibrary.sungLyrics, atMs: 6_930, dark: true, pointed: 2),
         sing("lyrics-japanese-dark", SampleLibrary.sungInJapanese, atMs: 7_100, dark: true, own: true),
         sing("lyrics-centred-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsAlign = .center },
-        sing("lyrics-large-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsSize = .large },
+        sing("lyrics-large-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsScale = 1.2 },
         // Without Gradual Change: a sharp edge, and a shorter fade at the pane's ends.
         sing("lyrics-sharp-light", SampleLibrary.sungLyrics, atMs: 6_930) { $0.lyricsGradual = false },
         sing("lyrics-sharp-dark", SampleLibrary.sungLyrics, atMs: 6_930, dark: true) { $0.lyricsGradual = false },
@@ -102,11 +102,14 @@ struct ScreenshotScene {
         // The thumbs of Home's layout and of Lyrics Alignment, whose round ends are not always in the picture.
         section("settings-appearance-2-light", .appearance, scrolled: 620, own: true,
                 looksAt: CGPoint(x: 790, y: 547)),
-        section("settings-appearance-3-light", .appearance, scrolled: 1_240, own: true,
+        section("settings-lyrics-light", .appearance, scrolled: 1_240, own: true),
+        section("settings-lyrics-dark", .appearance, scrolled: 1_400, dark: true),
+        section("settings-appearance-3-light", .appearance, scrolled: 1_670, own: true,
                 looksAt: CGPoint(x: 828, y: 398)),
-        section("settings-mini-player-light", .appearance, scrolled: 1_740),
-        section("settings-mini-player-2-dark", .appearance, scrolled: 2_110, dark: true, own: true),
+        section("settings-mini-player-light", .appearance, scrolled: 2_170),
+        section("settings-mini-player-2-dark", .appearance, scrolled: 2_540, dark: true, own: true),
         section("settings-appearance-narrow-light", .appearance, scrolled: 620, size: CGSize(width: 600, height: 760)),
+        section("settings-lyrics-narrow-light", .appearance, scrolled: 1_500, size: CGSize(width: 600, height: 760)),
         section("settings-playback-light", .playback, own: true),
         section("settings-library-light", .library),
         section("settings-downloads-light", .downloads),
@@ -122,6 +125,28 @@ struct ScreenshotScene {
         section("sign-in-this-device-settings-light", .extensions, pro: SignInSample.state()),
         section("sign-in-this-device-settings-dark", .extensions, dark: true, own: true,
                 pro: SignInSample.state(needed: true)),
+        models("settings-models-light", scrolled: 420),
+        models("settings-models-dark", scrolled: 420, dark: true),
+        models("settings-models-narrow-light", scrolled: 560, size: CGSize(width: 600, height: 760)),
+        // Signed in to an account with Pro, and to one without that has a code beside it.
+        section("settings-account-light", .extensions, pro: AccountSample.state()),
+        section("settings-account-no-pro-dark", .extensions, dark: true, own: true, pro: AccountSample.withoutPro),
+        section("settings-account-sign-in-light", .extensions, pro: AccountSample.state(nil)),
+        // Another language chosen, and the section opened where Restart Now goes back to.
+        ScreenshotScene(name: "settings-language-light") { model, _, _ in
+            model.language.choose(.japanese)
+            model.language.reveals = true
+            model.settingsTab = .appearance
+            model.router.select(.settings)
+        },
+        ScreenshotScene(name: "settings-proxy-dark", size: CGSize(width: 1180, height: 900), dark: true,
+                        scrolled: 2_000) { model, sample, _ in
+            model.handle([.sources(PluginGuideSample.sources), sample.settings {
+                $0.proxy = ProxyOptions(mode: .custom, address: "my proxy", name: "ada", hasPassword: true)
+            }])
+            model.settingsTab = .sources
+            model.router.select(.settings)
+        },
         place("playlist-light", .playlists, route: .playlist(1)),
         place("sidebar-low-light", .home, size: CGSize(width: 1180, height: 628)),
         ScreenshotScene(name: "search-light") { model, sample, _ in
@@ -144,6 +169,17 @@ struct ScreenshotScene {
             model.handle([.sources(sources)])
             model.settingsTab = .extensions
             model.extensionsFocus = LookStore.customizeID
+            model.router.select(.settings)
+        }
+    }
+
+    /// Settings › Extensions with AI Lyrics open, at its On-Device Models.
+    private static func models(_ name: String, scrolled: CGFloat, size: CGSize = CGSize(width: 1180, height: 760),
+                               dark: Bool = false) -> ScreenshotScene {
+        ScreenshotScene(name: name, size: size, dark: dark, scrolled: scrolled) { model, _, _ in
+            model.handle([.sources(PluginGuideSample.sources), .aiLyrics(ModelSample.lyrics)])
+            model.settingsTab = .extensions
+            model.extensionsFocus = ModelSample.lyrics.plugin
             model.router.select(.settings)
         }
     }
@@ -189,7 +225,7 @@ struct ScreenshotScene {
         },
         ScreenshotScene(name: "top-bar-now-playing-light", inOwnWindow: true) { model, sample, _ in
             model.handle([sample.settings(bar)])
-            model.router.showNowPlaying(true, panel: .lyrics, reduceMotion: true)
+            model.router.showNowPlaying(true, panel: .lyrics)
         },
         place("rail-light", .home, own: true, settings: rail),
         place("rail-dark", .albums, dark: true, own: true, settings: rail),
@@ -209,7 +245,7 @@ struct ScreenshotScene {
         },
         // Over Now Playing, whose bar is under it.
         ScreenshotScene(name: "busy-waiting-dark", dark: true) { model, _, _ in
-            model.router.showNowPlaying(true, panel: .queue, reduceMotion: true)
+            model.router.showNowPlaying(true, panel: .queue)
             model.handle([.collectionLoading(BusySourceSheet.waiting)])
         },
         // Under the top bar.

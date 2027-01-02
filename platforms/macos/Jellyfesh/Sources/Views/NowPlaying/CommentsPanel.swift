@@ -45,14 +45,18 @@ struct CommentsPanel: View {
                 if let model {
                     if !model.popular.isEmpty {
                         heading("Popular")
+                            .transition(.opacity)
                         ForEach(model.popular) { comment in
                             CommentRow(comment: comment)
+                                .transition(.opacity)
                         }
                     }
                     if !model.latest.isEmpty {
                         heading("Latest")
+                            .transition(.opacity)
                         ForEach(model.latest) { comment in
                             CommentRow(comment: comment)
+                                .transition(.opacity)
                                 .onAppear {
                                     if comment.id == model.latest.last?.id {
                                         model.loadMore(app.answers)
@@ -65,6 +69,7 @@ struct CommentsPanel: View {
                             .controlSize(.small)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, Tokens.Space.s3)
+                            .transition(.opacity)
                     } else if let error = model.error {
                         VStack(spacing: Tokens.Space.s2) {
                             Text(error)
@@ -88,6 +93,7 @@ struct CommentsPanel: View {
                     }
                 }
             }
+            .fadesIn(when: model?.loaded)
             .padding(.vertical, Tokens.Space.s4)
         }
         .clearScrollTrack()

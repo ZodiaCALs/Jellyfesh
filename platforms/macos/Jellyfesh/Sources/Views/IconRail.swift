@@ -6,7 +6,10 @@
 import SwiftUI
 
 struct IconRail: View {
+    @Environment(Router.self) private var router
     @Environment(\.look) private var look
+    @Environment(\.effects) private var effects
+    @Environment(\.palette) private var palette
 
     /// Between two circles.
     private static let gap: CGFloat = 2
@@ -32,6 +35,7 @@ struct IconRail: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
+                .markList(entries.places)
                 ScanSpinner()
                     .padding(.vertical, Tokens.Space.s2)
                 VStack(spacing: Self.gap) {
@@ -42,6 +46,9 @@ struct IconRail: View {
             }
             .padding(.vertical, Tokens.Space.s5)
             .frame(width: panel.size.width)
+            .glidingMark(at: router.selection, on: effects.moves.mark) {
+                Circle().fill(palette[Tokens.Accent.accentSoft])
+            }
         }
         .frame(width: ShellLayout.railWidth)
         .frame(maxHeight: .infinity, alignment: .top)

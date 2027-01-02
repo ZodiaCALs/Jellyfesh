@@ -25,6 +25,13 @@ final class LyricsStore {
         return state.document
     }
 
+    /// There are lyrics to look at. From one song to the next this stays what it was until the core has said what
+    /// the next one has.
+    var hasLines: Bool { state?.document?.lines.isEmpty == false }
+
+    /// The song's lyrics have times for their lines, but none for the words (Estimate the Words would guess them).
+    var linesOnly: Bool { state?.timing == .line }
+
     /// The engine that made the lyrics of the queue entry `uid`, when AI Lyrics made them.
     func madeBy(for uid: UInt64?) -> String? {
         guard let state, let uid, state.uid == uid, state.document != nil,

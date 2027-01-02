@@ -106,9 +106,12 @@ struct PlayerBarColumns: Layout {
 struct PlayerBar: View {
     @Environment(PlaybackStore.self) private var playback
     @State private var width: CGFloat = 1000
+    /// The song stays on the bar while it goes, when the queue has ended.
+    @State private var last: PlayingItem?
 
     var body: some View {
-        if let item = playback.playing {
+        let playing = playback.playing
+        if let item = playing ?? last {
             FloatingGlass(cornerRadius: LuminousGeometry.barRadius) {
                 content(item)
             }
@@ -123,9 +126,9 @@ struct PlayerBar: View {
             }
             .padding(.horizontal, LuminousGeometry.playerMargin)
             .padding(.bottom, LuminousGeometry.playerMargin)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Player"))
+            .onChange(of: playing, initial: true) { _, now in last = now ?? last }
         }
     }
 
@@ -160,7 +163,6 @@ private struct PlayerBarNowPlaying: View {
 
     @Environment(Router.self) private var router
     @Environment(\.palette) private var palette
-    @Environment(\.effects) private var effects
     @Environment(\.look) private var look
     @State private var hovering = false
 
@@ -168,10 +170,13 @@ private struct PlayerBarNowPlaying: View {
         let shape = RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.rXl), style: .continuous)
         HStack(spacing: Tokens.Space.s1) {
             HStack(spacing: Tokens.Space.s3) {
-                ArtworkView(source: item.artwork, size: 56, cornerRadius: Tokens.Radius.rLg,
-                            elevation: Tokens.Elevation.shadow1)
-                PlayerBarLines(item: item, links: true)
-                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                PlayerArtwork(item: item, size: 56, radius: Tokens.Radius.rLg, elevation: Tokens.Elevation.shadow1)
+                SongPassing(item: item) { item in
+                    if let item {
+                        PlayerBarLines(item: item, links: true)
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    }
+                }
             }
             .padding(.leading, 6)
             .padding(.trailing, Tokens.Space.s2)
@@ -200,7 +205,31 @@ private struct PlayerBarNowPlaying: View {
     }
 
     private func openNowPlaying() {
-        router.showNowPlaying(true, reduceMotion: !effects.animates)
+        router.showNowPlaying(true)
+    }
+}
+
+/// The song's artwork in the player, which grows into Now Playing's (CoverFlight): that one is made ready in its own
+/// size while the song plays, so that it is there when it is asked for.
+struct PlayerArtwork: View {
+    var item: PlayingItem
+    var size: CGFloat
+    var radius: CGFloat
+    var elevation: Shadow?
+
+    @Environment(Router.self) private var router
+    @Environment(\.artworkLoader) private var loader
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        SongPassing(item: item, alignment: .center) { item in
+            ArtworkView(source: item?.artwork, size: size, cornerRadius: radius, elevation: elevation)
+                .coverPort(router.player, cover: item?.artwork, radius: radius, elevation: elevation)
+        }
+        .task(id: item.artwork) {
+            guard let loader, let artwork = item.artwork else { return }
+            _ = await loader.image(artwork, pixels: Int(LuminousGeometry.stageArtwork * displayScale))
+        }
     }
 }
 
@@ -243,7 +272,7 @@ private struct PlayerBarTransport: View {
             Button {
                 playback.cycleRepeat()
             } label: {
-                Image(systemName: playback.repeatMode == .one ? "repeat.1" : "repeat")
+                ChangingSymbol(name: playback.repeatMode == .one ? "repeat.1" : "repeat")
             }
             .buttonStyle(ToggleButtonStyle(isOn: playback.repeatMode != .off, size: .bar))
             .accessibilityLabel(Text("Repeat"))
@@ -267,14 +296,13 @@ private struct PlayerBarTools: View {
     @Environment(Router.self) private var router
     @Environment(MiniPlayerStore.self) private var miniPlayer
     @Environment(RadioStore.self) private var radio
-    @Environment(\.effects) private var effects
 
     var body: some View {
         HStack(spacing: 2) {
             // While Radio plays (ADR-0035): its glyph, "Playing from Radio", opening the queue.
             if radio.isPlaying {
                 Button {
-                    router.showNowPlaying(true, panel: .queue, reduceMotion: !effects.animates)
+                    router.showNowPlaying(true, panel: .queue)
                 } label: {
                     Image(systemName: radioSymbol)
                 }
@@ -292,7 +320,7 @@ private struct PlayerBarTools: View {
 
             if paneButtons {
                 Button {
-                    router.showNowPlaying(true, panel: .lyrics, reduceMotion: !effects.animates)
+                    router.showNowPlaying(true, panel: .lyrics)
                 } label: {
                     Image(systemName: "quote.bubble")
                 }
@@ -301,7 +329,7 @@ private struct PlayerBarTools: View {
                 .help(Text("Lyrics"))
 
                 Button {
-                    router.showNowPlaying(true, panel: .queue, reduceMotion: !effects.animates)
+                    router.showNowPlaying(true, panel: .queue)
                 } label: {
                     Image(systemName: "list.bullet")
                 }

@@ -77,6 +77,8 @@ final class AiLyricsStore {
         send(.revokeAudioUpload(plugin: consent.plugin, origin: consent.origin))
     }
 
+    /// The model that lyrics are made with: at once when it is here, else as soon as the core has downloaded it.
+    func choose(model id: String) { send(.chooseSpeechModel(id: id)) }
     func download(model id: String) { send(.downloadSpeechModel(id: id)) }
     func cancelDownload(model id: String) { send(.cancelSpeechModelDownload(id: id)) }
     func delete(model id: String) { send(.deleteSpeechModel(id: id)) }
@@ -202,12 +204,6 @@ enum AiLyricsText {
     /// "Downloading {Model}… 35%".
     static func downloading(name: String, fraction: Float) -> String {
         String(localized: "Downloading \(name)… \(percent(fraction))")
-    }
-
-    /// A model's row in Settings: "Base · 142 MB".
-    static func modelLine(_ model: SpeechModelInfo) -> String {
-        let size = ByteCountFormatter.string(fromByteCount: Int64(clamping: model.bytes), countStyle: .file)
-        return "\(model.name) · \(size)"
     }
 
     /// "42%", in the person's locale.

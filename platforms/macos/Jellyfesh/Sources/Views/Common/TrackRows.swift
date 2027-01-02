@@ -41,8 +41,17 @@ struct TrackItem: Identifiable, Hashable {
     var sourceAlbumID: String? = nil
     /// A source song whose file is on this device: the Downloaded mark (ADR-0025).
     var downloaded = false
+    /// Its place in the whole list the row is of, from 0: what plays from the row starts there.
+    var place = 0
 
     var canPlay: Bool { playable && !missing && track != nil }
+
+    /// The same song at another place of a list.
+    func at(_ place: Int) -> TrackItem {
+        var item = self
+        item.place = place
+        return item
+    }
 
     /// Its main action (double-click, Return, VoiceOver's default action) opens its link: it
     /// cannot play here and has one.
@@ -50,17 +59,27 @@ struct TrackItem: Identifiable, Hashable {
 }
 
 extension TrackItem {
-    init(song: Song, favorite: Bool? = nil, numbered: Bool = false) {
+    init(song: Song, favorite: Bool? = nil, numbered: Bool = false, place: Int = 0) {
         self.init(id: "t\(song.id)", track: song.reference, title: song.title, artist: song.artist,
                   album: song.album, durationMs: song.durationMs, artwork: song.artworkHash.map(ArtworkSource.hash),
                   number: numbered ? song.trackNumber : nil, favorite: favorite, albumID: song.albumID,
-                  path: song.path)
+                  path: song.path, place: place)
     }
 
-    init(row: SongRow, id: String) {
+    /// Songs of the library that follow one another from `place` on in their list, with their hearts, which are one
+    /// question for all of them.
+    @MainActor
+    static func rows(of songs: [Song], from place: Int = 0, numbered: Bool = false, client: CoreClient) async -> [TrackItem] {
+        let given = (try? await client.favoriteTracks(among: songs.map(\.reference))) ?? []
+        return songs.enumerated().map { index, song in
+            TrackItem(song: song, favorite: given.contains(song.reference), numbered: numbered, place: place + index)
+        }
+    }
+
+    init(row: SongRow, id: String, place: Int = 0) {
         self.init(id: id, track: row.track, title: row.title, artist: row.artist, album: row.album,
                   durationMs: row.durationMs, artwork: ArtworkSource(hash: row.artworkHash, location: row.artwork),
-                  favorite: row.favorite, missing: row.missing, link: row.link)
+                  favorite: row.favorite, missing: row.missing, link: row.link, place: place)
         downloaded = row.downloaded
         keepSource(of: row.track, artistID: row.artistID, albumID: row.albumID)
     }
@@ -93,6 +112,17 @@ extension TrackItem {
         source = song.plugin
         sourceArtistID = artistID ?? song.artistID
         sourceAlbumID = albumID ?? song.albumID
+    }
+}
+
+extension TrackReference {
+    /// The same for the same song: a row's id where a list has a song once.
+    var key: String {
+        switch self {
+        case .library(let id): return "t\(id)"
+        case .file(let path): return "f\(path)"
+        case .source(let song): return "s\(song.plugin)/\(song.id)"
+        }
     }
 }
 
@@ -168,7 +198,6 @@ struct TrackRowView<MoreItems: View>: View {
     var showsHeart: Bool
 
     @Environment(\.palette) private var palette
-    @Environment(\.effects) private var effects
     @Environment(\.look) private var look
     @Environment(\.phoneRows) private var phoneRows
     @Environment(LibraryStore.self) private var library
@@ -193,64 +222,13 @@ struct TrackRowView<MoreItems: View>: View {
     }
 
     var body: some View {
-        Group {
-            if style.showsAlbum, let album = albumName {
-                // The album's own column needs 720 pt of row width; narrower, it follows the artist.
-                ViewThatFits(in: .horizontal) {
-                    columns(album: album)
-                        .frame(minWidth: RowColumns.albumFrom, idealWidth: RowColumns.albumFrom, maxWidth: .infinity)
-                    columns(album: nil)
-                }
-            } else {
-                columns(album: nil)
-            }
-        }
-        // The look's density, never shorter than the artwork with a little room.
-        .frame(height: max(look.spacing(Tokens.Player.rowHeight), 44))
-        .opacity(item.canPlay || item.track == nil ? 1 : 0.45)
-        .background {
-            RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.rMd), style: .continuous)
-                .fill(rowFill)
-                .padding(.horizontal, -Tokens.Space.s2)
-        }
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-        .animation(Motion.unless(!effects.animates, Motion.hover), value: hovering)
-        .animation(Motion.unless(!effects.animates, Motion.hover), value: revealed)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(accessibilityText))
-        .accessibilityAddTraits(isCurrent ? .isSelected : [])
-        // The row is one element for VoiceOver, so its heart and names are actions too.
-        .modifier(OptionalAccessibilityAction(
-            name: favorite == true ? Text("Remove from Favourites") : Text("Add to Favourites"), action: heartToggle))
-        .modifier(OptionalAccessibilityAction(name: Text("Go to Album"), action: albumLink))
-        .modifier(OptionalAccessibilityAction(name: Text("Go to Artist"), action: artistLink))
-        .task(id: favoriteLookup) {
-            guard let lookup = favoriteLookup else { return }
-            let client = library.client
-            if let favorite = try? await client.isFavorite(lookup.track) {
-                asked = FavoriteAnswer(track: lookup.track, favorite: favorite)
-            }
-        }
-    }
-
-    /// The columns, with the album in a column of its own or after the artist.
-    private func columns(album: String?) -> some View {
+        let revealed = revealed
         HStack(spacing: Tokens.Space.s3) {
             leading
-            if let album {
-                TitleAlbumColumns(spacing: Tokens.Space.s3) {
-                    titleAndNames(inlineAlbum: nil)
-                    NameLink(text: album, open: albumLink)
-                        .typography(Tokens.TypeRoles.listSecondary)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } else {
-                titleAndNames(inlineAlbum: style.showsAlbum ? albumName : nil)
-            }
+            words(links: revealed)
+                .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: RowColumns.gap) {
-                heartSlot
+                heartSlot(revealed)
                 if !phoneRows {
                     Text(item.durationMs.map { TimeText.from(milliseconds: $0) } ?? "")
                         .typography(Tokens.TypeRoles.listSecondary)
@@ -259,20 +237,79 @@ struct TrackRowView<MoreItems: View>: View {
                         .lineLimit(1)
                         .frame(width: RowColumns.length, alignment: .trailing)
                 }
-                moreSlot
+                moreSlot(revealed)
+            }
+        }
+        // The look's density, never shorter than the artwork with a little room.
+        .frame(height: max(look.spacing(Tokens.Player.rowHeight), 44))
+        .opacity(item.canPlay || item.track == nil ? 1 : 0.45)
+        .background {
+            // Hover `fill`; the playing row `accent-soft`.
+            if isCurrent || hovering {
+                RoundedRectangle(cornerRadius: look.radius(Tokens.Radius.rMd), style: .continuous)
+                    .fill(palette[isCurrent ? Tokens.Accent.accentSoft : Tokens.Line.fill])
+                    .padding(.horizontal, -Tokens.Space.s2)
+            }
+        }
+        .contentShape(Rectangle())
+        // At once: no movement belongs to a row while its list scrolls under the pointer.
+        .onHover { hovering = $0 }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(accessibilityText))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        // The row is one element for VoiceOver, so its heart and names are actions too.
+        .modifier(OptionalAccessibilityAction(
+            name: favorite == true ? Text("Remove from Favourites") : Text("Add to Favourites"), action: heartToggle))
+        .modifier(OptionalAccessibilityAction(name: Text("Go to Album"), action: albumLink))
+        .modifier(OptionalAccessibilityAction(name: Text("Go to Artist"), action: artistLink))
+        .modifier(AsksForItsMark(lookup: favoriteLookup, answer: $asked))
+    }
+
+    /// The title (with the Downloaded mark, and why the song cannot play) over the artist, the album, and the other
+    /// sources that have it. The artist and the album open their pages (`links`) while the row's controls show: until then
+    /// they are plain text, of which a list is made faster.
+    private func words(links: Bool) -> some View {
+        let artist = item.artist?.nilIfEmpty
+        let album = style.showsAlbum ? albumName : nil
+        return SongColumns(beside: widthBeside, spacing: Tokens.Space.s3) {
+            titleLine
+            if let artist {
+                name(.artist, NameLink(text: artist, open: links ? artistLink : nil))
+            }
+            if let album {
+                if artist != nil {
+                    name(.dot, Text(verbatim: " · "))
+                }
+                name(.album, NameLink(text: album, open: links ? albumLink : nil))
+            }
+            if let alsoIn = item.alsoIn {
+                name(.alsoIn, Text(verbatim: (artist != nil || album != nil ? " · " : "") + alsoIn).lineLimit(1))
             }
         }
     }
 
-    /// The title (with the Downloaded mark, and why the song cannot play) over the artist, the
-    /// album when it has no column of its own, and the other sources that have it.
-    private func titleAndNames(inlineAlbum: String?) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+    /// One of the names under the title.
+    private func name(_ part: SongPart, _ view: some View) -> some View {
+        view
+            .typography(Tokens.TypeRoles.listSecondary)
+            .foregroundStyle(palette[Tokens.Ink.ink70])
+            .layoutValue(key: SongPart.self, value: part)
+    }
+
+    /// What the row takes beside its words: the artwork or the number, the heart, the length, More, and the gaps.
+    private var widthBeside: CGFloat {
+        (style.numbered ? 28 : 40) + Tokens.Space.s3 * 2 + (showsHeart ? RowColumns.heart + RowColumns.gap : 0)
+            + (phoneRows ? 0 : RowColumns.length + RowColumns.gap) + RowControl.moreSide
+    }
+
+    @ViewBuilder private var titleLine: some View {
+        let words = Text(title)
+            .typography(Tokens.TypeRoles.listTitle)
+            .foregroundStyle(palette[isCurrent ? Tokens.Accent.accentText : Tokens.Ink.ink90])
+            .lineLimit(1)
+        if item.downloaded || unplayableNote != nil {
             HStack(spacing: Tokens.Space.s1) {
-                Text(title)
-                    .typography(Tokens.TypeRoles.listTitle)
-                    .foregroundStyle(palette[isCurrent ? Tokens.Accent.accentText : Tokens.Ink.ink90])
-                    .lineLimit(1)
+                words
                 if item.downloaded {
                     DownloadedMark()
                 }
@@ -290,35 +327,8 @@ struct TrackRowView<MoreItems: View>: View {
                     }
                 }
             }
-            names(inlineAlbum: inlineAlbum)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// "Artist · Album · Also in …", the artist and the album opening their pages.
-    @ViewBuilder private func names(inlineAlbum: String?) -> some View {
-        let artist = item.artist?.nilIfEmpty
-        if artist != nil || inlineAlbum != nil || item.alsoIn != nil {
-            HStack(spacing: 0) {
-                if let artist {
-                    NameLink(text: artist, open: artistLink)
-                        .layoutPriority(1)
-                }
-                if let inlineAlbum {
-                    if artist != nil {
-                        Text(verbatim: " · ")
-                    }
-                    NameLink(text: inlineAlbum, open: albumLink)
-                }
-                if let alsoIn = item.alsoIn {
-                    Text(verbatim: (artist != nil || inlineAlbum != nil ? " · " : "") + alsoIn)
-                        .lineLimit(1)
-                        .layoutPriority(-1)
-                }
-            }
-            .typography(Tokens.TypeRoles.listSecondary)
-            .foregroundStyle(palette[Tokens.Ink.ink70])
-            .lineLimit(1)
+        } else {
+            words
         }
     }
 
@@ -339,12 +349,6 @@ struct TrackRowView<MoreItems: View>: View {
     private var shownPlay: (() -> Void)? {
         guard revealed, !isCurrent, item.canPlay else { return nil }
         return play
-    }
-
-    /// Hover `fill`; the playing row `accent-soft`.
-    private var rowFill: Color {
-        if isCurrent { return palette[Tokens.Accent.accentSoft] }
-        return hovering ? palette[Tokens.Line.fill] : .clear
     }
 
     // MARK: The heart
@@ -370,18 +374,21 @@ struct TrackRowView<MoreItems: View>: View {
         return { library.setFavorite(track, !favorite) }
     }
 
-    /// Asked of the core when the row doesn't carry the mark, and again whenever the library moves.
+    /// Asked of the core when the row doesn't carry the mark (a long list's do), and again whenever a heart was given.
     private var favoriteLookup: FavoriteLookup? {
-        guard heartShown, item.favorite == nil, let track = item.track else { return nil }
-        return FavoriteLookup(track: track, revision: library.revision)
+        guard item.favorite == nil, heartShown, let track = item.track else { return nil }
+        return FavoriteLookup(track: track, revision: library.favoritesRevision)
     }
 
-    /// The heart, or its place for a song that cannot be a favourite, so the columns line up.
-    @ViewBuilder private var heartSlot: some View {
+    /// The heart, or its place for a song that cannot be a favourite, so the columns line up. It is a button while the
+    /// row's controls show, and a picture of itself until then.
+    @ViewBuilder private func heartSlot(_ revealed: Bool) -> some View {
         if showsHeart {
-            if heartShown {
+            if heartShown, revealed {
                 FavoriteHeart(favorite: favorite, title: title, toggle: heartToggle)
                     .focused($focus, equals: .heart)
+            } else if heartShown, let favorite {
+                HeartMark(given: favorite)
             } else {
                 Color.clear
                     .frame(width: RowColumns.heart, height: 1)
@@ -445,7 +452,7 @@ struct TrackRowView<MoreItems: View>: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(PressScaleStyle(scale: 0.92))
+                        .buttonStyle(PressStyle())
                         .focused($focus, equals: .play)
                         .accessibilityLabel(Text("Play \(title)"))
                         .help(Text("Play \(title)"))
@@ -455,7 +462,7 @@ struct TrackRowView<MoreItems: View>: View {
     }
 
     /// More, or its place while it is hidden.
-    @ViewBuilder private var moreSlot: some View {
+    @ViewBuilder private func moreSlot(_ revealed: Bool) -> some View {
         if let more {
             if revealed {
                 MoreMenuButton(title: title) { more }
@@ -487,6 +494,34 @@ struct TrackRowView<MoreItems: View>: View {
     }
 }
 
+/// A row is the same as long as what it shows is: what its buttons do follows from the song and its place.
+extension TrackRowView: Equatable {
+    static func == (a: TrackRowView, b: TrackRowView) -> Bool {
+        a.item == b.item && a.style == b.style && a.isCurrent == b.isCurrent && a.isPlaying == b.isPlaying
+            && a.showsActions == b.showsActions && a.showsHeart == b.showsHeart
+    }
+}
+
+/// A song's row in a long list. It asks by itself whether its song is the one that plays, so the list is not made again
+/// when the music goes on, and a row whose song is not concerned stays as it is.
+struct ListedTrackRow: View {
+    var item: TrackItem
+    var style: TrackRowStyle = .full
+    /// It is selected, or has the keyboard's focus.
+    var selected = false
+    /// Plays the list from the row's place in it.
+    var play: (Int) -> Void
+
+    @Environment(PlaybackStore.self) private var playback
+
+    var body: some View {
+        let current = item.track != nil && item.track == playback.nowPlaying?.track
+        TrackRowView(item: item, style: style, isCurrent: current, isPlaying: current && playback.isPlaying,
+                     showsActions: selected, play: { play(item.place) })
+            .equatable()
+    }
+}
+
 extension TrackRowView where MoreItems == TrackActionsMenu {
     /// A song's row whose More is the song menu (docs/ui.md, "Song menu").
     init(item: TrackItem, style: TrackRowStyle = .full, isCurrent: Bool = false, isPlaying: Bool = false,
@@ -508,25 +543,89 @@ private struct FavoriteLookup: Equatable {
     var revision: UInt64
 }
 
-/// The title column and the album column, 1.4 parts to 1 (RowColumns.split).
-private struct TitleAlbumColumns: Layout {
+/// Asks the core whether a song is a favourite, for a row that doesn't carry the mark.
+private struct AsksForItsMark: ViewModifier {
+    var lookup: FavoriteLookup?
+    @Binding var answer: FavoriteAnswer?
+    @Environment(LibraryStore.self) private var library
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let lookup {
+            content.task(id: lookup) {
+                let client = library.client
+                if let favorite = try? await client.isFavorite(lookup.track) {
+                    answer = FavoriteAnswer(track: lookup.track, favorite: favorite)
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// What each of a song's words is, for the layout that places them.
+private enum SongPart: LayoutValueKey {
+    case title, artist, dot, album, alsoIn
+
+    static let defaultValue = SongPart.title
+}
+
+/// A song's words in its row: the title over the artist, and the album in a column of its own, the title's 1.4 parts to its
+/// 1 (RowColumns.split); in a row too narrow for that it follows the artist. One layout of the same words, and not two to
+/// choose between: a list makes a row for every song that comes into sight.
+private struct SongColumns: Layout {
+    /// What the row takes beside these words.
+    var beside: CGFloat
     var spacing: CGFloat
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        let height = sizes.map(\.height).max() ?? 0
-        let ideal = sizes.map(\.width).reduce(0, +) + spacing * CGFloat(max(subviews.count - 1, 0))
-        return CGSize(width: proposal.width ?? ideal, height: height)
+    /// Between the title and the names.
+    private static let between: CGFloat = 1
+
+    struct Sizes {
+        var ideal: [SongPart: CGSize] = [:]
+        var title: CGSize { ideal[.title] ?? .zero }
+        /// How high the line under the title is.
+        var names: CGFloat { ideal.filter { $0.key != .title }.values.map(\.height).max() ?? 0 }
+        var height: CGFloat { title.height + (names > 0 ? SongColumns.between + names : 0) }
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func makeCache(subviews: Subviews) -> Sizes {
+        var sizes = Sizes()
+        for subview in subviews { sizes.ideal[subview[SongPart.self]] = subview.sizeThatFits(.unspecified) }
+        return sizes
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Sizes) -> CGSize {
+        let names: CGFloat = cache.ideal.filter { $0.key != .title }.values.reduce(0) { $0 + $1.width }
+        return CGSize(width: proposal.width ?? max(cache.title.width, names), height: cache.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Sizes) {
+        let columns = cache.ideal[.album] != nil && RowColumns.albumColumn(rowWidth: bounds.width + beside)
         let widths = RowColumns.split(bounds.width, spacing: spacing)
+        let width = columns ? widths.title : bounds.width
+        let top = bounds.midY - cache.height / 2
+        let second = top + cache.title.height + Self.between
+        // The artist first, then the album, then where else it is: the last gives way first.
         var x = bounds.minX
-        for (index, subview) in subviews.enumerated() {
-            let width = index == 0 ? widths.title : widths.album
-            subview.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
-                          proposal: ProposedViewSize(width: width, height: bounds.height))
-            x += width + spacing
+        for subview in subviews {
+            let part = subview[SongPart.self]
+            let ideal = cache.ideal[part] ?? .zero
+            switch part {
+            case .title:
+                subview.place(at: CGPoint(x: bounds.minX, y: top), proposal: ProposedViewSize(width: width, height: ideal.height))
+            case .album where columns:
+                subview.place(at: CGPoint(x: bounds.minX + width + spacing, y: bounds.midY), anchor: .leading,
+                              proposal: ProposedViewSize(width: widths.album, height: ideal.height))
+            case .dot where columns:
+                // Nothing to part: out of sight.
+                subview.place(at: CGPoint(x: -10_000, y: second), proposal: .zero)
+            default:
+                let left = max(bounds.minX + width - x, 0)
+                subview.place(at: CGPoint(x: x, y: second),
+                              proposal: ProposedViewSize(width: min(ideal.width, left), height: ideal.height))
+                x += min(ideal.width, left)
+            }
         }
     }
 }
@@ -559,6 +658,19 @@ struct NameLink: View {
     }
 }
 
+/// A song's heart as it looks at rest (FavoriteHeart).
+private struct HeartMark: View {
+    var given: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Image(systemName: given ? "heart.fill" : "heart")
+            .font(.system(size: CircleSize.medium.glyph, weight: .medium))
+            .foregroundStyle(palette[given ? Tokens.Accent.accentText : Tokens.Ink.ink50])
+            .frame(width: RowColumns.heart, height: RowColumns.heart)
+    }
+}
+
 /// A song's heart (rows, the player bar, the capsule): an outline until the song is a favourite,
 /// then filled in `accent-text`; a soft circle under the pointer. Hidden until the mark is known;
 /// VoiceOver hears the song's name.
@@ -568,24 +680,38 @@ struct FavoriteHeart: View {
     var toggle: (() -> Void)?
 
     @Environment(\.palette) private var palette
+    @Environment(\.effects) private var effects
     @State private var hovering = false
+    /// What the person chose, until the core has it: the heart answers the click itself.
+    @State private var chosen: Bool?
+    @State private var scale: CGFloat = 1
 
     var body: some View {
-        let on = favorite == true
+        let on = chosen ?? (favorite == true)
         Button {
+            effects.moves.answer(!on, $scale)
+            withAnimation(effects.moves.shapes) { chosen = !on }
             toggle?()
+            Task {
+                // The core refused, or has nothing new to say.
+                try? await Task.sleep(for: .seconds(2))
+                chosen = nil
+            }
         } label: {
             Image(systemName: on ? "heart.fill" : "heart")
+                .contentTransition(effects.moves.answerShape)
+                .scaleEffect(scale)
                 .font(.system(size: CircleSize.medium.glyph, weight: .medium))
                 .foregroundStyle(palette[on ? Tokens.Accent.accentText : (hovering ? Tokens.Ink.ink90 : Tokens.Ink.ink50)])
                 .frame(width: RowColumns.heart, height: RowColumns.heart)
                 .background(Circle().fill(hovering && toggle != nil ? palette[Tokens.Line.fillHover] : .clear))
                 .contentShape(Circle())
         }
-        .buttonStyle(PressScaleStyle(scale: 0.9))
+        .buttonStyle(PressStyle())
         .disabled(toggle == nil)
         .opacity(favorite == nil ? 0 : 1)
         .onHover { hovering = $0 }
+        .onChange(of: favorite) { _, _ in chosen = nil }
         .accessibilityLabel(on ? Text("Remove \(title) from Favourites") : Text("Add \(title) to Favourites"))
         .help(on ? Text("Remove from Favourites") : Text("Add to Favourites"))
     }
@@ -641,7 +767,7 @@ extension TrackItem {
 @MainActor
 enum TrackPages {
     static func openAlbum(_ item: TrackItem, router: Router, library: LibraryStore) {
-        router.showNowPlaying(false, reduceMotion: true)
+        router.showNowPlaying(false)
         if let plugin = item.source, let albumID = item.sourceAlbumID {
             let album = SourcePage.album(plugin: plugin, id: albumID, title: item.album, artist: item.artist)
             router.open(.browse(plugin: plugin, node: albumID, title: album.title, item: album))
@@ -663,13 +789,13 @@ enum TrackPages {
 
     static func openArtist(_ item: TrackItem, router: Router, library: LibraryStore) {
         if let plugin = item.source, let artistID = item.sourceArtistID {
-            router.showNowPlaying(false, reduceMotion: true)
+            router.showNowPlaying(false)
             let artist = SourcePage.artist(plugin: plugin, id: artistID, name: item.artist)
             router.open(.browse(plugin: plugin, node: artistID, title: artist.title, item: artist))
             return
         }
         guard let name = item.artist else { return }
-        router.showNowPlaying(false, reduceMotion: true)
+        router.showNowPlaying(false)
         Task { @MainActor in
             if let artist = await library.artist(named: name) {
                 router.open(.artist(artist))
@@ -1069,7 +1195,7 @@ struct BackButton: View {
             .background(Capsule().fill(hovering ? palette[Tokens.Line.fillHover] : .clear))
             .contentShape(Capsule())
         }
-        .buttonStyle(PressScaleStyle(scale: 0.97))
+        .buttonStyle(PressStyle())
         .onHover { hovering = $0 }
         .padding(.leading, -Tokens.Space.s2)
         .help(Text("Back"))

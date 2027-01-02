@@ -75,18 +75,21 @@ enum CircleSize: CaseIterable {
 enum SegmentSize: CaseIterable {
     /// On a page, a sheet or a settings card, as high as the pills there.
     case regular
+    /// In a menu of the app's own, as high as the small pills there.
+    case small
     /// In Now Playing's top bar, as high as its round buttons.
     case bar
 
     /// Between the track's edge and the thumb.
     static let inset: CGFloat = 3
     /// The space at each side of a segment's words.
-    static let padding: CGFloat = 16
-    static let text: CGFloat = 13
+    var padding: CGFloat { self == .small ? 12 : 16 }
+    var text: CGFloat { self == .small ? PillSize.small.text : PillSize.regular.text }
 
     var track: CGFloat {
         switch self {
         case .regular: return PillSize.regular.height
+        case .small: return PillSize.small.height
         case .bar: return PillSize.bar.height
         }
     }

@@ -1,6 +1,7 @@
 // A CoreClient for tests: records every command, answers queries from canned values, and lets a
 // test hand events to whoever subscribed.
 
+import AppKit
 import Foundation
 import XCTest
 @testable import Jellyfesh
@@ -75,7 +76,14 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
     /// The id the last `send` returned.
     var lastCommandID: CommandID { lastID }
 
-    func monotonicNowNs() -> UInt64 { nowNs }
+    /// The languages told, in order.
+    private(set) var languages: [String] = []
+    func setLanguage(_ tag: String) { languages.append(tag) }
+
+    /// Time goes on as it does, for what is measured while music plays; else it stands at `nowNs`.
+    var timeGoesOn = false
+    func monotonicNowNs() -> UInt64 { timeGoesOn ? DispatchTime.now().uptimeNanoseconds : nowNs }
+    func isProxyAddress(_ address: String) -> Bool { address.contains("://") || address.contains(":") }
     func equalizerPresets() -> [EqualizerPreset] { equalizerPresetsResult }
     func downloadPreview(template: String) -> String { "Preview/\(template)" }
     /// What `downloadTemplate` answers by template; anything else is valid with no parts.
@@ -182,8 +190,15 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
 
     func favoriteTracks(among tracks: [TrackReference]) async throws -> Set<TrackReference> {
         try check()
+        favoriteQuestions.append(tracks.count)
         return favoriteSet.intersection(tracks)
     }
+
+    /// How many songs each question for hearts was about.
+    private(set) var favoriteQuestions: [Int] = []
+    /// Which part of the library changed when; nil: everything with each change.
+    var revisions: LibraryRevisions?
+    func libraryRevisions() -> LibraryRevisions? { revisions }
 
     func artworkThumbnail(hash: String, sizePx: Int) async throws -> String? { try check(); return thumbnailPaths[hash] }
 
@@ -203,6 +218,10 @@ final class FakeCoreClient: CoreClient, @unchecked Sendable {
         sourceArtworkRequests.append((url, sizePx))
         return cachedSourceArtwork[url]
     }
+
+    /// The pictures taken back, by their URL.
+    private(set) var forgottenArtwork: [String] = []
+    func forgetSourceArtwork(url: String, sizePx: Int) async { forgottenArtwork.append(url) }
 
     func localizedSettingsSchema(plugin: String, language: String) async throws -> String? {
         try check()
@@ -292,6 +311,17 @@ struct TimedLyrics {
                                   wordEnds: lines.flatMap { $0.words.map(\.endMs) }, lineKinds: kinds,
                                   placeStarts: places.map(\.start), placeLines: places.map(\.line),
                                   placeCurrent: places.map(\.current))
+    }
+}
+
+extension LyricsTimeline {
+    /// The same with every word a long note.
+    var withLongNotes: LyricsTimeline {
+        LyricsTimeline(lineStarts: lineStarts, lineEnds: lineEnds, segmentStarts: segmentStarts, segmentLines: segmentLines,
+                       wordOffsets: wordOffsets, wordStarts: wordStarts, wordEnds: wordEnds,
+                       wordHeld: wordStarts.map { _ in true }, lineKinds: lineStarts.indices.map(kind(of:)),
+                       placeStarts: lineStarts, placeLines: lineStarts.indices.map(UInt32.init),
+                       placeCurrent: lineStarts.map { _ in true })
     }
 }
 
@@ -422,5 +452,24 @@ enum Fixture {
         session.version = version
         session.error = error
         return session
+    }
+}
+
+// MARK: On a real window
+
+/// Whether something comes true within 5 seconds.
+@MainActor
+func soon(_ condition: () -> Bool) async -> Bool {
+    for _ in 0..<100 {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+    return condition()
+}
+
+extension NSView {
+    /// Every view of a kind under this one.
+    func all<Kind: NSView>(_ kind: Kind.Type) -> [Kind] {
+        subviews.flatMap { view in (view as? Kind).map { [$0] } ?? view.all(kind) }
     }
 }

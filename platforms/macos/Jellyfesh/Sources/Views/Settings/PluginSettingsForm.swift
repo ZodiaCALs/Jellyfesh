@@ -150,7 +150,9 @@ private struct SchemaFieldRow: View {
                     }
                 }
             case .font(let presets):
-                SchemaFontPicker(field: field, presets: presets, value: current?.stringValue ?? "") { value in
+                // `"format": "font"` (ADR-0039): the presets, and the families installed on this Mac.
+                FontPickerRow(title: Text(verbatim: field.title), help: field.help, presets: presets,
+                              value: current?.stringValue ?? "") { value in
                     save(.string(value))
                 }
             case .shortcut:
@@ -229,122 +231,6 @@ private struct SchemaValue: View {
             .monospacedDigit()
             .foregroundStyle(palette[Tokens.Ink.ink70])
             .frame(minWidth: 36, alignment: .trailing)
-    }
-}
-
-/// A font (`"format": "font"`, ADR-0039): the font in use, shown in itself, opens a searchable list
-/// of the presets and the families installed on this Mac (Jellyfesh adds none). A family the Mac
-/// lacks says the system's font stands in for it.
-private struct SchemaFontPicker: View {
-    var field: SchemaField
-    var presets: [SchemaField.Choice]
-    var value: String
-    var choose: (String) -> Void
-
-    @State private var open = false
-    @State private var query = ""
-    @State private var installed: [String] = []
-
-    var body: some View {
-        let shown = FontChoices.title(of: value, presets: presets)
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsRow(title: Text(verbatim: field.title), help: field.help) {
-                Button {
-                    open = true
-                } label: {
-                    HStack(spacing: PillSize.small.gap) {
-                        Text(shown)
-                            .font(sample(value))
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.system(size: PillSize.small.chevron, weight: .semibold))
-                            .accessibilityHidden(true)
-                    }
-                }
-                .buttonStyle(.pillSmall)
-                .accessibilityLabel(Text(field.title))
-                .accessibilityValue(Text(shown))
-                .popover(isPresented: $open, arrowEdge: .bottom) {
-                    list
-                }
-            }
-            if !installed.isEmpty && FontChoices.isMissing(value, presets: presets, installed: installed) {
-                SettingsNote(text: Text("\(shown) isn’t on this device, so Jellyfesh uses the system font."))
-            }
-        }
-        .task {
-            installed = await Task.detached(priority: .userInitiated) { InstalledFonts.families() }.value
-        }
-    }
-
-    private var list: some View {
-        let presetValues = presets.compactMap(\.value.stringValue)
-        let shownPresets = FontChoices.presets(presets, query: query)
-        let families = FontChoices.families(installed: installed, presets: presetValues, query: query)
-        return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            TextField("Search Fonts", text: $query)
-                .textFieldStyle(.roundedBorder)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(shownPresets, id: \.self) { preset in
-                        row(value: preset.value.stringValue ?? "", title: preset.label)
-                    }
-                    if !families.isEmpty {
-                        Text("Fonts on This Device")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, Tokens.Space.s2)
-                            .padding(.top, Tokens.Space.s2)
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(families, id: \.self) { family in
-                            row(value: family, title: family)
-                        }
-                    }
-                    if shownPresets.isEmpty && families.isEmpty {
-                        Text("No Fonts Found")
-                            .foregroundStyle(.secondary)
-                            .padding(Tokens.Space.s2)
-                    }
-                }
-            }
-            .frame(width: 300, height: 340)
-        }
-        .padding(Tokens.Space.s3)
-    }
-
-    private func row(value: String, title: String) -> some View {
-        Button {
-            choose(value)
-            open = false
-            query = ""
-        } label: {
-            HStack(spacing: Tokens.Space.s2) {
-                Text(title)
-                    .font(sample(value))
-                    .lineLimit(1)
-                Spacer(minLength: Tokens.Space.s2)
-                if value == self.value {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .semibold))
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, Tokens.Space.s2)
-            .frame(minHeight: 28)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(value == self.value ? [.isButton, .isSelected] : .isButton)
-    }
-
-    /// What a choice shows in: the family itself, a preset's design (Customize's ids), at 13 points.
-    private func sample(_ value: String) -> Font {
-        switch value {
-        case "system", "": return .system(size: 13)
-        case "rounded": return .system(size: 13, design: .rounded)
-        case "serif": return .system(size: 13, design: .serif)
-        case "mono": return .system(size: 13, design: .monospaced)
-        default: return InstalledFonts.font(family: value, size: 13, weight: .regular) ?? .system(size: 13)
-        }
     }
 }
 

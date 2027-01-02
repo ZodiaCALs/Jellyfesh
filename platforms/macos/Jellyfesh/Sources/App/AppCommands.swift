@@ -90,7 +90,7 @@ private struct FileMenuItems: View {
 
         Button("New Playlist…") {
             // The window asks for the name, then opens the playlist the core makes.
-            model.router.showNowPlaying(false, reduceMotion: true)
+            model.router.showNowPlaying(false)
             model.library.askForNewPlaylist()
         }
         .keyboardShortcut("n")
@@ -277,7 +277,7 @@ private struct ControlsMenuItems: View {
         Divider()
 
         Button("Go to Current Song") {
-            model.router.showNowPlaying(true, reduceMotion: false)
+            model.router.showNowPlaying(true)
         }
         .keyboardShortcut("j")
         .disabled(!playback.hasTrack)
