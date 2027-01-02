@@ -38,7 +38,6 @@ use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use jf_core::TrackRef;
-use jf_tokens::player::ROW_HEIGHT;
 use jf_tokens::type_roles::{LIST_SECONDARY, LIST_TITLE};
 
 use crate::logic::format;
@@ -287,6 +286,8 @@ mod imp {
         pub(super) shows: Cell<Shows>,
         /// The item it shows them of, by its address.
         pub shown: Cell<usize>,
+        /// How high its words were when it was asked for its size.
+        pub asked: Cell<i32>,
         pub(super) names: RefCell<Names>,
         /// The song plays here: the play button is offered.
         pub plays: Cell<bool>,
@@ -351,6 +352,8 @@ mod imp {
                 Some(parts) => super::words_height(parts),
                 None => WORDS_HEIGHT.with(Cell::get),
             };
+            WORDS_HEIGHT.with(|height| height.set(words));
+            self.asked.set(words);
             let height = (words + BETWEEN_ROWS).max(art_side(style));
             (height, height, -1, -1)
         }
@@ -379,6 +382,10 @@ mod imp {
         fn root(&self) {
             self.parent_root();
             let row = self.obj();
+            // The first of all says how high the words are.
+            if WORDS_HEIGHT.with(Cell::get) == 0 {
+                row.parts();
+            }
             let Some(around) = row.parent() else { return };
             let id = around.connect_state_flags_changed(glib::clone!(
                 #[weak]
@@ -405,7 +412,7 @@ mod imp {
 }
 
 thread_local! {
-    /// How high the words of a row are, as the last one that was seen had them.
+    /// How high the words of a row are, as the last one that was asked had them.
     static WORDS_HEIGHT: Cell<i32> = const { Cell::new(0) };
 }
 
@@ -878,7 +885,12 @@ impl ListRow {
         if phone && style.more {
             self.show_more();
         }
-        self.queue_allocate();
+        if words_height(parts) == imp.asked.get() {
+            self.queue_allocate();
+        } else {
+            // Its text has another size than when it was asked without it.
+            self.queue_resize();
+        }
     }
 
     /// One accessible name for the row: title and subtitle (and why it cannot play).
@@ -1020,11 +1032,6 @@ impl ListRow {
                 }
                 None => cell.set_child_visible(false),
             }
-        }
-        // A row without words yet is as high as one with them.
-        let words = lines_height(title, Some(high(&parts.line)));
-        if WORDS_HEIGHT.with(|h| h.replace(words)) < words && words + BETWEEN_ROWS > ROW_HEIGHT as i32 {
-            crate::ui::state::soon(|| all_rows().iter().for_each(|row| row.queue_resize()));
         }
     }
 
