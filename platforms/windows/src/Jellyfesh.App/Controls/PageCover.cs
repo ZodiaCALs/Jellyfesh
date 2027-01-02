@@ -45,22 +45,39 @@ internal static class PageCover
     public static bool Leave(FrameworkElement? cover)
     {
         Forget();
-        return cover is not null && Layer is { } layer && Movement.Cover(Motion.Moving).Spring is not null && IsInSight(cover)
+        return cover is { IsLoaded: true } && Layer is { } layer && Movement.Cover(Motion.Moving).Spring is not null && IsInSight(cover)
             && PictureOf(cover) is { } picture && Artwork.IsDecoded(picture)
             && Quietly(() =>
             {
-                var flight = _flight = new Flight(layer, cover, picture);
-
-                // The page that opens may have no cover of its own. One that has knows it with its first frame.
-                Motion.AfterFrame(() => layer.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-                {
-                    if (ReferenceEquals(_flight, flight) && flight.To is null)
-                    {
-                        Forget();
-                    }
-                }));
+                _flight = new Flight(layer, cover, picture);
                 return true;
             });
+    }
+
+    /// <summary>
+    /// The page that it opens is being made. Its own cover takes this one as it is loaded (<see cref="Arrive"/>); for a page without
+    /// one, this one is not held up.
+    /// </summary>
+    public static void Expect(FrameworkElement page)
+    {
+        if (_flight is not { } flight)
+        {
+            return;
+        }
+
+        page.Loaded += Once;
+
+        void Once(object sender, RoutedEventArgs e)
+        {
+            page.Loaded -= Once;
+            page.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (ReferenceEquals(_flight, flight) && flight.To is null)
+                {
+                    Forget();
+                }
+            });
+        }
     }
 
     /// <summary>The cover it has left for is there, and laid out. False when none is on its way, or this one is out of sight.</summary>
@@ -137,7 +154,7 @@ internal static class PageCover
     /// <summary>At least half of it can be seen in the page it is on.</summary>
     public static bool IsInSight(FrameworkElement cover)
     {
-        if (!cover.IsLoaded || cover.ActualWidth <= 0 || cover.XamlRoot?.Content is not FrameworkElement window)
+        if (cover.ActualWidth <= 0 || cover.XamlRoot?.Content is not FrameworkElement window)
         {
             return false;
         }

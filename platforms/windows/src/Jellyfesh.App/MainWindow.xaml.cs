@@ -1831,6 +1831,7 @@ public sealed partial class MainWindow : Window, IShortcutWindow
         if (_flies)
         {
             Stage.Open(page as Page);
+            PageCover.Expect(page);
             return Movement.Arrives(moving);
         }
 
