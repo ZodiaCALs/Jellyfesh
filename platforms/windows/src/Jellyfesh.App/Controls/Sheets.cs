@@ -1,4 +1,5 @@
 using System.Numerics;
+using Jellyfesh.App.Shell;
 using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -9,8 +10,8 @@ using Microsoft.UI.Xaml.Shapes;
 namespace Jellyfesh.App.Controls;
 
 /// <summary>
-/// A dialog grows out of the middle of the window and goes back, and the window under it dims (ADR-0056), instead of with the
-/// transition WinUI gives it. The dialog shows in a popup that it makes when it is asked to show and opens a moment later, over
+/// A dialog's sheet grows out of the middle of the window and goes back, and the window under it dims (ADR-0056), instead of
+/// with the transition WinUI gives it. The dialog shows in a popup that it makes when it is asked to show and opens a moment later, over
 /// another that dims the window; both get our movement in its place. It takes clicks and keys from its first frame.
 /// </summary>
 internal static class Sheets
@@ -20,19 +21,28 @@ internal static class Sheets
     {
         if (dialog.Parent is not Popup popup)
         {
-            return; // in the page itself, where it has WinUI's own way
+            AppLog.Write("a dialog is not in a popup: it comes and goes in WinUI's own way");
+            return;
         }
 
         popup.ChildTransitions = null;
+        FrameworkElement? sheet = null;
         Rectangle? dims = null;
         dialog.Loaded += Come;
         dialog.SizeChanged += Sized;
         dialog.Opened += Opened;
+        dialog.Closing += Go;
+        dialog.Closed += Closed;
 
         void Come(object sender, RoutedEventArgs e)
         {
             dialog.Loaded -= Come;
-            Motion.Enter(dialog, Movement.SheetComes(Motion.Moving), Movement.SheetLeaves(Motion.Moving), Middle());
+            sheet = Visuals.Named(dialog, "BackgroundElement");
+            if (sheet is not null)
+            {
+                Motion.Enter(sheet, Movement.SheetComes(Motion.Moving), () => new((float)(sheet.ActualWidth / 2), (float)(sheet.ActualHeight / 2), 0));
+            }
+
             Dim();
         }
 
@@ -55,12 +65,39 @@ internal static class Sheets
                 if (open.Child is Rectangle all && !ReferenceEquals(all, dims))
                 {
                     dims = all;
-                    Motion.Enter(all, Movement.Arrives(Motion.Moving), Movement.Leaves(Motion.Moving), Middle());
+                    Motion.Enter(all, Movement.Arrives(Motion.Moving), () => default);
                 }
             }
         }
 
-        // The dialog is as large as the window, and its sheet in the middle of it.
-        Vector3 Middle() => new((float)(dialog.XamlRoot.Size.Width / 2), (float)(dialog.XamlRoot.Size.Height / 2), 0);
+        // The dialog is asked to close: it does once its sheet has gone, a tenth of a second later.
+        void Go(ContentDialog sender, ContentDialogClosingEventArgs e)
+        {
+            if (e.Cancel || sheet is null || Motion.Moving is Moving.Nothing)
+            {
+                return;
+            }
+
+            var wait = e.GetDeferral();
+            Motion.Centre(sheet);
+            Motion.Go(sheet, Movement.SheetLeaves(Motion.Moving), wait.Complete, new(0, 0, sheet.Translation.Z));
+            if (dims is not null)
+            {
+                Motion.Go(dims, Movement.Leaves(Motion.Moving), () => { });
+            }
+        }
+
+        void Closed(ContentDialog sender, ContentDialogClosedEventArgs e)
+        {
+            dialog.Closing -= Go;
+            dialog.Closed -= Closed;
+            foreach (var part in new FrameworkElement?[] { sheet, dims })
+            {
+                if (part is not null)
+                {
+                    (part.Opacity, part.Scale) = (1, Vector3.One); // whole again, should it be shown another time
+                }
+            }
+        }
     }
 }

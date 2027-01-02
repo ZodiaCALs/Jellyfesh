@@ -118,6 +118,11 @@ window's thread decides whether frames are dropped, and what else happens meanwh
   WinUI lets a picture's pixels go a second after the last element that shows it has left the window and decodes it again
   for the next one, so rows scrolled back to, and the page that Back returns to, were grey for a moment: the last ones stay, in a
   collapsed panel of the window, up to 48 MB.
+* **.NET's full collections stay out of what moves** (`Platform/FullCollections`). WinUI's .NET projection tells the collector of
+  a thousand bytes for every reference to one of WinUI's objects, and once those are 4 MB, or a third of .NET's heap, .NET collects
+  everything: every few thousand references, which is about once a second while the window is sized. A full collection asks every WinUI
+  object for what it refers to, on the window's thread, and no frame is made for 50 to 150 ms. A block of 96 MB that nobody writes to (so
+  Windows gives it no memory) makes that third ten times as large, and a collection is asked for when the window has come to rest.
 * **The next song's cover** is fetched and decoded while the one before it plays (`PlayerViewModel.NextArtworkUri`), so it comes with it.
 * **How a long list scrolls** is measured in the smoke test's timed run (`Shell/SmokeScroll`) with a library of 3,000 songs: 8 rows a frame,
   which is a fast throw, and one in two frames, each with the time of a frame, the window's thread in it and .NET's collections. Runners

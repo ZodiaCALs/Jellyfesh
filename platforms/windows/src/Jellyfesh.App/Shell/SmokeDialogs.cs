@@ -255,7 +255,13 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         settings.ViewModel.Extensions.Clear();
         settings.ViewModel.Extensions.Add(extension);
         await SmokeTest.FramesAsync(3);
-        var list = Visuals.All<ItemsRepeater>(settings).First(repeater => ReferenceEquals(repeater.ItemsSource, extension.Models));
+        DependencyObject? around = Visuals.All<Controls.ModelRadio>(settings).First(); // its list stands in the list of extensions
+        while (around is not null and not ItemsRepeater)
+        {
+            around = VisualTreeHelper.GetParent(around);
+        }
+
+        var list = (ItemsRepeater)around!;
         var inUse = new List<int>();
         for (var i = 0; i < models.Length; i++)
         {

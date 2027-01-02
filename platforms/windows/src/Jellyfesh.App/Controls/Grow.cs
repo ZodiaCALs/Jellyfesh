@@ -9,7 +9,8 @@ using Windows.Foundation;
 namespace Jellyfesh.App.Controls;
 
 /// <summary>
-/// A menu or popover grows out of the corner at what opened it (ADR-0056), instead of with WinUI's transition. On a flyout,
+/// A menu or popover grows out of the corner at what opened it (ADR-0056), instead of with WinUI's transition; it goes at once, as
+/// WinUI takes it away when it is closed. On a flyout,
 /// <c>controls:Grow.In="True"</c> (<see cref="From"/> in code); on the presenters, by their styles, <c>controls:Grow.Is="True"</c>,
 /// which sees each one come.
 /// </summary>
@@ -58,12 +59,11 @@ public static class Grow
         return flyout;
     }
 
-    /// <summary>Laid out, and not drawn yet: the menu's corner that is nearest to where it was asked for.</summary>
+    /// <summary>Out of the menu's corner that is nearest to where it was asked for.</summary>
     private static void OnLoaded(object sender, RoutedEventArgs e)
     {
         var presenter = (FrameworkElement)sender;
-        var corner = Corner(presenter);
-        Motion.Enter(presenter, Movement.MenuComes(Motion.Moving), Movement.Leaves(Motion.Moving), new Vector3((float)corner.X, (float)corner.Y, 0));
+        Motion.Enter(presenter, Movement.MenuComes(Motion.Moving), () => Corner(presenter) is var corner ? new((float)corner.X, (float)corner.Y, 0) : default);
     }
 
     private static Point Corner(FrameworkElement presenter)

@@ -178,7 +178,7 @@ internal static class PageCover
         private readonly UIElement _from;
         private readonly Rect _start;
         private readonly Grid _carrier;
-        private readonly RectangleClip _clip;
+        private readonly CompositionRoundedRectangleGeometry _outline;
         private readonly Visual _visual;
         private UIElement? _hidden;
         private Rect _end;
@@ -194,9 +194,12 @@ internal static class PageCover
             Canvas.SetTop(_carrier, _start.Y);
             ElementCompositionPreview.SetIsTranslationEnabled(_carrier, true);
             _visual = ElementCompositionPreview.GetElementVisual(_carrier);
-            var corner = Corner(CornerOf(cover) * _start.Width / cover.ActualWidth);
-            _clip = _visual.Compositor.CreateRectangleClip(0, 0, (float)_start.Width, (float)_start.Height, corner, corner, corner, corner);
-            _visual.Clip = _clip;
+
+            // A geometry, as a clip's own corners cannot be animated.
+            _outline = _visual.Compositor.CreateRoundedRectangleGeometry();
+            _outline.Size = new((float)_start.Width, (float)_start.Height);
+            _outline.CornerRadius = Corner(CornerOf(cover) * _start.Width / cover.ActualWidth);
+            _visual.Clip = _visual.Compositor.CreateGeometricClip(_outline);
             layer.Children.Add(_carrier);
             _from.Opacity = 0;
         }
@@ -222,11 +225,7 @@ internal static class PageCover
             var batch = _visual.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             _visual.StartAnimation("Translation", Motion.Place("Translation", Vector3.Zero, new((float)(_end.X - _start.X), (float)(_end.Y - _start.Y), 0), pace, 0));
             _visual.StartAnimation("Scale", Motion.Place("Scale", Vector3.One, new(size, size, 1), pace, 0));
-            foreach (var corner in new[] { nameof(_clip.TopLeftRadius), nameof(_clip.TopRightRadius), nameof(_clip.BottomRightRadius), nameof(_clip.BottomLeftRadius) })
-            {
-                _clip.StartAnimation(corner, Motion.Plane(Corner(_corner / size), pace)); // as round as the cover it becomes, at the size it has then
-            }
-
+            _outline.StartAnimation("CornerRadius", Motion.Plane(Corner(_corner / size), pace)); // as round as the cover it becomes, at the size it has then
             batch.End();
             batch.Completed += (_, _) => there();
             return true;

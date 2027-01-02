@@ -116,9 +116,34 @@ internal static class Motion
             _afterFrame = null;
             foreach (var then in all)
             {
-                then();
+                try
+                {
+                    then();
+                }
+                catch (Exception failure) when (failure is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+                {
+                    AppLog.Write("a movement did not begin", failure); // the others do
+                }
             }
         }
+    }
+
+    /// <summary>It is there unseen until the next frame has been drawn, and comes then. What WinUI cannot do with it leaves it where it is, whole.</summary>
+    private static void AfterFrame(UIElement element, Action come)
+    {
+        element.Opacity = 0;
+        AfterFrame(() =>
+        {
+            try
+            {
+                come();
+            }
+            catch
+            {
+                element.Opacity = 1;
+                throw;
+            }
+        });
     }
 
     /// <summary>
@@ -130,8 +155,7 @@ internal static class Motion
     {
         if (fresh && !passage.Fade.IsAtOnce)
         {
-            element.Opacity = 0;
-            AfterFrame(() => Come(element, passage, rest, size));
+            AfterFrame(element, () => Come(element, passage, rest, size));
             return;
         }
 
@@ -271,27 +295,25 @@ internal static class Motion
     }
 
     /// <summary>
-    /// Something that comes and goes by itself (a menu, a dialog's sheet, what dims the window) comes in, unseen for its first
-    /// frame, and goes the other way when WinUI takes it out again. To be called each time it is loaded: WinUI plays an
-    /// animation of its own for what comes only if it has known the element before.
+    /// Something that WinUI has just opened in a popup (a menu, a dialog's sheet, what dims the window) comes in, about
+    /// <paramref name="centre"/>, and unseen for its first frame. To be called each time it is loaded.
     /// </summary>
-    public static void Enter(UIElement element, Passage coming, Passage leaving, Vector3 centre)
+    public static void Enter(UIElement element, Passage coming, Func<Vector3> centre)
     {
-        ElementCompositionPreview.SetIsTranslationEnabled(element, true);
-        var visual = ElementCompositionPreview.GetElementVisual(element);
         if (coming.Fade.IsAtOnce)
         {
-            SetOut(); // it may have left with a movement the last time, and be clear since
+            Show();
         }
         else
         {
-            visual.Opacity = 0;
-            AfterFrame(SetOut);
+            AfterFrame(element, Show);
         }
 
-        ElementCompositionPreview.SetImplicitHideAnimation(element, leaving.Fade.IsAtOnce ? null : Together(leaving, comes: false, turns: false, centre));
-
-        void SetOut() => visual.StartAnimationGroup(Together(coming, comes: true, turns: false, centre));
+        void Show()
+        {
+            element.CenterPoint = centre();
+            Come(element, coming, new(0, 0, element.Translation.Z)); // as far in front as WinUI has put it, for its shadow
+        }
     }
 
     /// <summary>
