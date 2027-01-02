@@ -42,14 +42,8 @@ internal static class RowGlide
                 }
             }
 
-            if (before.Count == 0)
-            {
-                before = null;
-                return;
-            }
-
-            kept = Kept(list);
-            list.LayoutUpdated += OnLaidOut;
+            kept = before.Count > 0 ? Kept(list) : [];
+            list.LayoutUpdated += OnLaidOut; // once for all that changes until then: a page may fill its list item by item
         };
 
         void OnLaidOut(object? sender, object e)
@@ -57,6 +51,11 @@ internal static class RowGlide
             list.LayoutUpdated -= OnLaidOut;
             var was = before!;
             before = null;
+            if (was.Count == 0)
+            {
+                return; // nothing showed before
+            }
+
             var (pace, comes) = (Movement.Row(Motion.Moving), Movement.RowComes(Motion.Moving));
             var rows = Rows(list).Where(row => row.Content is not null).ToList();
             var anchor = kept.Select(item => rows.Find(row => ReferenceEquals(row.Content, item))).FirstOrDefault(row => row is not null);
