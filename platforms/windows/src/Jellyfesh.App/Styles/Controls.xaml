@@ -1074,14 +1074,15 @@
 
     <!--
         A shelf: one line of covers that scrolls sideways inside a page (Home, For You, Discover, an artist's
-        albums). It begins 4 before and above its covers, so that the keyboard's ring, which goes 3 around one,
-        shows whole at the first.
+        albums), to the window's edge (Controls/Shelf). It begins 4 before and above its covers, so that the
+        keyboard's ring, which goes 3 around one, shows whole at the first.
     -->
     <Style x:Key="JfShelfStyle" TargetType="GridView">
         <Setter Property="Height" Value="236" />
         <Setter Property="Margin" Value="-4,-4,0,0" />
         <Setter Property="Padding" Value="4,4,0,10" />
         <Setter Property="SelectionMode" Value="None" />
+        <Setter Property="controls:Shelf.Reaches" Value="True" />
         <Setter Property="IsItemClickEnabled" Value="True" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource JfGridTileStyle}" />
         <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Enabled" />

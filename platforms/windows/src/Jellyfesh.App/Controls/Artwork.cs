@@ -56,6 +56,9 @@ public static class Artwork
     /// <summary>The largest that is kept, in pixels across: Now Playing's on a screen of twice the pixels.</summary>
     private const int LargestKept = 1088;
 
+    /// <summary>The side of a picture whose view does not say one (epx).</summary>
+    private const double UnknownSide = 256;
+
     /// <summary>A picture decoded within this (ms) was there already: kept by WinUI, or a small file on this computer.</summary>
     private const int AtOnce = 50;
 
@@ -145,7 +148,8 @@ public static class Artwork
     private static int Pixels(Image image)
     {
         _sharpest ??= Displays.All().Select(d => d.Scale).DefaultIfEmpty(1).Max();
-        return PictureSize.Pixels(GetSide(image), Math.Max(_sharpest.Value, image.XamlRoot?.RasterizationScale ?? 1));
+        var side = GetSide(image) is > 0 and var said ? said : double.IsNaN(image.Width) ? UnknownSide : image.Width;
+        return PictureSize.Pixels(side, Math.Max(_sharpest.Value, image.XamlRoot?.RasterizationScale ?? 1));
     }
 
     private static void Show(Image? image)
