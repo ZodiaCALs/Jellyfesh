@@ -100,48 +100,65 @@ private struct ModelRow: View {
     @Environment(\.palette) private var palette
     @Environment(\.locale) private var locale
 
+    /// The least room its words keep beside what can be done with it; where there is less, that stands under them.
+    private static let wordsWidth: CGFloat = 240
+
     var body: some View {
-        HStack(alignment: .top, spacing: Tokens.Space.s3) {
-            if marks {
-                Button(action: choose) {
-                    HStack(alignment: .top, spacing: Tokens.Space.s3) {
-                        RadioMark(on: model.facts.inUse)
-                            // In the middle of the name's line.
-                            .padding(.top, 1)
-                        words
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(model.facts.inUse ? [.isButton, .isSelected] : .isButton)
-                .accessibilityValue(Text(verbatim: model.state ?? ""))
-            } else {
-                words
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: Tokens.Space.s3) {
+                choice
+                    .frame(idealWidth: Self.wordsWidth, maxWidth: .infinity, alignment: .leading)
+                controls(.trailing)
             }
-            controls
-                .buttonStyle(.pillSmall)
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                choice
+                controls(.leading)
+                    .padding(.leading, marks ? RadioMark.side + Tokens.Space.s3 : 0)
+            }
         }
+        .buttonStyle(.pillSmall)
         .padding(.vertical, Tokens.Space.s3)
+    }
+
+    /// Its words, which choose it where a model is chosen.
+    @ViewBuilder private var choice: some View {
+        if marks {
+            Button(action: choose) {
+                HStack(alignment: .top, spacing: Tokens.Space.s3) {
+                    RadioMark(on: model.facts.inUse)
+                        // In the middle of the name's line.
+                        .padding(.top, 1)
+                    words
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(model.facts.inUse ? [.isButton, .isSelected] : .isButton)
+            .accessibilityValue(Text(verbatim: model.state ?? ""))
+        } else {
+            words
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+        }
     }
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: Tokens.Space.s2) {
-                Text(verbatim: model.line)
-                    .lookFont(size: 15, weight: .semibold)
-                    .foregroundStyle(palette[Tokens.Ink.ink90])
-                if model.facts.recommended {
-                    Text("Recommended for this device")
-                        .lookFont(size: 11, weight: .semibold)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                        .padding(.horizontal, Tokens.Space.s2)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(palette[Tokens.Ink.ink06]))
+            if model.facts.recommended {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Tokens.Space.s2) {
+                        name
+                        recommended
+                    }
+                    VStack(alignment: .leading, spacing: Tokens.Space.s1) {
+                        name
+                        recommended
+                    }
                 }
+            } else {
+                name
             }
             if let strength = model.strength {
                 Text(verbatim: strength)
@@ -162,8 +179,23 @@ private struct ModelRow: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    @ViewBuilder private var controls: some View {
-        VStack(alignment: .trailing, spacing: Tokens.Space.s1) {
+    private var name: some View {
+        Text(verbatim: model.line)
+            .lookFont(size: 15, weight: .semibold)
+            .foregroundStyle(palette[Tokens.Ink.ink90])
+    }
+
+    private var recommended: some View {
+        Text("Recommended for this device")
+            .lookFont(size: 11, weight: .semibold)
+            .foregroundStyle(palette[Tokens.Ink.ink70])
+            .padding(.horizontal, Tokens.Space.s2)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(palette[Tokens.Ink.ink06]))
+    }
+
+    private func controls(_ side: HorizontalAlignment) -> some View {
+        VStack(alignment: side, spacing: Tokens.Space.s1) {
             HStack(spacing: Tokens.Space.s2) {
                 if let state = model.state, !isFailed {
                     PluginStateText(text: Text(verbatim: state))
@@ -193,6 +225,8 @@ private struct ModelRow: View {
 
 /// The round mark of one of several that can be chosen.
 private struct RadioMark: View {
+    static let side: CGFloat = 16
+
     var on: Bool
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
@@ -200,7 +234,7 @@ private struct RadioMark: View {
     var body: some View {
         Circle()
             .strokeBorder(palette[on ? Tokens.Accent.accent : Tokens.Ink.ink30], lineWidth: on ? 5 : 1.5)
-            .frame(width: 16, height: 16)
+            .frame(width: Self.side, height: Self.side)
             .animation(effects.moves.shapes, value: on)
             .accessibilityHidden(true)
     }

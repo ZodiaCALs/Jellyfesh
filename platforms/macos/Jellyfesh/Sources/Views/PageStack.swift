@@ -109,7 +109,8 @@ private struct PageLayer<Content: View>: View {
         let flies = router.covers.flies(to: level + 1)
         let under = effects.moves.covered(flying: flies)
         content
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            .fillsItsPlace()
+            .coverGround()
             .environment(\.listEntrance, entrance ?? ownEntrance)
             .environment(\.pageLevel, level)
             .environment(\.pageShows, !covered)

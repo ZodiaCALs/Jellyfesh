@@ -19,10 +19,11 @@ extension ScreenshotScene {
 
     private static func sings(_ name: String, _ lyrics: TimedLyrics = SampleLibrary.sungLyrics, atMs: Int64 = 6_930,
                                menu: LyricsLookPage? = nil, size: CGSize = CGSize(width: 1180, height: 760), dark: Bool = false,
-                               scrolled: CGFloat = 0, own: Bool = false, locale: String = "en", chosen: Chosen? = nil,
+                               scrolled: CGFloat = 0, own: Bool = false, looksAt: CGPoint? = nil, locale: String = "en",
+                               chosen: Chosen? = nil,
                                settings: @escaping (inout AppSettings) -> Void = { _ in },
                                look: @escaping (inout LookState) -> Void = { _ in }) -> ScreenshotScene {
-        ScreenshotScene(name: name, size: size, dark: dark, scrolled: scrolled, inOwnWindow: own) { model, sample, props in
+        ScreenshotScene(name: name, size: size, dark: dark, scrolled: scrolled, inOwnWindow: own, looksAt: looksAt) { model, sample, props in
             props.locale = Locale(identifier: locale)
             if chosen != nil {
                 var pro = ProState.inactive
@@ -60,7 +61,8 @@ extension ScreenshotScene {
 
     static let lyricsLook: [ScreenshotScene] = [
         sings("lyrics-menu-light", menu: .rows, own: true),
-        sings("lyrics-menu-dark", menu: .rows, dark: true, own: true, chosen: round),
+        // At Library's word, which pictures from macOS 15 lack now and then.
+        sings("lyrics-menu-dark", menu: .rows, dark: true, own: true, looksAt: CGPoint(x: 84, y: 67), chosen: round),
         // Its lower rows, with Reset to Defaults.
         sings("lyrics-menu-2-light", menu: .rows, scrolled: 400, chosen: charter),
         sings("lyrics-menu-2-dark", menu: .rows, dark: true, scrolled: 400),

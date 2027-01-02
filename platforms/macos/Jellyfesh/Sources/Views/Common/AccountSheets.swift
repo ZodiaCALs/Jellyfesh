@@ -380,31 +380,46 @@ private struct AccountDeviceList<Action: View>: View {
         .padding(.horizontal, Tokens.Space.s3)
     }
 
+    /// What can be done with the device stands beside it, or under it where its words have no room beside them.
     private func row(_ device: AccountDeviceInfo) -> some View {
         HStack(spacing: Tokens.Space.s3) {
             Image(systemName: ProText.deviceSymbol(device))
                 .frame(width: 24)
                 .foregroundStyle(palette[Tokens.Ink.ink70])
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: ProText.deviceName(device))
-                    .lineLimit(1)
-                if device.thisDevice {
-                    Text("This Device")
-                        .font(.footnote)
-                        .foregroundStyle(palette[Tokens.Accent.accentText])
-                } else {
-                    Text(verbatim: ProText.deviceUse(device))
-                        .font(.footnote)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Space.s3) {
+                    words(device)
+                    Spacer(minLength: 0)
+                    action(device)
+                        .fixedSize()
                 }
+                VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                    words(device)
+                    action(device)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: Tokens.Space.s2)
-            action(device)
-                .buttonStyle(.pillSmall)
+            .buttonStyle(.pillSmall)
         }
         .padding(.vertical, Tokens.Space.s2)
         .accessibilityElement(children: .contain)
+    }
+
+    private func words(_ device: AccountDeviceInfo) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: ProText.deviceName(device))
+                .lineLimit(1)
+            if device.thisDevice {
+                Text("This Device")
+                    .font(.footnote)
+                    .foregroundStyle(palette[Tokens.Accent.accentText])
+            } else {
+                Text(verbatim: ProText.deviceUse(device))
+                    .font(.footnote)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
+            }
+        }
     }
 }
 

@@ -36,14 +36,14 @@ struct RootView: View {
                 // otherwise widen Now Playing too, its Library button and dock past the window's
                 // edges.
                 AppShell()
-                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                    .fillsItsPlace()
                     .allowsHitTesting(!router.nowPlayingShown)
                     .accessibilityHidden(router.nowPlayingShown)
                     // Covered by Now Playing: nothing time-driven runs under it (ADR-0045).
                     .environment(\.effects, router.pagesCovered ? effects.unseen : effects)
                 if router.nowPlayingShown {
                     NowPlayingView()
-                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                        .fillsItsPlace()
                         .environment(\.pageLevel, 1)
                         .environment(\.coverLands, router.stage.flies(to: 1))
                         .transition(Passing { effects.moves.nowPlaying })

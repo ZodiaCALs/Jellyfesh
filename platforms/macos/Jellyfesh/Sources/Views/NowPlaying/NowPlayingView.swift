@@ -373,18 +373,23 @@ struct StageArtwork: View {
     @Environment(\.effects) private var effects
     @Environment(\.look) private var look
     @State private var favorite: Bool?
+    @State private var port = CoverPort()
 
     var body: some View {
         let item = playback.playing
         let rest = effects.moves.paused
         // While the music is paused the artwork rests a little smaller.
         let scale = playback.isPlaying ? 1 : rest.scale
+        let framed = style == .misty
         VStack(alignment: .leading, spacing: Tokens.Space.s5) {
             SongPassing(item: item, artwork: true, alignment: .center) { item in
-                artwork(item, scale: scale)
+                artwork(item)
                     .frame(width: side, height: side)
             }
             .animation(rest.move) { $0.scaleEffect(scale) }
+            .pageCoverPlace(port, cover: item?.artwork, radius: Tokens.Artwork.radiusHero,
+                            elevation: framed ? nil : Tokens.Elevation.shadow3, inset: framed ? Tokens.Space.s3 : 0,
+                            scale: scale, known: !look.vinyl, of: router.stage)
             HStack(alignment: .top, spacing: Tokens.Space.s3) {
                 SongPassing(item: item, alignment: .topLeading) { item in
                     names(item)
@@ -441,7 +446,7 @@ struct StageArtwork: View {
         }
     }
 
-    @ViewBuilder private func artwork(_ item: PlayingItem?, scale: CGFloat) -> some View {
+    @ViewBuilder private func artwork(_ item: PlayingItem?) -> some View {
         let source = item?.artwork
         if look.vinyl {
             // The vinyl record (ADR-0038 §4), turning while music plays.
@@ -449,7 +454,7 @@ struct StageArtwork: View {
         } else if style == .misty {
             // Misty style: the artwork is hero media on a Clear frame.
             ArtworkView(source: source, size: side - 2 * Tokens.Space.s3, cornerRadius: Tokens.Artwork.radiusHero)
-                .pageCover(source, radius: Tokens.Artwork.radiusHero, elevation: nil, scale: scale, of: router.stage)
+                .lands(at: port)
                 .padding(Tokens.Space.s3)
                 .glass(.clear, in: RoundedRectangle(cornerRadius: look.radius(Tokens.Artwork.radiusHero + Tokens.Space.s3),
                                                     style: .continuous))
@@ -457,8 +462,7 @@ struct StageArtwork: View {
         } else {
             ArtworkView(source: source, size: side, cornerRadius: Tokens.Artwork.radiusHero,
                         elevation: Tokens.Elevation.shadow3)
-                .pageCover(source, radius: Tokens.Artwork.radiusHero, elevation: Tokens.Elevation.shadow3, scale: scale,
-                           of: router.stage)
+                .lands(at: port)
         }
     }
 }

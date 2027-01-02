@@ -167,7 +167,6 @@ struct FontPickerRow: View {
                     .frame(width: 300, height: 380)
                     .padding(Tokens.Space.s3)
                 }
-                .layoutPriority(1)
             }
             FontMissing(value: value, presets: presets, installed: installed)
         }

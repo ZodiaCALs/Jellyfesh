@@ -12,8 +12,9 @@ import SwiftUI
 @MainActor
 @Observable
 final class SceneProps {
-    /// The lyric line the pointer is over (a test has no pointer).
+    /// The lyric line the pointer is over (a test has no pointer), and the page of the card it is over.
     var pointedLyric: Int?
+    var pointedCover: Route?
     /// The language of the words.
     var locale = Locale(identifier: "en")
 }
@@ -126,7 +127,8 @@ struct ScreenshotScene {
         section("sign-in-this-device-settings-dark", .extensions, dark: true, own: true,
                 pro: SignInSample.state(needed: true)),
         models("settings-models-light", scrolled: 420),
-        models("settings-models-dark", scrolled: 420, dark: true),
+        // Its lower rows: one whose download failed, and the one that is used as soon as it has come down.
+        models("settings-models-dark", scrolled: 660, dark: true),
         models("settings-models-narrow-light", scrolled: 560, size: CGSize(width: 600, height: 760)),
         // Signed in to an account with Pro, and to one without that has a code beside it.
         section("settings-account-light", .extensions, pro: AccountSample.state()),

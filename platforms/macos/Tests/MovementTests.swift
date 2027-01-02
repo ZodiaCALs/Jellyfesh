@@ -5,6 +5,76 @@ import SwiftUI
 import XCTest
 @testable import Jellyfesh
 
+/// What a passage moves, on a real window: it goes on the passage's own curve, whatever is on its way around it.
+@MainActor
+final class PassageTests: XCTestCase {
+    @MainActor
+    @Observable
+    fileprivate final class Scene {
+        var away = false
+    }
+
+    /// A view of AppKit's, which can be asked for its place.
+    private final class SpotView: NSView {
+        override var isFlipped: Bool { true }
+    }
+
+    private struct Spot: NSViewRepresentable {
+        func makeNSView(context: Context) -> SpotView { SpotView() }
+        func updateNSView(_ view: SpotView, context: Context) {}
+    }
+
+    private struct Moved: View {
+        var scene: Scene
+        var passage: Passage
+
+        var body: some View {
+            Spot()
+                .frame(width: 20, height: 20)
+                .at(passage, away: scene.away)
+                .frame(width: 100, height: 300, alignment: .top)
+        }
+    }
+
+    /// Where the view is after the change, each time it is looked at, until it is there or 1.5 seconds are over.
+    private func way(_ move: Animation?, around: Animation?) async throws -> [CGFloat] {
+        let scene = Scene()
+        let passage = Passage(shift: CGSize(width: 0, height: 200), opacity: 1, move: move)
+        let host = NSHostingView(rootView: Moved(scene: scene, passage: passage))
+        let window = NSWindow(contentRect: CGRect(x: 120, y: 120, width: 100, height: 300), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        let spot = try XCTUnwrap(host.all(SpotView.self).first)
+        func place() -> CGFloat { spot.convert(spot.bounds, to: host).minY }
+        XCTAssertEqual(place(), 0, accuracy: 0.5)
+        withAnimation(around) { scene.away = true }
+        var places: [CGFloat] = []
+        let start = CACurrentMediaTime()
+        while CACurrentMediaTime() - start < 1.5, abs((places.last ?? 0) - 200) > 0.5 {
+            try await Task.sleep(for: .milliseconds(20))
+            places.append(place())
+        }
+        return places
+    }
+
+    func testWhatMovesAtOnceIsNotHeldUpByWhatMovesAroundIt() async throws {
+        let places = try await way(nil, around: .linear(duration: 20))
+        XCTAssertEqual(places.last ?? 0, 200, accuracy: 0.5, "\(places)")
+    }
+
+    func testAPassageGoesOnItsOwnCurve() async throws {
+        let alone = try await way(.linear(duration: 0.6), around: nil)
+        XCTAssertEqual(alone.last ?? 0, 200, accuracy: 0.5)
+        XCTAssertTrue(alone.contains { $0 > 5 && $0 < 195 }, "it is seen on its way: \(alone)")
+        let inAnother = try await way(.linear(duration: 0.3), around: .linear(duration: 20))
+        XCTAssertEqual(inAnother.last ?? 0, 200, accuracy: 0.5, "\(inAnother)")
+    }
+}
+
 final class MovementTests: XCTestCase {
     /// The repository's contract file, found from this file's place in it.
     private func contract() throws -> [String: Any] {
