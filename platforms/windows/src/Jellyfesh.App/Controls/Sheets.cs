@@ -96,11 +96,20 @@ internal static class Sheets
 
             var wait = e.GetDeferral();
             var closes = false;
-            Motion.Centre(sheet);
-            Motion.Go(sheet, Movement.SheetLeaves(Motion.Moving), Close, new(0, 0, sheet.Translation.Z));
-            if (dims is not null)
+            try
             {
-                Motion.Go(dims, Movement.Leaves(Motion.Moving), () => { });
+                Motion.Centre(sheet);
+                Motion.Go(sheet, Movement.SheetLeaves(Motion.Moving), Close, new(0, 0, sheet.Translation.Z));
+                if (dims is not null)
+                {
+                    Motion.Go(dims, Movement.Leaves(Motion.Moving), () => { });
+                }
+            }
+            catch (Exception failure) when (Motion.IsRefusal(failure))
+            {
+                AppLog.Write("a dialog closes at once", failure);
+                Close();
+                return;
             }
 
             // Nothing moves in a window that is minimised, and a sign-in may end in the browser meanwhile.

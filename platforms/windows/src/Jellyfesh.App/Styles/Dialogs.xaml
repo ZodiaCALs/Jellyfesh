@@ -8,7 +8,8 @@
     Cancel, with an accent button of its own that no resource changes.
 
     The parts and the states keep WinUI's names, by which the control finds them. It always opens in a
-    popup (ContentDialog.ShowAsync), whose transitions scale and fade it.
+    popup (ContentDialog.ShowAsync). The sheet comes and goes with the app's movement (Controls/Sheets), so it
+    has no RenderTransform: WinUI refuses the one on an element that has the other.
 
     Loaded by App after Styles/Buttons.xaml.
 -->
@@ -118,11 +119,7 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="{TemplateBinding CornerRadius}"
-                                FlowDirection="{TemplateBinding FlowDirection}"
-                                RenderTransformOrigin="0.5,0.5">
-                                <Border.RenderTransform>
-                                    <ScaleTransform x:Name="ScaleTransform" />
-                                </Border.RenderTransform>
+                                FlowDirection="{TemplateBinding FlowDirection}">
                                 <Grid x:Name="DialogSpace">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />

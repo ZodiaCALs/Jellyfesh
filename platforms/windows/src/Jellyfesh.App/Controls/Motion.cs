@@ -120,13 +120,17 @@ internal static class Motion
                 {
                     then();
                 }
-                catch (Exception failure) when (failure is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+                catch (Exception failure) when (IsRefusal(failure))
                 {
                     AppLog.Write("a movement did not begin", failure); // the others do
                 }
             }
         }
     }
+
+    /// <summary>WinUI does not let an element move so: one that has a RenderTransform too, one that has left the tree.</summary>
+    public static bool IsRefusal(Exception failure) =>
+        failure is ArgumentException or InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException;
 
     /// <summary>It is there unseen until the next frame has been drawn, and comes then. What WinUI cannot do with it leaves it where it is, whole.</summary>
     private static void AfterFrame(UIElement element, Action come)
@@ -300,13 +304,19 @@ internal static class Motion
     /// </summary>
     public static void Enter(UIElement element, Passage coming, Func<Vector3> centre)
     {
-        if (coming.Fade.IsAtOnce)
+        if (!coming.Fade.IsAtOnce)
+        {
+            AfterFrame(element, Show);
+            return;
+        }
+
+        try
         {
             Show();
         }
-        else
+        catch (Exception failure) when (IsRefusal(failure))
         {
-            AfterFrame(element, Show);
+            AppLog.Write("something that opened is where WinUI put it", failure);
         }
 
         void Show()
