@@ -110,6 +110,7 @@ final class SwitchTimeTests: XCTestCase {
             ("now playing closes", { router.showNowPlaying(false) }),
         ]
         var times: [[SwitchTimer.Time]] = Array(repeating: [], count: steps.count)
+        print(MachineSpeed.line)
         for round in 0..<8 {
             for (index, step) in steps.enumerated() {
                 let time = await SwitchTimer.time(step.1)
@@ -154,6 +155,7 @@ final class LyricsCostTests: XCTestCase {
             stage.close()
             model.shutdown()
         }
+        print(MachineSpeed.line)
         for panel in [NowPlayingPanel.info, .lyrics] {
             for level in [AnimationsOption.lively, .calm] {
                 model.handle([sample.settings {

@@ -3,6 +3,7 @@
 // with them what the app holds in memory. Only where CI asks for pictures, in the test's own window.
 
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Jellyfesh
 
@@ -20,6 +21,38 @@ enum Memory {
     }
 }
 
+/// How fast this machine is: CI's are not alike, one may take twice as long as another. The same work goes to the log beside
+/// each measure, to compare it with that of another version.
+@MainActor
+enum MachineSpeed {
+    private struct Rows: View {
+        var round: Int
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(0..<300, id: \.self) { index in
+                    HStack {
+                        Text(verbatim: "Row \(index) of \(round)")
+                        Spacer()
+                        Text(verbatim: "\(index * round)")
+                    }
+                }
+            }
+        }
+    }
+
+    static var line: String {
+        let times = (1...7).map { round -> Double in
+            let start = CACurrentMediaTime()
+            let host = NSHostingView(rootView: Rows(round: round).frame(width: 600))
+            host.frame = CGRect(x: 0, y: 0, width: 600, height: 6_000)
+            host.layoutSubtreeIfNeeded()
+            return (CACurrentMediaTime() - start) * 1_000
+        }
+        return String(format: "machine: %.1f ms for 300 plain rows", times.sorted()[3])
+    }
+}
+
 @MainActor
 final class StartCostTests: XCTestCase {
     func testWhatAStartCosts() async throws {
@@ -33,6 +66,7 @@ final class StartCostTests: XCTestCase {
         for path in [data, cache] {
             try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
         }
+        print(MachineSpeed.line)
         for start in ["a new folder", "the next start", "the one after"] {
             var last = CACurrentMediaTime()
             /// The milliseconds since it was asked last.

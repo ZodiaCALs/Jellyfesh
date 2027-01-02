@@ -118,6 +118,7 @@ final class ScrollCostTests: XCTestCase {
         }
         try await Task.sleep(for: .seconds(2))
 
+        print(MachineSpeed.line)
         model.router.show(.songs)
         try await measure("songs, from the top", stage)
         let songs = model.pages.songs.list
