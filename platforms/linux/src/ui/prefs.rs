@@ -51,7 +51,17 @@ pub(crate) fn group(title: &str, description: Option<&str>) -> adw::PreferencesG
 /// where the line is too narrow for both (`widgets::wrap`). The group's own
 /// heading would cut the title there.
 pub(crate) fn group_with_buttons(title: &str, buttons: &impl IsA<gtk::Widget>) -> adw::PreferencesGroup {
-    group_with_head(title, &Wrap::head(&heading_label(title), buttons))
+    titled_group(title, buttons).0
+}
+
+/// [`group_with_buttons`], with the label of its title, which may say something else
+/// later.
+pub(crate) fn titled_group(
+    title: &str,
+    buttons: &impl IsA<gtk::Widget>,
+) -> (adw::PreferencesGroup, gtk::Label) {
+    let label = heading_label(title);
+    (group_with_head(title, &Wrap::head(&label, buttons)), label)
 }
 
 /// A group whose heading has a glyph before its words.
