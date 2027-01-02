@@ -38,7 +38,7 @@ struct Film {
     }
 }
 
-/// The window a film is taken in, with a hand on its pointer.
+/// The window a film is taken in, with a hand on its pointer's button.
 @MainActor
 final class FilmStage {
     /// How many times slower than life the films run.
@@ -121,12 +121,10 @@ final class FilmStage {
         return CGPoint(x: inWindow.midX, y: window.frame.height - inWindow.midY)
     }
 
-    /// The pointer comes to a place, from the window's top left.
-    func point(at place: CGPoint) async {
-        for near in [CGPoint(x: place.x - 6, y: place.y - 6), place] {
-            if let event = event(.mouseMoved, at: near) { window.window.sendEvent(event) }
-            try? await Task.sleep(for: .milliseconds(60))
-        }
+    /// The pointer comes to the card of the second album of Albums, or leaves it. Only the system's own pointer makes a
+    /// view hear of it, which a test hasn't.
+    func points(atTheCard: Bool) {
+        window.props.pointedCover = atTheCard ? .album(sample.albumSummaries[1]) : nil
     }
 
     func press(at place: CGPoint) {
@@ -167,6 +165,7 @@ final class FilmTests: XCTestCase {
         window.appearance = NSAppearance(named: film.dark ? .darkAqua : .aqua)
         stage.window.resize(to: film.size)
         stage.settings = { _ in }
+        stage.points(atTheCard: false)
         stage.rolls(false, level: film.level)
         // The window hears of it before it is put back.
         try? await Task.sleep(for: .milliseconds(150))
@@ -225,14 +224,14 @@ final class FilmTests: XCTestCase {
     private static let pages: [Film] =
         Film.both("album-opens", every: 45, setUp: { stage in
             stage.model.router.select(.albums)
-            try? await Task.sleep(for: .milliseconds(900))
-            await stage.point(at: card)
+            stage.points(atTheCard: true)
         }, action: { $0.click(at: card) })
         + Film.both("album-closes", every: 45, setUp: { stage in
             stage.model.router.select(.albums)
+            stage.points(atTheCard: true)
             try? await Task.sleep(for: .milliseconds(900))
             stage.rolls(true, level: .lively)
-            await stage.point(at: card)
+            try? await Task.sleep(for: .milliseconds(250))
             stage.click(at: card)
             try? await Task.sleep(for: .seconds(6))
         }, action: { $0.model.router.back() })
@@ -268,7 +267,7 @@ final class FilmTests: XCTestCase {
         })
         + Film.both("cover-pointed-at", crop: CGRect(x: 430, y: 120, width: 300, height: 330), every: 30, setUp: {
             $0.model.router.select(.albums)
-        }, action: { await $0.point(at: card) })
+        }, action: { $0.points(atTheCard: true) })
         + Film.both("notice", crop: CGRect(x: 200, y: 0, width: 800, height: 200)) {
             $0.model.toasts.show("The player has stopped.")
         }

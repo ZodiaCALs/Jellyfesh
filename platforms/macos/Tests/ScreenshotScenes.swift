@@ -12,8 +12,9 @@ import SwiftUI
 @MainActor
 @Observable
 final class SceneProps {
-    /// The lyric line the pointer is over (a test has no pointer).
+    /// The lyric line the pointer is over (a test has no pointer), and the page of the card it is over.
     var pointedLyric: Int?
+    var pointedCover: Route?
     /// The language of the words.
     var locale = Locale(identifier: "en")
 }

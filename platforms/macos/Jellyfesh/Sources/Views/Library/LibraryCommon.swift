@@ -29,6 +29,7 @@ struct CoverCard<Items: View>: View {
 
     @Environment(\.palette) private var palette
     @Environment(\.effects) private var effects
+    @Environment(\.pointedCover) private var pointedCover
     @Environment(Router.self) private var router
     @State private var hovering = false
     /// The cover, the play button or More has keyboard focus: the card stays lifted.
@@ -36,7 +37,7 @@ struct CoverCard<Items: View>: View {
     @State private var port = CoverPort()
 
     var body: some View {
-        let lifted = hovering || focus != nil
+        let lifted = hovering || focus != nil || (pointedCover != nil && pointedCover == route)
         let moves = effects.moves
         let pointed = moves.cover
         let elevation = lifted ? Tokens.Elevation.shadow3 : Tokens.Elevation.shadow2
@@ -120,6 +121,19 @@ struct CoverCard<Items: View>: View {
         Task { @MainActor in
             focus = .cover
         }
+    }
+}
+
+/// The card that opens this page is drawn as pointed at whatever the pointer does, for films of one
+/// (Tests/FilmTests.swift).
+private struct PointedCoverKey: EnvironmentKey {
+    static let defaultValue: Route? = nil
+}
+
+extension EnvironmentValues {
+    var pointedCover: Route? {
+        get { self[PointedCoverKey.self] }
+        set { self[PointedCoverKey.self] = newValue }
     }
 }
 

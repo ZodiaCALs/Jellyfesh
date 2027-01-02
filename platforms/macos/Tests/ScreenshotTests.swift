@@ -739,6 +739,7 @@ private struct SceneRoot: View {
     var body: some View {
         RootView()
             .environment(\.pointedLyric, props.pointedLyric)
+            .environment(\.pointedCover, props.pointedCover)
             .environment(\.locale, props.locale)
     }
 }

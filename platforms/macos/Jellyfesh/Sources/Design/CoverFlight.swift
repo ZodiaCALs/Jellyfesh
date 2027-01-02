@@ -14,8 +14,13 @@ final class CoverPort {
     fileprivate(set) var away = false
     /// The page that was opened here is shown: the way back leads here.
     fileprivate(set) var awaited = false
-    /// Its place in the window, while that may be asked for.
-    @ObservationIgnored fileprivate weak var view: NSView?
+    /// The views that have its place, the one made last at the end: SwiftUI makes some that it never shows, to see what
+    /// fits, and a cover that gives way to the next song's has its own until it has gone.
+    @ObservationIgnored private var views: [Weakly] = []
+
+    private struct Weakly {
+        weak var view: NSView?
+    }
 
     /// What is drawn there.
     @ObservationIgnored fileprivate var cover: ArtworkSource?
@@ -24,9 +29,22 @@ final class CoverPort {
     /// Drawn at this much of its size, around its middle: a scale is no part of a view's place.
     @ObservationIgnored fileprivate var scale: CGFloat = 1
 
+    /// A view has its place from now on.
+    fileprivate func stands(at view: NSView) {
+        guard views.last?.view !== view else { return }
+        views.removeAll { $0.view == nil || $0.view === view }
+        views.append(Weakly(view: view))
+    }
+
+    /// The one of them that is in a window.
+    private var view: NSView? { views.last { $0.view?.window != nil }?.view }
+
+    /// Its place is in a window, seen or not.
+    fileprivate var isInWindow: Bool { view != nil }
+
     /// Where it is, in a view's own places; nil when it is not in the window, or less than half of it can be seen.
     fileprivate func frame(in field: NSView) -> CGRect? {
-        guard let view, view.window != nil, view.window === field.window, view.bounds.width > 0 else { return nil }
+        guard let view, view.window === field.window, view.bounds.width > 0 else { return nil }
         let shown = view.visibleRect
         guard shown.width * shown.height >= view.bounds.width * view.bounds.height / 2 else { return nil }
         let frame = view.convert(view.bounds, to: field)
@@ -63,7 +81,7 @@ private struct CoverPlace: NSViewRepresentable {
 
     func updateNSView(_ view: PlaceView, context: Context) {
         view.placed = placed
-        port.view = view
+        port.stands(at: view)
         port.cover = cover
         port.radius = radius
         port.elevation = elevation
@@ -188,7 +206,7 @@ final class CoverFlights {
         }
         guard let port = open.far, let from = port.frame(in: field) else { return forget(from: level) }
         var end = open.end
-        if open.near.view?.window != nil {
+        if open.near.isInWindow {
             guard let to = open.near.frame(in: field) else { return forget(from: level) }
             end.frame = to
         } else if open.size != field.bounds.size {
