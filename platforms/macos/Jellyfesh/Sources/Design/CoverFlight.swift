@@ -258,7 +258,7 @@ final class CoverFlights {
         var end = open.end
         if open.near.isInWindow {
             guard let to = open.near.frame(in: field) else { return forget(from: level) }
-            end.frame = to
+            end = End(frame: to, radius: open.near.radius, elevation: open.near.elevation)
         } else if open.size != field.bounds.size {
             return forget(from: level)
         }
