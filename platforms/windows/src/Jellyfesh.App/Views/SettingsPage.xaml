@@ -999,7 +999,7 @@
                                             <ItemsRepeater.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:EqBandViewModel">
                                                     <StackPanel Width="52" Spacing="6">
-                                                        <Slider Height="160" HorizontalAlignment="Center" AutomationProperties.Name="{x:Bind Label}" Maximum="12" Minimum="-12" Orientation="Vertical" StepFrequency="0.5" Value="{x:Bind GainDb, Mode=TwoWay}" />
+                                                        <Slider Height="160" HorizontalAlignment="Center" AutomationProperties.Name="{x:Bind Label}" Maximum="12" Minimum="-12" StepFrequency="0.5" Style="{StaticResource JfBandSliderStyle}" Value="{x:Bind GainDb, Mode=TwoWay}" />
                                                         <TextBlock HorizontalAlignment="Center" Style="{StaticResource JfCaptionText}" Text="{x:Bind Label}" />
                                                     </StackPanel>
                                                 </DataTemplate>

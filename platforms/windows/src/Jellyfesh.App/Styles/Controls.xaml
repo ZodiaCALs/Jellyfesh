@@ -812,6 +812,64 @@
     </Style>
 
     <!--
+        A band of the equalizer: the same line standing up, filled from below. Ten of them are read side by side, so the thumb is
+        always there; the value shows beside it while it is held.
+    -->
+    <Style x:Key="JfBandSliderStyle" TargetType="Slider" BasedOn="{StaticResource JfThinSliderStyle}">
+        <Setter Property="Orientation" Value="Vertical" />
+        <Setter Property="IsThumbToolTipEnabled" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="SliderContainer" Background="Transparent" MinWidth="32">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver" />
+                                <VisualState x:Name="Pressed" />
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="SliderContainer.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="FocusEngagementStates">
+                                <VisualState x:Name="FocusDisengaged" />
+                                <VisualState x:Name="FocusEngagedHorizontal" />
+                                <VisualState x:Name="FocusEngagedVertical" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="HorizontalTemplate" Visibility="Collapsed">
+                            <Rectangle x:Name="HorizontalTrackRect" />
+                            <Rectangle x:Name="HorizontalDecreaseRect" />
+                            <Thumb x:Name="HorizontalThumb" />
+                        </Grid>
+                        <Grid x:Name="VerticalTemplate" HorizontalAlignment="Center" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Rectangle x:Name="VerticalTrackRect" Grid.RowSpan="3" Width="{th:Token Key=Player.ScrubberTrack}" RadiusX="2" RadiusY="2" Fill="{TemplateBinding Background}" />
+                            <Rectangle x:Name="VerticalDecreaseRect" Grid.Row="2" Width="{th:Token Key=Player.ScrubberTrack}" RadiusX="2" RadiusY="2" Fill="{TemplateBinding Foreground}" />
+                            <Thumb x:Name="VerticalThumb" Grid.Row="1" Width="{th:Token Key=Player.ScrubberThumb}" Height="{th:Token Key=Player.ScrubberThumb}" AutomationProperties.AccessibilityView="Raw">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Grid>
+                                            <Ellipse Margin="-1,0,-1,-2" Fill="{ThemeResource JfScrim}" Opacity="0.35" />
+                                            <Ellipse Fill="{ThemeResource JfInk90}" Stroke="{ThemeResource JfGlassEdge}" StrokeThickness="2" />
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
         The custom hue slider: the thin slider over a hue-gradient track (Settings → Appearance sets
         HueTrack's stops from the accent at every 30 degrees), with the thumb always shown.
     -->
