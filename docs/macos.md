@@ -77,12 +77,10 @@ says otherwise.
   playlists, hearts and plays each. A song that was played moves the plays alone.
 * A row that is tried in two ways with `ViewThatFits` is laid out several times over. Where there are dozens of them, one
   `Layout` does both: `SongColumns` here, `LabelAndControl` in Settings (`SettingsCards.swift`).
-* **A `List` makes the outside of every row, seen or not**, whenever its page is drawn again. So the page doesn't read what is
-  selected (`SongList` and the rows in sight do), and what a row needs only in sight is inside it (`SongListRow`).
 * A source's liked songs are rows of Favourites' own list, which makes them as they come into sight; `TrackStack` does the same
   from 20 songs on. A source's cover that every row has left before the core began to fetch it is taken back.
 * `Tests/ScrollCostTests.swift` scrolls Songs, a playlist and a source's liked songs with thousands of rows and logs how long
-  the main thread works for a frame, and how soon a click on a row shows.
+  the main thread works for a frame.
 
 ### Accounts ([`accounts.md`](accounts.md)) and on-device models ([`models.md`](models.md))
 

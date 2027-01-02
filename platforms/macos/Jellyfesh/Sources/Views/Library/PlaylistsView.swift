@@ -108,7 +108,7 @@ struct PlaylistDetailView: View {
     @Environment(PlaybackStore.self) private var playback
     @Environment(Router.self) private var router
     @State private var entries: PagedList<PlaylistSong>?
-    @State private var selection = ListSelection()
+    @State private var selection = Set<TrackItem.ID>()
     @State private var renaming = false
     @State private var newName = ""
     @State private var confirmDelete = false
@@ -121,30 +121,32 @@ struct PlaylistDetailView: View {
         let rows = entries?.items ?? []
         // Its entries, and what the library says of their songs and hearts.
         let revision = max(library.playlistsRevision, library.songsRevision, library.favoritesRevision)
-        SongList(selection) {
+        List(selection: $selection) {
             header(count: rows.count)
                 .padding(.vertical, Tokens.Space.s5)
                 .trackListRow()
                 .selectionDisabled()
             ForEach(rows) { song in
-                SongListRow(item: song.item, selection: selection, appears: { entries?.rowAppeared(index: song.item.place) }) {
+                ListedTrackRow(item: song.item, selected: selection.contains(song.item.id)) {
                     playback.play(.playlist(id: playlistID), from: $0)
                 }
+                .comesIn(song.item.place)
+                .trackListRow()
                 .tag(song.item.id)
+                .onAppear { entries?.rowAppeared(index: song.item.place) }
             }
             .onMove { from, to in
                 guard let first = from.first, from.count == 1 else { return }
                 library.moveEntry(from: first, to: to, in: rows.map(\.entry), playlist: playlistID)
             }
-            .trackListRow()
         }
         .rowsGlide(rows.map(\.id))
         .fieldList()
         .trackListActions({ rows.map(\.item) }) { playback.play(.playlist(id: playlistID), from: $0.place) }
         .onDeleteCommand {
-            let ids = rows.filter { selection.ids.contains($0.item.id) }.map(\.id)
+            let ids = rows.filter { selection.contains($0.item.id) }.map(\.id)
             library.removeEntries(ids, fromPlaylist: playlistID)
-            selection.ids = []
+            selection = []
         }
         .overlay {
             if let list = entries, list.items.isEmpty, list.loadedRevision != nil || list.error != nil {

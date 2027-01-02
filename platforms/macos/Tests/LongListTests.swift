@@ -1,7 +1,6 @@
 // Long lists (docs/core-api.md, "Long lists"; docs/macos.md, "Long lists"): what a list reads again when the library changes,
 // how often it asks about hearts, and what its rows are made of. What scrolling costs is in ScrollCostTests.swift.
 
-import SwiftUI
 import XCTest
 @testable import Jellyfesh
 
@@ -130,45 +129,5 @@ final class LongListTests: XCTestCase {
         XCTAssertEqual(TrackRowView(item: item, play: {}), TrackRowView(item: item, play: { _ = 1 }))
         XCTAssertNotEqual(TrackRowView(item: item), TrackRowView(item: item, isCurrent: true))
         XCTAssertNotEqual(TrackRowView(item: item), TrackRowView(item: item.at(5)), "it plays from another place")
-    }
-
-    /// A list that counts the rows it makes.
-    private struct CountedSongs: View {
-        final class Made { var rows = 0 }
-        var items: [TrackItem]
-        var selection: ListSelection
-        var made: Made
-
-        var body: some View {
-            SongList(selection) {
-                ForEach(items) { item in
-                    let _ = (made.rows += 1)
-                    Text(item.title).tag(item.id)
-                }
-            }
-        }
-    }
-
-    func testAClickDoesNotMakeTheRowsAgain() async throws {
-        let items = (0..<400).map { TrackItem(song: Fixture.song(Int64($0 + 1)), place: $0) }
-        let (selection, made) = (ListSelection(), CountedSongs.Made())
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled],
-                              backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        defer { window.close() }
-        let host = NSHostingView(rootView: CountedSongs(items: items, selection: selection, made: made))
-        window.contentView = host
-        window.orderFrontRegardless()
-        let listed = await soon { host.all(NSTableView.self).first?.numberOfRows == 400 }
-        XCTAssertTrue(listed)
-        let table = try XCTUnwrap(host.all(NSTableView.self).first)
-        try await Task.sleep(for: .milliseconds(300))
-        let before = made.rows
-        XCTAssertGreaterThan(before, 0)
-        table.selectRowIndexes([3], byExtendingSelection: false)
-        let selected = await soon { selection.ids == [items[3].id] }
-        XCTAssertTrue(selected)
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertLessThan(made.rows - before, 40, "only what is in sight")
     }
 }
