@@ -127,7 +127,8 @@ struct ScreenshotScene {
         section("sign-in-this-device-settings-dark", .extensions, dark: true, own: true,
                 pro: SignInSample.state(needed: true)),
         models("settings-models-light", scrolled: 420),
-        models("settings-models-dark", scrolled: 420, dark: true),
+        // Its lower rows: one whose download failed, and the one that is used as soon as it has come down.
+        models("settings-models-dark", scrolled: 660, dark: true),
         models("settings-models-narrow-light", scrolled: 560, size: CGSize(width: 600, height: 760)),
         // Signed in to an account with Pro, and to one without that has a code beside it.
         section("settings-account-light", .extensions, pro: AccountSample.state()),

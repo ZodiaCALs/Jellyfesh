@@ -111,7 +111,7 @@ private struct ProSection: View {
                 SettingsDivider()
                 SettingsNote(text: Text(expiry))
             }
-            if let sent = ProText.sent(pro.state) {
+            if let sent = ProText.sent(pro.state), ProText.hasCode(pro.state) || ProText.canEnterCode(pro.state) {
                 SettingsDivider()
                 SettingsNote(text: Text(sent))
             }
