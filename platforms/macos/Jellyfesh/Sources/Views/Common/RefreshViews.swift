@@ -170,6 +170,7 @@ private struct GatheringWords: View {
                 .lookFont(size: 13, weight: .medium)
                 .foregroundStyle(palette[Tokens.Ink.ink90])
                 .monospacedDigit()
+                .numberRuns(to: count)
                 .lineLimit(3)
             if let reason, count != nil {
                 Text(reason)

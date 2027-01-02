@@ -66,7 +66,7 @@ private struct MiniPlayerLayout: View {
                 MiniGlassEdge(outline: window.outline)
             }
         }
-        .animation(Motion.fluid(effects.animates ? Tokens.MiniWindow.controlsMs : Tokens.Motion.dur1Ms), value: controls)
+        .animation(effects.moves.miniControls, value: controls)
     }
 
     private var close: some View {
@@ -180,12 +180,12 @@ private struct MiniSurroundings: ViewModifier {
         let current = settings.current
         let transparency = look.transparency(setting: Double(current.transparency))
         return Effects(
-            reduceMotion: system.picture?.reduceMotion ?? reduceMotion,
+            movement: Movement(current.animations, systemLess: system.picture?.reduceMotion ?? reduceMotion,
+                               reduceEffects: current.reduceEffects),
             solidGlass: reduceTransparency || system.lowPower || current.reduceEffects || transparency <= 0.001,
-            reduceEffects: current.reduceEffects,
             windowVisible: visible,
             transparency: transparency,
-            still: system.picture != nil
+            still: system.picture?.still ?? false
         )
     }
 }

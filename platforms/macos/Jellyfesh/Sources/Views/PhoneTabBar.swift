@@ -10,16 +10,21 @@ import SwiftUI
 struct PhoneTabBar: View {
     @Environment(Router.self) private var router
     @Environment(\.look) private var look
+    @Environment(\.effects) private var effects
+    @Environment(\.palette) private var palette
 
     var body: some View {
         FloatingGlass(cornerRadius: ShellLayout.tabsHeight / 2) {
             HStack(spacing: 0) {
                 ForEach(PhoneTab.tabs(for: look), id: \.self) { tab in
                     PhoneTabButton(tab: tab, selected: router.tab == tab) {
-                        router.showNowPlaying(false, reduceMotion: true)
+                        router.showNowPlaying(false)
                         router.selectTab(tab)
                     }
                 }
+            }
+            .glidingMark(at: router.tab, on: effects.moves.mark) {
+                Capsule().fill(palette[Tokens.Accent.accentSoft])
             }
             .padding(.horizontal, 6)
             .frame(height: ShellLayout.tabsHeight)
@@ -47,7 +52,8 @@ private struct PhoneTabButton: View {
                 Image(systemName: tab.symbol)
                     .font(.system(size: 17, weight: .regular))
                     .frame(width: 54, height: 30)
-                    .background(Capsule().fill(pill))
+                    .background(Capsule().fill(hovering && !selected ? palette[Tokens.Line.fillHover] : .clear))
+                    .markPlace(tab)
                 Text(tab.title)
                     .lookFont(size: 11, weight: .semibold)
                     .lineLimit(1)
@@ -57,14 +63,9 @@ private struct PhoneTabButton: View {
             .frame(maxWidth: .infinity, minHeight: 56)
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressScaleStyle(scale: 0.97))
+        .buttonStyle(PressStyle())
         .onHover { hovering = $0 }
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-    }
-
-    private var pill: Color {
-        if selected { return palette[Tokens.Accent.accentSoft] }
-        return hovering ? palette[Tokens.Line.fillHover] : .clear
     }
 }
 

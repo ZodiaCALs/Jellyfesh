@@ -18,9 +18,13 @@ final class OfflineCoreClient: CoreClient {
     @discardableResult
     func send(_ command: CoreCommand) -> CommandID { 0 }
 
+    func setLanguage(_ tag: String) {}
+
     func monotonicNowNs() -> UInt64 {
         DispatchTime.now().uptimeNanoseconds
     }
+
+    func isProxyAddress(_ address: String) -> Bool { true }
 
     /// None: without the core there is no equalizer to set.
     func equalizerPresets() -> [EqualizerPreset] { [] }
@@ -63,6 +67,7 @@ final class OfflineCoreClient: CoreClient {
     func favorites(offset: Int, limit: Int) async throws -> [SongRow] { try fail() }
     func isFavorite(_ track: TrackReference) async throws -> Bool { try fail() }
     func favoriteTracks(among tracks: [TrackReference]) async throws -> Set<TrackReference> { try fail() }
+    func libraryRevisions() -> LibraryRevisions? { nil }
     func artworkThumbnail(hash: String, sizePx: Int) async throws -> String? { try fail() }
     func queueWindow(offset: Int, limit: Int) async throws -> [QueueEntry] { try fail() }
     func roots() async throws -> [String] { try fail() }
@@ -70,6 +75,7 @@ final class OfflineCoreClient: CoreClient {
     func outputDevices() async throws -> [OutputDevice] { try fail() }
     func isMuted() async -> Bool { false }
     func sourceArtwork(url: String, sizePx: Int) async throws -> String? { try fail() }
+    func forgetSourceArtwork(url: String, sizePx: Int) async {}
     func localizedSettingsSchema(plugin: String, language: String) async throws -> String? { try fail() }
     func setStoreEntitlement(_ entitlement: ProEntitlement) async throws { throw CoreClientError.core(reason) }
 }
@@ -104,7 +110,7 @@ extension AppSettings {
         hueSource: .artwork,
         reduceEffects: false,
         transparency: 0.5,
-        lyricsSize: .medium,
+        lyricsScale: 1,
         lyricsAlign: .start,
         showTranslation: true,
         showRomanization: true,

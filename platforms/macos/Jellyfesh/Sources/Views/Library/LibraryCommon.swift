@@ -4,10 +4,10 @@
 import SwiftUI
 
 /// A card in a grid or shelf: the cover (`artwork.radius-grid`, Luminous 16 pt on `shadow-2`), the
-/// title and a second line. Hovering or focusing lifts the cover 4 pt onto `shadow-3` and shows, on
+/// title and a second line. Hovering or focusing lifts the cover onto `shadow-3` and shows, on
 /// it, a 40 pt play button in its bottom start corner (a card that plays) and More in its top end
-/// corner; a press scales it to 97 %. Right-click opens the same menu as More (docs/ui.md, "Rows
-/// and cards", v0.0.9).
+/// corner; it gives way while it is held down, and grows into the page it opens (Movement.swift).
+/// Right-click opens the same menu as More (docs/ui.md, "Rows and cards", v0.0.9).
 struct CoverCard<Items: View>: View {
     var artwork: ArtworkSource?
     var placeholder = "square.stack"
@@ -17,11 +17,12 @@ struct CoverCard<Items: View>: View {
     var subtitle: String?
     /// What VoiceOver reads for the card.
     var accessibilityText: String
-    /// The card's main action: opens its page, or plays it where it has none.
-    var action: () -> Void
+    /// The card's main action where it opens no page: plays it.
+    var action: () -> Void = {}
     /// The play button; nil for a card that does not play from its cover (an artist, a song).
     var play: (() -> Void)?
-    /// The page its main action opens: going back from it focuses the card's cover again (PRI-06).
+    /// The page its main action opens, which its cover grows into: going back from it focuses the card's cover
+    /// again (PRI-06).
     var route: Route? = nil
     /// The card's menu, for More and right-click.
     @ViewBuilder var menu: Items
@@ -32,40 +33,54 @@ struct CoverCard<Items: View>: View {
     @State private var hovering = false
     /// The cover, the play button or More has keyboard focus: the card stays lifted.
     @FocusState private var focus: CardControl?
+    @State private var port = CoverPort()
 
     var body: some View {
         let lifted = hovering || focus != nil
+        let moves = effects.moves
+        let pointed = moves.cover
+        let elevation = lifted ? Tokens.Elevation.shadow3 : Tokens.Elevation.shadow2
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            Button(action: action) {
+            Button(action: open) {
                 ArtworkView(source: artwork, size: size, cornerRadius: Tokens.Artwork.radiusGrid,
-                            placeholder: placeholder,
-                            elevation: lifted ? Tokens.Elevation.shadow3 : Tokens.Elevation.shadow2)
+                            placeholder: placeholder, elevation: elevation)
+                    .coverPort(port, cover: artwork, radius: Tokens.Artwork.radiusGrid, elevation: elevation,
+                               known: lifted && route != nil)
             }
-            .buttonStyle(PressScaleStyle(scale: 0.97))
+            .buttonStyle(PressStyle())
             .focused($focus, equals: .cover)
             .overlay(alignment: .bottomLeading) {
-                if lifted, let play {
-                    Button(action: play) {
-                        Image(systemName: "play.fill")
+                ZStack {
+                    if lifted, let play {
+                        Button(action: play) {
+                            Image(systemName: "play.fill")
+                        }
+                        .buttonStyle(IconButtonStyle(.bar, backing: .surface))
+                        .focused($focus, equals: .play)
+                        .accessibilityLabel(Text("Play \(title)"))
+                        .help(Text("Play \(title)"))
+                        .transition(Passing(grows: true) { moves.playOnCover })
                     }
-                    .buttonStyle(IconButtonStyle(.bar, backing: .surface))
-                    .focused($focus, equals: .play)
-                    .padding(Tokens.Space.s2)
-                    .accessibilityLabel(Text("Play \(title)"))
-                    .help(Text("Play \(title)"))
-                    .transition(.opacity)
                 }
+                .padding(Tokens.Space.s2)
+                .animation(pointed.move, value: lifted)
             }
             .overlay(alignment: .topTrailing) {
-                if lifted {
-                    MoreMenuButton(title: title, onCover: true) { menu }
-                        .focused($focus, equals: .more)
-                        .padding(Tokens.Space.s2)
-                        .transition(.opacity)
+                ZStack {
+                    if lifted {
+                        MoreMenuButton(title: title, onCover: true) { menu }
+                            .focused($focus, equals: .more)
+                            .transition(Passing(grows: true) { moves.playOnCover })
+                    }
                 }
+                .padding(Tokens.Space.s2)
+                .animation(pointed.move, value: lifted)
             }
-            .offset(y: lifted && effects.animates ? -LuminousGeometry.coverLift : 0)
-            .animation(Motion.unless(!effects.animates, Motion.hover), value: lifted)
+            .animation(pointed.move) { cover in
+                cover
+                    .scaleEffect(lifted ? pointed.scale : 1)
+                    .offset(y: lifted ? -pointed.lift : 0)
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .typography(Tokens.TypeRoles.listTitle)
@@ -85,10 +100,18 @@ struct CoverCard<Items: View>: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(accessibilityText))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { action() }
+        .accessibilityAction { open() }
         .modifier(CardPlayAction(title: title, play: play))
         .onAppear { takeReturnFocus() }
         .onChange(of: router.returnTarget) { _, _ in takeReturnFocus() }
+    }
+
+    private func open() {
+        if let route {
+            router.open(route, from: port)
+        } else {
+            action()
+        }
     }
 
     /// Going back from the card's page focuses its cover again, once the page is back in the window.
@@ -129,7 +152,6 @@ struct AlbumCard: View {
     /// "Also in …", in unified search.
     var alsoIn: String? = nil
 
-    @Environment(Router.self) private var router
     @Environment(PlaybackStore.self) private var playback
 
     var body: some View {
@@ -137,7 +159,6 @@ struct AlbumCard: View {
                   title: album.title.isEmpty ? String(localized: "Unknown Album") : album.title,
                   subtitle: CountText.joined([album.albumArtist ?? String(localized: "Unknown Artist"), alsoIn]),
                   accessibilityText: [album.title, album.albumArtist, alsoIn].compactMap { $0 }.joined(separator: ", "),
-                  action: { router.open(.album(album)) },
                   play: { playback.play(.album(id: album.id)) }, route: .album(album)) {
             AlbumCardMenu(album: album)
         }
@@ -197,6 +218,7 @@ struct CollectionHeader<Actions: View>: View {
     var credit: String? = nil
     @ViewBuilder var actions: Actions
 
+    @Environment(Router.self) private var router
     @Environment(\.palette) private var palette
     @Environment(\.showsBackButton) private var showsBackButton
 
@@ -215,62 +237,74 @@ struct CollectionHeader<Actions: View>: View {
         HStack(alignment: .bottom, spacing: Tokens.Space.s6) {
             picture
             VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                if let kind {
-                    Text(kind.uppercased())
-                        .lookFont(size: 11, weight: .bold)
-                        .tracking(0.6)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                }
-                Text(title)
-                    .lookFont(size: 30, weight: .bold)
-                    .foregroundStyle(palette[Tokens.Ink.ink90])
-                    .lineLimit(2)
-                    .accessibilityAddTraits(.isHeader)
-                if let artist, !artist.isEmpty {
-                    if let openArtist {
-                        Button(action: openArtist) {
-                            Text(artist)
-                                .typography(Tokens.TypeRoles.nowPlayingArtist)
-                                .foregroundStyle(palette[Tokens.Accent.accentText])
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(.isLink)
-                    } else {
-                        Text(artist)
-                            .typography(Tokens.TypeRoles.nowPlayingArtist)
-                            .foregroundStyle(palette[Tokens.Accent.accentText])
-                    }
-                }
-                if let facts, !facts.isEmpty {
-                    Text(facts)
-                        .typography(Tokens.TypeRoles.listSecondary)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                }
-                if let credit {
-                    Text(credit)
-                        .typography(Tokens.TypeRoles.listSecondary)
-                        .foregroundStyle(palette[Tokens.Ink.ink70])
-                }
+                words
+                    .rises(0)
                 HStack(spacing: Tokens.Space.s2) {
                     actions
                     RefreshButton()
                 }
                 .padding(.top, Tokens.Space.s2)
+                .rises(1)
             }
             Spacer(minLength: 0)
         }
     }
 
-    @ViewBuilder private var picture: some View {
-        if round {
-            ArtworkView(source: artwork, size: Self.artworkSide, cornerRadius: Self.artworkSide / 2,
-                        placeholder: placeholder)
-                .clipShape(Circle())
-                .elevation(Tokens.Elevation.shadow2)
-        } else {
-            ArtworkView(source: artwork, size: Self.artworkSide, cornerRadius: Tokens.Artwork.radiusGrid,
-                        placeholder: placeholder, elevation: Tokens.Elevation.shadow2)
+    /// The kind, the title, the artist, the facts and the credit, one under another.
+    private var words: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            if let kind {
+                Text(kind.uppercased())
+                    .lookFont(size: 11, weight: .bold)
+                    .tracking(0.6)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
+            }
+            Text(title)
+                .lookFont(size: 30, weight: .bold)
+                .foregroundStyle(palette[Tokens.Ink.ink90])
+                .lineLimit(2)
+                .accessibilityAddTraits(.isHeader)
+            if let artist, !artist.isEmpty {
+                if let openArtist {
+                    Button(action: openArtist) {
+                        Text(artist)
+                            .typography(Tokens.TypeRoles.nowPlayingArtist)
+                            .foregroundStyle(palette[Tokens.Accent.accentText])
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(.isLink)
+                } else {
+                    Text(artist)
+                        .typography(Tokens.TypeRoles.nowPlayingArtist)
+                        .foregroundStyle(palette[Tokens.Accent.accentText])
+                }
+            }
+            if let facts, !facts.isEmpty {
+                Text(facts)
+                    .typography(Tokens.TypeRoles.listSecondary)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
+            }
+            if let credit {
+                Text(credit)
+                    .typography(Tokens.TypeRoles.listSecondary)
+                    .foregroundStyle(palette[Tokens.Ink.ink70])
+            }
         }
+    }
+
+    @ViewBuilder private var picture: some View {
+        let radius = round ? Self.artworkSide / 2 : Tokens.Artwork.radiusGrid
+        Group {
+            if round {
+                ArtworkView(source: artwork, size: Self.artworkSide, cornerRadius: radius, placeholder: placeholder)
+                    .clipShape(Circle())
+                    .elevation(Tokens.Elevation.shadow2)
+            } else {
+                ArtworkView(source: artwork, size: Self.artworkSide, cornerRadius: radius, placeholder: placeholder,
+                            elevation: Tokens.Elevation.shadow2)
+            }
+        }
+        .pageCover(artwork, radius: radius, elevation: Tokens.Elevation.shadow2, of: router.covers)
     }
 }
 
@@ -281,36 +315,42 @@ struct CollectionHeader<Actions: View>: View {
 struct TrackStack: View {
     var items: [TrackItem]
     var style: TrackRowStyle = .full
+    /// How many of the page's rows and covers come in before them, the first time it shows.
+    var comesAfter = 0
     var play: (Int) -> Void
 
-    @Environment(PlaybackStore.self) private var playback
     @FocusState private var focusedRow: TrackItem.ID?
 
+    /// As many rows as a window shows are made with the page; those of a longer list as they come into sight.
+    private static let atOnce = 20
+
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                TrackRowView(item: item, style: style, isCurrent: isCurrent(item), isPlaying: playback.isPlaying,
-                             showsActions: focusedRow == item.id, play: { self.play(index) })
-                    .padding(.horizontal, Tokens.Space.s2)
-                    .focusable(interactions: .activate)
-                    .focused($focusedRow, equals: item.id)
-                    .onKeyPress(.return) {
-                        mainAction(item, index)
-                        return .handled
-                    }
-                    .onTapGesture(count: 2) { mainAction(item, index) }
-                    .contextMenu { TrackActionsMenu(items: [item]) }
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { mainAction(item, index) }
-                if index < items.count - 1 {
-                    Divider().opacity(0.5)
-                }
-            }
+        if items.count > Self.atOnce {
+            LazyVStack(spacing: 0) { rows }
+        } else {
+            VStack(spacing: 0) { rows }
         }
     }
 
-    private func isCurrent(_ item: TrackItem) -> Bool {
-        item.track != nil && item.track == playback.nowPlaying?.track
+    private var rows: some View {
+        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+            ListedTrackRow(item: item.at(index), style: style, selected: focusedRow == item.id) { play($0) }
+                .padding(.horizontal, Tokens.Space.s2)
+                .focusable(interactions: .activate)
+                .focused($focusedRow, equals: item.id)
+                .onKeyPress(.return) {
+                    mainAction(item, index)
+                    return .handled
+                }
+                .onTapGesture(count: 2) { mainAction(item, index) }
+                .contextMenu { TrackActionsMenu(items: [item]) }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { mainAction(item, index) }
+                .comesIn(comesAfter + index)
+            if index < items.count - 1 {
+                Divider().opacity(0.5)
+            }
+        }
     }
 
     /// Plays from the row; an item that cannot play here opens its link instead.
@@ -326,27 +366,28 @@ struct TrackStack: View {
 /// The context menu and double-click of a List of tracks with a selection (its rows' More opens the
 /// same menu for one row; the selected rows show their play button and More).
 struct TrackListActions: ViewModifier {
-    var items: [TrackItem]
-    /// Plays from the row at an index of `items`.
-    var play: (Int) -> Void
+    /// The list's songs, asked for when something is done with them.
+    var items: () -> [TrackItem]
+    /// Plays from a song's place in its list.
+    var play: (TrackItem) -> Void
 
     func body(content: Content) -> some View {
         content.contextMenu(forSelectionType: TrackItem.ID.self) { ids in
-            TrackActionsMenu(items: items.filter { ids.contains($0.id) })
+            TrackActionsMenu(items: items().filter { ids.contains($0.id) })
         } primaryAction: { ids in
-            guard let id = ids.first, let index = items.firstIndex(where: { $0.id == id }) else { return }
-            if items[index].canPlay {
-                play(index)
-            } else if items[index].opensLink {
+            guard let id = ids.first, let item = items().first(where: { $0.id == id }) else { return }
+            if item.canPlay {
+                play(item)
+            } else if item.opensLink {
                 // It cannot play here: its main action opens it in its service.
-                ServiceLink.open(items[index].link)
+                ServiceLink.open(item.link)
             }
         }
     }
 }
 
 extension View {
-    func trackListActions(_ items: [TrackItem], play: @escaping (Int) -> Void) -> some View {
+    func trackListActions(_ items: @escaping () -> [TrackItem], play: @escaping (TrackItem) -> Void) -> some View {
         modifier(TrackListActions(items: items, play: play))
     }
 }
@@ -397,27 +438,6 @@ struct AddMusicFolderButton: View {
             Label("Add Music Folder…", systemImage: "folder.badge.plus")
         }
         .buttonStyle(PillButtonStyle(prominent: prominent))
-    }
-}
-
-/// A button that scales on press (album covers 97 %, small buttons 92 %), on the Spring.
-struct PressScaleStyle: ButtonStyle {
-    var scale: CGFloat
-
-    func makeBody(configuration: Configuration) -> some View {
-        PressScaleBody(configuration: configuration, scale: scale)
-    }
-}
-
-private struct PressScaleBody: View {
-    let configuration: ButtonStyleConfiguration
-    let scale: CGFloat
-    @Environment(\.effects) private var effects
-
-    var body: some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? scale : 1)
-            .animation(Motion.unless(!effects.animates, Motion.press), value: configuration.isPressed)
     }
 }
 

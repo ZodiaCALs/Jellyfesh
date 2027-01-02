@@ -26,6 +26,10 @@ final class WelcomeTests: XCTestCase {
         appStore.stores = [.appStore]
         XCTAssertEqual(WelcomeInfo.proLines(appStore), [.store])
         XCTAssertEqual(WelcomeInfo.proLines(preview: false, codes: true, sellsInStore: true), [.code, .store])
+        // With accounts (ADR-0057) the line speaks of both.
+        var accounts = ProState.inactive
+        accounts.accounts = true
+        XCTAssertEqual(WelcomeInfo.proLines(accounts), [.account, .storeCopies])
         var preview = ProState.inactive
         preview.preview = true
         XCTAssertEqual(WelcomeInfo.proLines(preview), [.preview])

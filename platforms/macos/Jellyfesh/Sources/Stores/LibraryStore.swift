@@ -28,6 +28,12 @@ final class LibraryStore {
 
     /// Grows whenever the catalogue, a playlist, a favourite or a play count changes.
     private(set) var revision: UInt64 = 0
+    /// When each part of it changed last. A list is read again when what it shows has moved, and not for a song that was
+    /// played (docs/core-api.md, "Long lists"); each is told by itself, so that only who shows it hears of it.
+    private(set) var songsRevision: UInt64 = 0
+    private(set) var playlistsRevision: UInt64 = 0
+    private(set) var favoritesRevision: UInt64 = 0
+    private(set) var playsRevision: UInt64 = 0
     private(set) var scanning = false
     /// The latest scan progress or result.
     private(set) var scan: ScanState?
@@ -61,6 +67,11 @@ final class LibraryStore {
     func apply(revision value: UInt64) {
         guard value != revision else { return }
         revision = value
+        let now = client.libraryRevisions() ?? LibraryRevisions(all: value)
+        if songsRevision != now.songs { songsRevision = now.songs }
+        if playlistsRevision != now.playlists { playlistsRevision = now.playlists }
+        if favoritesRevision != now.favorites { favoritesRevision = now.favorites }
+        if playsRevision != now.plays { playsRevision = now.plays }
         Task { await refresh() }
     }
 
@@ -97,9 +108,9 @@ final class LibraryStore {
         return createdPlaylist
     }
 
-    /// Folders, counts and playlists, queried again when the revision moved.
+    /// Folders, counts and playlists, queried again when they moved.
     func refresh(force: Bool = false) async {
-        let current = revision
+        let current = max(songsRevision, playlistsRevision)
         guard force || loadedRevision != current else { return }
         loadedRevision = current
         async let roots = client.roots()

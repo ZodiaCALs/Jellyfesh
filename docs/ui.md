@@ -1073,8 +1073,8 @@ ADR-0051, in every app. *(core)* for what is current and for the setting.
 ADR-0059, in every app. *(core)* for the values, what is free, long notes and
 estimated words.
 
-* **Lyrics Look**, a button with "Aa" in Now Playing's top bar, beside Show
-  Translations, while lyrics show (the Lyrics pane, the Lyrics layout). It opens a menu
+* **Lyrics Look**, a button with "Aa" in Now Playing's top bar, before Show
+  Translations and Vinyl, while lyrics show (the Lyrics pane, the Lyrics layout). It opens a menu
   on the app's glass beside the lyrics, 320 px wide (a sheet from below on phones), that
   leaves the lyrics in sight. Every change shows on them at once and is saved at once: no
   Keep and Undo. In this order:

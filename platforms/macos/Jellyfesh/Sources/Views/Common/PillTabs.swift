@@ -75,10 +75,10 @@ private struct ScrollingPillTabs<Value: Hashable>: View {
                     edge(faded: more.below, from: .leading, to: .trailing)
                 }
                 .padding(-shadowRoom)
-                .animation(Motion.unless(!effects.animates, Motion.hover), value: more)
+                .animation(effects.moves.hover, value: more)
             }
             .onChange(of: selection, initial: true) { _, chosen in
-                withAnimation(Motion.unless(!effects.animates, Motion.move)) {
+                withAnimation(effects.moves.mark) {
                     scroll.scrollTo(chosen, anchor: .center)
                 }
             }
@@ -103,6 +103,7 @@ private struct PillTabsRow<Value: Hashable>: View {
     var stretch: Bool
 
     @Environment(\.palette) private var palette
+    @Environment(\.effects) private var effects
 
     var body: some View {
         HStack(spacing: Tokens.Space.s1) {
@@ -110,7 +111,11 @@ private struct PillTabsRow<Value: Hashable>: View {
                 PillTab(title: option.title, selected: option.value == selection, stretch: stretch) {
                     selection = option.value
                 }
+                .markPlace(option.value)
             }
+        }
+        .glidingMark(at: selection, on: effects.moves.mark) {
+            SegmentThumb()
         }
         .padding(Tokens.Space.s1)
         .background(Capsule().fill(palette[Tokens.Line.fill]))
@@ -135,11 +140,6 @@ private struct PillTab: View {
                 .foregroundStyle(palette[selected || hovering ? Tokens.Ink.ink90 : Tokens.Ink.ink70])
                 .padding(.horizontal, stretch ? Tokens.Space.s3 : Tokens.Space.s4)
                 .frame(maxWidth: stretch ? .infinity : nil, minHeight: 36)
-                .background {
-                    if selected {
-                        SegmentThumb()
-                    }
-                }
                 .contentShape(Capsule())
                 .contentShape(.focusEffect, Capsule())
         }

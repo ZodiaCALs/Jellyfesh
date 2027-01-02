@@ -280,7 +280,7 @@ fn the_password_stays_in_the_keystore() {
     assert!(set_proxy(&env, back).has_password);
     env.run(
         Command::SetProxyPassword {
-            password: String::new(),
+            password: String::new().into(),
         },
         |e| matches!(e, Event::Settings(s) if !s.proxy.has_password),
     );

@@ -17,8 +17,8 @@
   // From v0.1.1 the Fluid backdrop too (ADR-0039, Pro: the look says which backdrop to draw).
   // ADR-0038: the artist names and the album under the title open their pages (the library's, or
   // the song's source's when it gave their ids; plain text otherwise), closing Now Playing; at the
-  // top right, Show Translations (while the lyrics have a translation; it has a key), Lyrics Look (while the
-  // lyrics show; ADR-0059, LyricsLook.svelte) and Vinyl, which turns the artwork into a record turning while
+  // top right, Lyrics Look (while the lyrics show; ADR-0059, LyricsLook.svelte), Show Translations (while the
+  // lyrics have a translation; it has a key) and Vinyl, which turns the artwork into a record turning while
   // music plays (Pro: the Pro sheet without it; Vinyl.svelte).
   import { MediaQuery } from 'svelte/reactivity';
   import Art from '../components/Art.svelte';
@@ -195,6 +195,7 @@
       {/each}
     </div>
     <div class="tools">
+      {#if lyricsShow}<LyricsLook />{/if}
       {#if translatable}
         <button
           class="icon-button in-bar on-stage"
@@ -206,7 +207,6 @@
           <Icon name="translate" />
         </button>
       {/if}
-      {#if lyricsShow}<LyricsLook />{/if}
       <button
         class="icon-button in-bar on-stage vinyl-button"
         aria-pressed={vinyl}
@@ -395,7 +395,7 @@
   .seg-icon {
     display: none;
   }
-  /* Show Translations and Vinyl, at the top right. */
+  /* Lyrics Look, Show Translations and Vinyl, at the top right. */
   .tools {
     grid-column: 3;
     justify-self: end;

@@ -10,13 +10,18 @@ struct TrialBar: View {
     @Environment(ProStore.self) private var pro
     @Environment(\.palette) private var palette
     @Environment(\.look) private var look
+    @Environment(\.effects) private var effects
 
     var body: some View {
-        if let note = trial.note {
-            bar(note)
-                .transition(.opacity)
-                .onAppear { VoiceOver.say(String(localized: "Trying a new look."), politely: true) }
+        // No taller than the bar, and nothing without one.
+        ZStack {
+            if let note = trial.note {
+                bar(note)
+                    .transition(Passing { effects.moves.notice(edge: -1) })
+                    .onAppear { VoiceOver.say(String(localized: "Trying a new look."), politely: true) }
+            }
         }
+        .animation(effects.moves.holding, value: trial.note != nil)
     }
 
     private func bar(_ note: TrialNote) -> some View {

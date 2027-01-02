@@ -10,43 +10,75 @@ import SwiftUI
 /// A section's groups, one under another, in Settings' column. The list is as wide as the page, so it scrolls
 /// under the pointer anywhere and its bar stands at the window's edge.
 struct SettingsCardsColumn<Content: View>: View {
+    /// The card (by its `id`) that the section opens at, in place of its top.
+    var opensAt: String?
     @ViewBuilder var content: Content
     @Environment(\.look) private var look
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Space.s5) {
-                content
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Space.s5) {
+                    content
+                }
+                .frame(maxWidth: SettingsPage.readingWidth, alignment: .leading)
+                // In line with the title over them.
+                .padding(.horizontal, look.spacing(Tokens.Space.s7))
+                .padding(.top, Tokens.Space.s5)
+                .padding(.bottom, Tokens.Space.s7)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: SettingsPage.readingWidth, alignment: .leading)
-            // In line with the title over them.
-            .padding(.horizontal, look.spacing(Tokens.Space.s7))
-            .padding(.top, Tokens.Space.s5)
-            .padding(.bottom, Tokens.Space.s7)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .clearScrollTrack()
+            .task(id: opensAt) {
+                // Once the cards have their places.
+                guard let opensAt, (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
+                reader.scrollTo(opensAt, anchor: .center)
+            }
         }
-        .clearScrollTrack()
     }
 }
 
 /// A group: its heading (with an optional control at its end, such as Install from File…) and an
 /// optional note, then its rows, in a Mist card.
 struct SettingsCard<Content: View, Accessory: View>: View {
-    var title: LocalizedStringKey?
+    var title: Text?
+    /// A picture before the heading.
+    var symbol: String?
     var note: Text?
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
     @Environment(\.palette) private var palette
 
+    init(title: LocalizedStringKey?, note: Text?, @ViewBuilder accessory: () -> Accessory,
+         @ViewBuilder content: () -> Content) {
+        self.init(heading: title.map { Text($0) }, note: note, accessory: accessory, content: content)
+    }
+
+    init(heading: Text?, symbol: String? = nil, note: Text?, @ViewBuilder accessory: () -> Accessory,
+         @ViewBuilder content: () -> Content) {
+        title = heading
+        self.symbol = symbol
+        self.note = note
+        self.accessory = accessory()
+        self.content = content()
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s1) {
             if let title {
                 HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.s3) {
-                    Text(title)
-                        .typography(Tokens.TypeRoles.section)
-                        .foregroundStyle(palette[Tokens.Ink.ink90])
-                        .accessibilityAddTraits(.isHeader)
+                    HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.s2) {
+                        if let symbol {
+                            Image(systemName: symbol)
+                                .imageScale(.medium)
+                                .accessibilityHidden(true)
+                        }
+                        title
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    .typography(Tokens.TypeRoles.section)
+                    .foregroundStyle(palette[Tokens.Ink.ink90])
                     Spacer(minLength: 0)
                     accessory
                 }
@@ -76,19 +108,33 @@ extension SettingsCard where Accessory == EmptyView {
     }
 }
 
+private struct CompactRowsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Rows in a menu of the app's own (the lyrics'): closer together than a card's, and in smaller type.
+    var compactRows: Bool {
+        get { self[CompactRowsKey.self] }
+        set { self[CompactRowsKey.self] = newValue }
+    }
+}
+
 /// A row: its label and a line of help, and its control at the end; or under them, `stacked`, and
-/// where the card is too narrow for a wide control beside its label (a small window, long words).
+/// where the card is too narrow for a wide control beside its label (a small window, long words). A row
+/// without a label is the card's one setting, which the heading names.
 struct SettingsRow<Control: View>: View {
-    var title: Text
+    var title: Text?
     var help: Text?
     /// The control goes under the label, the width of the card (sliders, pictures, lists).
     var stacked = false
     @ViewBuilder var control: Control
 
     @Environment(\.palette) private var palette
+    @Environment(\.compactRows) private var compact
 
     /// The least room a label keeps beside its control.
-    private static var labelWidth: CGFloat { 160 }
+    private var labelWidth: CGFloat { compact ? 96 : 160 }
 
     var body: some View {
         Group {
@@ -98,19 +144,19 @@ struct SettingsRow<Control: View>: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: Tokens.Space.s3) {
                         label
-                            .frame(idealWidth: Self.labelWidth, maxWidth: .infinity, alignment: .leading)
+                            .frame(idealWidth: labelWidth, maxWidth: .infinity, alignment: .leading)
                         control
                     }
                     under
                 }
             }
         }
-        .padding(.vertical, Tokens.Space.s3)
-        .frame(minHeight: 60)
+        .padding(.vertical, compact ? Tokens.Space.s1 : Tokens.Space.s3)
+        .frame(minHeight: compact ? 36 : 60)
     }
 
     private var under: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+        VStack(alignment: .leading, spacing: compact ? Tokens.Space.s2 : Tokens.Space.s3) {
             label
             control
         }
@@ -118,12 +164,14 @@ struct SettingsRow<Control: View>: View {
 
     private var label: some View {
         VStack(alignment: .leading, spacing: 2) {
-            title
-                .lookFont(size: 15, weight: .semibold)
-                .foregroundStyle(palette[Tokens.Ink.ink90])
+            if let title {
+                title
+                    .lookFont(size: compact ? 13 : 15, weight: .semibold)
+                    .foregroundStyle(palette[Tokens.Ink.ink90])
+            }
             if let help {
                 help
-                    .lookFont(size: 13)
+                    .lookFont(size: compact ? 12 : 13)
                     .foregroundStyle(palette[Tokens.Ink.ink70])
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -145,6 +193,7 @@ struct SettingsToggleRow: View {
     var help: Text?
     var badged: Bool
     @Binding var isOn: Bool
+    @Environment(\.compactRows) private var compact
 
     init(_ title: LocalizedStringKey, help: LocalizedStringKey? = nil, badged: Bool = false, isOn: Binding<Bool>) {
         self.init(title: Text(title), help: help.map { Text($0) }, badged: badged, isOn: isOn)
@@ -167,6 +216,7 @@ struct SettingsToggleRow: View {
                     title
                 }
                 .toggleStyle(.switch)
+                .controlSize(compact ? .small : .regular)
                 .labelsHidden()
             }
         }
@@ -190,6 +240,7 @@ struct SettingsDivider: View {
 struct SettingsRows<Item: Identifiable, Row: View>: View {
     var items: [Item]
     @ViewBuilder var row: (Item) -> Row
+    @Environment(\.effects) private var effects
 
     init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
         self.items = items
@@ -197,12 +248,18 @@ struct SettingsRows<Item: Identifiable, Row: View>: View {
     }
 
     var body: some View {
-        ForEach(items) { item in
-            if item.id != items.first?.id {
-                SettingsDivider()
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(items) { item in
+                VStack(alignment: .leading, spacing: 0) {
+                    if item.id != items.first?.id {
+                        SettingsDivider()
+                    }
+                    row(item)
+                }
+                .transition(Passing(grows: true, most: 1) { effects.moves.row })
             }
-            row(item)
         }
+        .rowsGlide(items.map(\.id))
     }
 }
 
@@ -210,10 +267,11 @@ struct SettingsRows<Item: Identifiable, Row: View>: View {
 struct SettingsNote: View {
     var text: Text
     @Environment(\.palette) private var palette
+    @Environment(\.compactRows) private var compact
 
     var body: some View {
         text
-            .lookFont(size: 13)
+            .lookFont(size: compact ? 12 : 13)
             .foregroundStyle(palette[Tokens.Ink.ink70])
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -287,7 +345,7 @@ private struct SettingsDisclosureBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(Motion.unless(!effects.animates, Motion.move)) {
+                withAnimation(effects.moves.rows) {
                     configuration.isExpanded.toggle()
                 }
             } label: {
@@ -317,7 +375,7 @@ private struct SettingsDisclosureBody: View {
                 }
                 .padding(.leading, indent)
                 .padding(.bottom, Tokens.Space.s2)
-                .transition(.opacity)
+                .transition(Passing { effects.moves.row })
             }
         }
     }

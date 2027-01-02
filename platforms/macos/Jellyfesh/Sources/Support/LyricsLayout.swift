@@ -5,6 +5,20 @@
 import CoreGraphics
 import Foundation
 
+/// Lyrics Size (ADR-0059): what Now Playing's line, translation and romanization sizes are multiplied by.
+enum LyricsScale {
+    static let range: ClosedRange<Float> = 0.6...2
+    static let step: Float = 0.05
+    /// The sizes as designed.
+    static let own: Float = 1
+
+    /// The size the core keeps for `scale`: within the range, in its steps.
+    static func kept(_ scale: Float) -> Float {
+        guard scale.isFinite else { return own }
+        return min(max((scale / step).rounded() * step, range.lowerBound), range.upperBound)
+    }
+}
+
 enum LyricsLayout {
     /// A line under a lyric line: romanization first (it reads the original aloud), then the
     /// translation, each only when the Lyrics settings show it and the text is not blank.
@@ -102,5 +116,48 @@ enum LyricsLayout {
                 return false
             }
         }
+    }
+}
+
+/// Where the lyrics' lines stand in their pane: one under another, and all of them moved so that the one to follow has
+/// its place.
+struct LyricsGlide: Equatable {
+    /// Each line's own place in the column, from its top to its bottom, by its place in the document.
+    private var lines: [Int: ClosedRange<CGFloat>] = [:]
+    private var first: Int?
+    private var last: Int?
+    private var pane: CGFloat
+    private var anchor: CGFloat
+
+    /// `heights`: the lines' that are shown; `pane`: the pane's. The line to follow has the point `anchor` of its height
+    /// at the same point of the pane's.
+    init(heights: [Int: CGFloat], gap: CGFloat, pane: CGFloat, anchor: CGFloat) {
+        self.pane = pane
+        self.anchor = anchor
+        var top: CGFloat = 0
+        for index in heights.keys.sorted() {
+            let height = max(heights[index] ?? 0, 0)
+            lines[index] = top...(top + height)
+            top += height + gap
+            if first == nil { first = index }
+            last = index
+        }
+    }
+
+    /// How far down the pane the column starts while `line` is followed; before any line is, as the first one.
+    func top(following line: Int?) -> CGFloat {
+        guard let place = (line ?? first).flatMap({ lines[$0] }) else { return pane * anchor }
+        return pane * anchor - (place.lowerBound + (place.upperBound - place.lowerBound) * anchor)
+    }
+
+    /// The same kept to where a line, the first or the last, stands at the place of the one to follow.
+    func held(_ top: CGFloat) -> CGFloat {
+        min(max(top, self.top(following: last)), self.top(following: first))
+    }
+
+    /// Whether the middle of a line can be seen with the column starting at `top`.
+    func shows(_ line: Int, from top: CGFloat) -> Bool {
+        guard let place = lines[line] else { return false }
+        return (0...max(pane, 0)).contains(top + (place.lowerBound + place.upperBound) / 2)
     }
 }

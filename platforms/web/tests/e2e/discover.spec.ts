@@ -87,7 +87,7 @@ test('Settings › Extensions: Jellyfesh Pro, its code, and the extensions', asy
   await expect(list.getByRole('heading', { name: 'AI Lyrics' })).toBeVisible();
   await expect(list.getByRole('heading', { name: 'AI Sorting' })).toBeVisible();
   await expect(list.getByRole('heading', { name: 'Customize' })).toBeVisible();
-  await expect(list.getByText(/Version 0\.0\.7 · Jellyfesh/).first()).toBeVisible();
+  await expect(list.getByText(/Version \d+\.\d+\.\d+ · Jellyfesh/).first()).toBeVisible();
   await expect(list.getByRole('button', { name: 'Uninstall…' }).first()).toBeVisible();
   // Extensions are not sources.
   await page.getByRole('tab', { name: 'Sources' }).click();

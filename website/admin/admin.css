@@ -1694,6 +1694,13 @@ p + .hint {
   margin-top: 6px;
 }
 
+/* A button whose words are wider than its card takes two lines. */
+.actions > .btn {
+  max-width: 100%;
+  padding-block: 5px;
+  white-space: normal;
+}
+
 .actions + .hint {
   margin-top: 10px;
 }
@@ -2705,9 +2712,11 @@ p > mark {
     clip-path: inset(50%);
   }
 
+  /* Six parts: half of the first line for the device, a third for its state and the rest for Sign Out, which a
+     wide font may make larger than that; three to a line under them. */
   .sessions tr {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 10px 16px;
     padding: 14px 16px 15px;
     border-bottom: 1px solid var(--line);
@@ -2719,6 +2728,7 @@ p > mark {
 
   .sessions td,
   .sessions td:is(:first-child, :last-child) {
+    grid-column: span 2;
     height: auto;
     padding: 0;
     border: 0;
@@ -2732,19 +2742,20 @@ p > mark {
     font-size: 12.5px;
   }
 
-  .sessions .main {
+  .sessions td.main {
     grid-row: 1;
-    grid-column: 1 / 3;
+    grid-column: 1 / 4;
     width: auto;
   }
 
-  .sessions :is(.state, .end) {
+  .sessions td:is(.state, .end) {
     grid-row: 1;
-    grid-column: 3;
+    grid-column: 4 / 6;
     align-self: center;
   }
 
-  .sessions .end {
+  .sessions td.end {
+    grid-column: 6;
     justify-self: end;
   }
 }

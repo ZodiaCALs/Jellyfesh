@@ -9,13 +9,11 @@ struct SongsView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(PlaybackStore.self) private var playback
     @State private var selection = Set<TrackItem.ID>()
-    @State private var favorites = Set<TrackReference>()
 
     private var songs: SongsModel { model.pages.songs }
 
     var body: some View {
         let list = songs.list
-        let items = list.items.map { TrackItem(song: $0, favorite: favorites.contains($0.reference)) }
         List(selection: $selection) {
             PageHeader(title: String(localized: "Songs"), subtitle: subtitle) {
                 HStack(spacing: Tokens.Space.s2) {
@@ -30,19 +28,16 @@ struct SongsView: View {
             .padding(.vertical, Tokens.Space.s4)
             .trackListRow()
             .selectionDisabled()
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                TrackRowView(item: item, isCurrent: item.track == playback.nowPlaying?.track,
-                             isPlaying: playback.isPlaying, showsActions: selection.contains(item.id),
-                             play: { songs.play(from: index, on: playback) })
+            ForEach(list.items) { item in
+                ListedTrackRow(item: item, selected: selection.contains(item.id)) { songs.play(from: $0, on: playback) }
+                    .comesIn(item.place)
                     .trackListRow()
                     .tag(item.id)
-                    .onAppear { list.rowAppeared(index: index) }
+                    .onAppear { list.rowAppeared(index: item.place) }
             }
         }
         .fieldList()
-        .trackListActions(items) { index in
-            songs.play(from: index, on: playback)
-        }
+        .trackListActions({ list.items }) { songs.play(from: $0.place, on: playback) }
         .overlay {
             if list.items.isEmpty, list.loadedRevision != nil || list.error != nil {
                 EmptyState(title: "No Songs Yet", symbol: "music.note",
@@ -51,22 +46,13 @@ struct SongsView: View {
                 }
             }
         }
-        .navigationTitle(Text("Songs"))
+        .pageTitle(Text("Songs"))
         // Refresh (ADR-0044): the songs read again.
         .pageRefresh(.songs, reload: {
-            Task { await list.reload(revision: library.revision) }
+            Task { await list.reload(revision: library.songsRevision) }
         })
-        .task(id: library.revision) {
-            await list.load(revision: library.revision)
-        }
-        .task(id: FavoriteMarksKey(revision: library.revision, rows: list.items.count)) {
-            // Favourite marks for the rows loaded so far, again whenever the library moves (a
-            // row's heart changes it).
-            let refs = list.items.map(\.reference)
-            guard !refs.isEmpty else { return }
-            if let found = try? await library.client.favoriteTracks(among: refs) {
-                favorites = found
-            }
+        .reads(at: [library.songsRevision, library.favoritesRevision]) {
+            await songs.load(revision: library.songsRevision, favorites: library.favoritesRevision)
         }
     }
 
@@ -80,7 +66,7 @@ struct SongsView: View {
         PillMenu {
             Picker("Sort By", selection: Binding(
                 get: { songs.sort },
-                set: { sort in Task { @MainActor in await songs.choose(sort, revision: library.revision) } }
+                set: { sort in Task { @MainActor in await songs.choose(sort, revision: library.songsRevision) } }
             )) {
                 Text("Title").tag(SongSort.title)
                 Text("Artist").tag(SongSort.artist)
@@ -91,7 +77,7 @@ struct SongsView: View {
             .pickerStyle(.inline)
             Toggle("Descending", isOn: Binding(
                 get: { songs.descending },
-                set: { value in Task { @MainActor in await songs.setSort(songs.sort, descending: value, revision: library.revision) } }
+                set: { value in Task { @MainActor in await songs.setSort(songs.sort, descending: value, revision: library.songsRevision) } }
             ))
         } words: {
             Label("Sort", systemImage: "arrow.up.arrow.down")
@@ -109,7 +95,8 @@ struct FavoritesView: View {
 
     var body: some View {
         let list = model.pages.favorites
-        let items = list.items.enumerated().map { TrackItem(row: $0.element.row, id: "f\($0.offset)") }
+        // Whose heart was given, and what the library says of them.
+        let revision = max(library.favoritesRevision, library.songsRevision)
         // "No Favourites Yet": no song has the heart and no source likes anything.
         let empty = list.items.isEmpty && !sourceLibrary.anyLiked && (list.loadedRevision != nil || list.error != nil)
         List(selection: $selection) {
@@ -124,13 +111,12 @@ struct FavoritesView: View {
             .padding(.vertical, Tokens.Space.s4)
             .trackListRow()
             .selectionDisabled()
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                TrackRowView(item: item, isCurrent: item.track == playback.nowPlaying?.track,
-                             isPlaying: playback.isPlaying, showsActions: selection.contains(item.id),
-                             play: { playback.play(.favorites, from: index) })
+            ForEach(list.items) { item in
+                ListedTrackRow(item: item, selected: selection.contains(item.id)) { playback.play(.favorites, from: $0) }
+                    .comesIn(item.place)
                     .trackListRow()
                     .tag(item.id)
-                    .onAppear { list.rowAppeared(index: index) }
+                    .onAppear { list.rowAppeared(index: item.place) }
             }
             // Nothing hearted and nothing liked anywhere, above the sources that like nothing yet.
             if empty && !sourceLibrary.likes.isEmpty {
@@ -140,14 +126,16 @@ struct FavoritesView: View {
             }
             // Each signed-in source's likes, in its own section (ADR-0024).
             ForEach(sourceLibrary.likes) { shown in
-                SourceLibrarySection(source: shown.source, nothingLiked: shown.nothingLiked)
-                    .trackListRow()
-                    .selectionDisabled()
+                SourceLikesRows(shown: shown, selection: selection)
             }
         }
         .fieldList()
-        .trackListActions(items) { index in
-            playback.play(.favorites, from: index)
+        .trackListActions({ list.items + sourceLibrary.likedSongRows }) { item in
+            if let queue = sourceLibrary.queue(from: item) {
+                playback.play(tracks: queue.tracks, from: queue.start)
+            } else {
+                playback.play(.favorites, from: item.place)
+            }
         }
         .overlay {
             if empty && sourceLibrary.likes.isEmpty {
@@ -157,26 +145,18 @@ struct FavoritesView: View {
         .onAppear {
             sourceLibrary.pageOpened(.favourites)
         }
-        .navigationTitle(Text("Favourites"))
+        .pageTitle(Text("Favourites"))
         // Refresh (ADR-0044): the hearts read again, and the sources' likes asked for again.
         .pageRefresh(.favourites, reload: {
-            Task { await list.reload(revision: library.revision) }
+            Task { await list.reload(revision: revision) }
         })
-        .task(id: library.revision) {
-            await list.load(revision: library.revision)
-        }
+        .reads(at: revision) { await list.load(revision: revision) }
     }
 
     private func emptyState(error: String?) -> some View {
         EmptyState(title: "No Favourites Yet", symbol: "heart", message: "Songs you mark with the heart appear here.",
                    error: error)
     }
-}
-
-/// When Songs asks which of its rows are favourites: as rows load, and whenever the library moves.
-private struct FavoriteMarksKey: Equatable {
-    var revision: UInt64
-    var rows: Int
 }
 
 /// When a page reads its lists: whenever the library moves, and at each Refresh (ADR-0044).

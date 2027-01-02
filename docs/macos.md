@@ -1,4 +1,4 @@
-# The macOS app (v0.1.2)
+# The macOS app (v0.2.0)
 
 SwiftUI on macOS 14.2 and later, over the Rust core through the UniFFI bindings
 ([`ffi.md`](ffi.md)). The app holds no business logic (ADR-0001): it shows the
@@ -13,6 +13,80 @@ from the generated bindings are listed below so they can be checked quickly.
 
 The newest version comes first. What an older part says holds until a newer one
 says otherwise.
+
+## v0.2.0: movement, the lyrics' menu, language and proxy
+
+### Movement (ADR-0056)
+
+* **One place.** `Design/Movement.swift` says for every row of ui.md's table how far something comes, from what size and
+  on which curve, at the level that holds (`Movement`: lively, calm, fades, none; the rule and the springs are held to
+  `tests/contract/movement.json`). A view asks `effects.moves` and has no number of its own. Beside it are the movements
+  that take more than an animation: what comes and goes (`Passing.swift`), marks (`GlidingMark.swift`), covers that fly
+  (`CoverFlight.swift`), what gives way under the pointer (`UnderPointer.swift`), the small windows
+  (`Platform/WindowEntrance.swift`) and light and dark (`Platform/WindowCrossfade.swift`).
+* **Pages.** SwiftUI's `NavigationStack` puts pages in and out with nothing between them on a Mac, so the window has its
+  own stack (`Views/PageStack.swift`). A page that another covers stays as it was, with its scrolling; until it is back it
+  takes no click or key, is hidden from VoiceOver and, once the movement is over, draws nothing that moves.
+* **A cover that flies** is drawn once over both pages at its larger size, and only moved and scaled. Where a cover is in
+  the window is asked when it is to fly: a list of covers has no more views for it than before. Without a place (scrolled
+  away, another window size) the page comes as any other.
+* **What goes asks again.** A `Passing` asks for its `Transit` as it leaves, because only then is it known which way the
+  next one came. Whatever holds it has to animate with the change (`.animation(moves.holding, value:)`), or SwiftUI takes
+  it out at once.
+* **Less movement** is `Movement`'s to answer. `Passing` tells SwiftUI that it has no motion: else SwiftUI would put a fade
+  of its own in its place while the system asks for less.
+* **The system's own.** Sheets, alerts, the menus the system draws, popovers, tooltips, switches and a list's dragged row
+  move as macOS moves them.
+* **Films.** `Tests/FilmTests.swift` films each movement on a clock eight times slower and puts its frames side by side
+  (`strip-*.png` among the screenshots, macOS 15 only). `Tests/SwitchTimeTests.swift` logs how long each switch takes to
+  show its page, and what the lyrics cost the processor while they are sung.
+
+### The lyrics' menu, and words one by one (ADR-0059)
+
+* **The rows are one set** (`Views/Common/LyricsLookRows.swift`) for the menu over Now Playing
+  (`Views/NowPlaying/LyricsLookMenu.swift`) and for Settings › Appearance › Lyrics; what they do is in
+  `Stores/LyricsLookEditor.swift`: the menu saves, Settings tries.
+* **The menu is a panel in the window**, not a popover: a popover would stand over the lyrics and take Esc and Space from
+  the window. `LuminousGeometry.lookMenu` puts it beside the lyrics, or on the dock in a narrow window. It holds the keyboard
+  for all its rows, so Tab and the arrows reach them without the system's keyboard navigation.
+* **The words** are drawn letter by letter from the line's own layout (`Text.Layout`), moved and scaled as they are drawn, so
+  that the line never breaks anew. Those that stand are drawn when a word begins or ends, those on their way each frame.
+  `Support/LyricWords.swift` says where each word is at a time, and is what the tests ask.
+* **The lines glide** because each has a height of its own over the column (`LyricsColumn`), without a scroll view: in one, all
+  would move together. The wheel moves the column for 4 seconds, as before.
+* The fonts to choose from are one list (`Views/Common/FontList.swift`), Customize's Typeface too.
+
+### Long lists ([`core-api.md`](core-api.md), "Long lists")
+
+* **A row is made once**, as its page of the list is read (`PagedList`, `TrackItem.rows`), with its place in the list and its
+  heart. A page that is drawn again makes none of them again.
+* **A page hears of no music.** `ListedTrackRow` asks by itself whether its song plays; a row that is the same as before is not
+  drawn again (`TrackRowView` is `Equatable`).
+* **A row holds as little as it shows.** The names are text and the heart is a picture until the row is pointed at, selected or
+  has the keyboard; one layout (`SongColumns`) puts the album in a column or after the artist.
+* **What changed is read again, and only by the page that is seen** (`.reads(at:)`): the library store has a revision for songs,
+  playlists, hearts and plays each. A song that was played moves the plays alone.
+* A source's liked songs are rows of Favourites' own list, which makes them as they come into sight; `TrackStack` does the same
+  from 20 songs on. A source's cover that every row has left before the core began to fetch it is taken back.
+* `Tests/ScrollCostTests.swift` scrolls Songs, a playlist and a source's liked songs with thousands of rows and logs how long
+  the main thread works for a frame.
+
+### Accounts ([`accounts.md`](accounts.md)) and on-device models ([`models.md`](models.md))
+
+* `Views/Common/AccountSheets.swift` has Sign In to Jellyfesh Pro, with Make an Account as its second form, and Your Account.
+  `ProStore` sends what was typed and closes a sheet when the slice says that its work is done; `ProAccountText.swift` is the
+  tables of accounts.md. A sheet that leads to another closes first (`ProStore.sheetGone`): a window shows one at a time.
+* A password is in its field and in the command. Log no `CoreCommand`: Swift would print it.
+* `Views/Settings/ModelList.swift` draws the models of AI Lyrics and of AI Sorting alike (`Support/DeviceModels.swift`): one
+  group of radio buttons that the keyboard goes through, where a click chooses, and asks first before a download.
+
+### Language and proxy (ADR-0055, [`proxy.md`](proxy.md))
+
+* **The language** is the one System Settings keeps for the app (`AppleLanguages` in its defaults), so each shows the other's
+  choice. A bundle's words are fixed at its start: **Restart Now** opens the app again at the same place
+  (`Platform/AppLanguage.swift`, `Stores/LanguageStore.swift`).
+* **The system's proxies** are read from CFNetwork for each address the core asks about, automatic configuration scripts
+  included (`Platform/SystemProxyReader.swift`), and again when they change.
 
 ## v0.1.2: layouts, the mini player, lyrics and what opens first
 
@@ -68,7 +142,8 @@ has y downwards and the app's own functions for it turn AppKit's coordinates ove
   While its words are sung two copies of that text lie over it, each cut to its part; where the words
   are comes from the text as SwiftUI laid it out, so nothing is laid out again. The Lyrics pane, the
   lyrics bar, the mini player, the Artwork layout and Desktop Lyrics all draw their line with it.
-  `Support/LyricPieces.swift` has the pieces of a line and the geometry of the cut.
+  `Support/LyricPieces.swift` has the pieces of a line and the geometry of the part sung. (From v0.2.0 one drawing of
+  its letters takes the place of the two copies, above.)
 * **What is current** comes from the shared port (`LyricTimeline.place`): the app has no rule of its own
   for pauses.
 * **A click plays from there**, wherever on the line; a press that moves is a scroll
@@ -661,7 +736,7 @@ platforms/macos/
 │       │                   own models, FFI conversions, FFICoreClient, OfflineCoreClient, PlaybackClock
 │       ├── Stores/         @Observable stores per slice: playback, queue, library, settings, theme,
 │       │                   lyrics, search, sources (+ browse, sign-in), paged lists, router, toasts
-│       ├── Design/         palette, type and motion from the tokens, glass and the
+│       ├── Design/         palette and type from the tokens, what moves and how, glass and the
 │       │                   transparency setting, Misty field, controls, TimelineView schedules
 │       ├── Platform/       media session, Dock icon, device watcher, Low Power Mode and window
 │       │                   visibility, the shared keys (Space, Shift-arrows, Esc)
@@ -750,8 +825,8 @@ platforms/macos/
   the page.
 * **Settings.** A page of the main window, with pill tabs, in the order of `ui.md`.
   Appearance (theme, accent colour, transparency, Reduce Motion and Transparency, Layout, the
-  backdrop, lyrics size, alignment, translations, romanization and Gradual Change, the Mini Player
-  group, the app icon picker, Opening Animation, Customize…), Playback (output device; crossfade; Volume Levelling: ReplayGain and its preamp;
+  backdrop, the lyrics' look, the Mini Player group, the app icon picker, Animations with Opening
+  Animation, Language, Customize…), Playback (output device; crossfade; Volume Levelling: ReplayGain and its preamp;
   equalizer with the Preset picker from the core's `eq_presets()`, showing
   Custom once a band moves, the preamp, the bands and Reset to Flat; Streaming; Startup:
   Resume Playback), Library (folders with Show in Finder, Remove Folder… and
@@ -760,7 +835,7 @@ platforms/macos/
   once, space used and Remove All Downloads…), Sources (Add a Source; Installed with Install from File… in its
   heading: enable, sign-in by QR code, browser or fields, settings forms from
   each plugin's JSON Schema, "Version · Author", Uninstall…; Unofficial Plugins
-  with Allow Unofficial Plugins and its one warning, ADR-0033), Extensions, and About (Keyboard
+  with Allow Unofficial Plugins and its one warning, ADR-0033; Proxy), Extensions, and About (Keyboard
   Shortcuts, the version, Welcome Guide…, Plugin Guide…, the links, Check for Updates in direct
   downloads, the credits).
 * **App icon (ADR-0017).** The bundle icon is Ice. Automatic shows Steel in the
@@ -871,7 +946,7 @@ this revision (UniFFI 0.32.2) except `CoreConfig.bundledPlugins`.
   `PluginSummary.authMethods`/`settingsSchemaJson`/`settingsJson`/`icon`,
   `SourceTrack.artworkUrl`, `SourceItem.alsoIn`, `ThemeColor.rgba` (0xRRGGBBAA),
   `AuxTrack.lines: [UInt32: AuxLine]`, `Line.direction` (`.ltr`, `.rtl`, `.auto`), `Format.webVtt`.
-* `Settings.transparency: Float`, `Settings.lyricsSize: LyricsSize` (`.small`, `.medium`,
+* `Settings.transparency: Float`, `Settings.lyricsSize: LyricsSize` (until v0.1.2; `.small`, `.medium`,
   `.large`) and `Settings.lyricsAlign: LyricsAlign` (`.start`, `.center`).
 * **Assumed, not yet checked against a generated file:** `SourcesSnapshot.presets`, the record
   `SourcePreset` (`id`, `name`, `plugin`, `authMethods`, `needsAddress`, `address`,

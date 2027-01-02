@@ -19,6 +19,7 @@ struct DownloadsView: View {
     @Environment(PlaybackStore.self) private var playback
     @Environment(\.palette) private var palette
     @Environment(\.look) private var look
+    @Environment(\.effects) private var effects
     @State private var removing: DownloadRemoval?
 
     var body: some View {
@@ -44,19 +45,24 @@ struct DownloadsView: View {
                         LazyVStack(spacing: 0) {
                             ForEach(active) { entry in
                                 DownloadProgressRow(entry: entry)
+                                    .transition(Passing(grows: true) { effects.moves.row })
                             }
                         }
+                        .rowsGlide(active.map(\.id))
                         .surfaceCard()
                     }
                 }
-                ForEach(albums) { album in
+                ForEach(Array(albums.enumerated()), id: \.element.id) { index, album in
                     DownloadedAlbumSection(album: album) { entry in
                         play(album.entries, from: entry, shuffle: false)
                     } remove: { removal in
                         removing = removal
                     }
+                    .comesIn(index)
+                    .transition(Passing(grows: true) { effects.moves.row })
                 }
             }
+            .rowsGlide(albums.map(\.id))
             .pagePadding()
             .frame(maxWidth: 1100, alignment: .leading)
         }
@@ -79,7 +85,7 @@ struct DownloadsView: View {
         } message: {
             Text("The file is deleted from this device. You can download it again.")
         }
-        .navigationTitle(Text("Downloads"))
+        .pageTitle(Text("Downloads"))
     }
 
     /// "12 songs · 1.2 GB used", once something has downloaded.
@@ -201,11 +207,11 @@ private struct DownloadProgressRow: View {
             if let progress = DownloadsStore.progress(entry) {
                 HStack(spacing: Tokens.Space.s2) {
                     ProgressView(value: progress)
-                        .progressViewStyle(.linear)
-                        .controlSize(.small)
+                        .progressViewStyle(.running)
                     Text(progress, format: .percent.precision(.fractionLength(0)))
                         .typography(Tokens.TypeRoles.listSecondary)
                         .monospacedDigit()
+                        .numberRuns(to: progress)
                         .foregroundStyle(palette[Tokens.Ink.ink70])
                         .frame(minWidth: 40, alignment: .trailing)
                 }

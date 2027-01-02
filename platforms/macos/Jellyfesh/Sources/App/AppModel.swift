@@ -74,6 +74,8 @@ final class AppModel {
     let welcome: WelcomeStore
     /// The plugin guide (ADR-0048).
     let pluginGuide: PluginGuideStore
+    /// The language Jellyfesh is shown in (ADR-0055).
+    let language: LanguageStore
     /// Each page's Refresh, and a source's long list on its way (ADR-0044, ADR-0053).
     let refresh: RefreshStore
     let gathering: GatheringStore
@@ -106,7 +108,8 @@ final class AppModel {
     @ObservationIgnored private var movedDownloadFolder: String?
     @ObservationIgnored private var appliedAppearance: AppearanceOption?
 
-    init(client: CoreClient, startupError: String? = nil, distribution: AppDistribution = .source) {
+    init(client: CoreClient, startupError: String? = nil, distribution: AppDistribution = .source,
+         language: LanguageStore? = nil) {
         let tracker = CommandTracker()
         let toasts = ToastCenter()
         let playback = PlaybackStore(client: client, tracker: tracker)
@@ -152,6 +155,7 @@ final class AppModel {
         opening = OpeningStore()
         welcome = WelcomeStore()
         pluginGuide = PluginGuideStore()
+        self.language = language ?? LanguageStore()
         refresh = RefreshStore(client: client, tracker: tracker, toasts: toasts)
         gathering = GatheringStore(client: client, toasts: toasts)
         answers = CoreAnswers(client: client, tracker: tracker)
@@ -173,11 +177,18 @@ final class AppModel {
 
     /// Starts the core in the default folders with the plugins bundled in the app and this
     /// build's distribution. When it cannot start, the app runs on an offline client and the
-    /// window says why. Its first window opens under the opening animation (ADR-0047).
+    /// window says why. Its first window opens under the opening animation (ADR-0047), and after
+    /// Restart Now without it, where Jellyfesh was closed (ADR-0055).
     static func launch() -> AppModel {
+        let reopens = Reopening().take()
         let model = make()
-        model.opening.start(OpeningCopy(kept: .standard),
-                            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        if reopens {
+            model.language.reveals = true
+            model.openSettings(.appearance)
+        } else {
+            model.opening.start(OpeningCopy(kept: .standard),
+                                reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        }
         return model
     }
 
@@ -204,7 +215,8 @@ final class AppModel {
             model.downloads.folderAccess = downloadAccess
             model.downloads.musicFolderAccess = folderAccess
             model.movedDownloadFolder = downloadMoves.last?.to
-            model.desktopLyrics.attach(DesktopLyricsWindow { [unowned model] in
+            let movement: () -> Moves = { [unowned model] in model.moves }
+            model.desktopLyrics.attach(DesktopLyricsWindow(movement: movement) { [unowned model] in
                 AnyView(DesktopLyricsView().stores(model))
             })
             model.miniPlayer.attach(MiniPlayerWindow(player: model.miniPlayer, content: { [unowned model] in
@@ -213,9 +225,7 @@ final class AppModel {
                 AnyView(MiniPlayerTab().stores(model))
             }, menu: { [unowned model] in
                 MiniPlayerMenu.make(for: model)
-            }, still: { [unowned model] in
-                NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || model.settings.current.reduceEffects
-            }))
+            }, movement: movement))
             return model
         } catch {
             let reason = CoreClientError.describe(error)
@@ -232,6 +242,8 @@ final class AppModel {
         settings.onChange = { [weak self] value in
             self?.applyAppSettings(value)
         }
+        // What sources and plugins say comes in this language (ADR-0055), from the first state on.
+        client.setLanguage(language.inUse)
         let state = client.start { [weak self] events in
             self?.handle(events)
         }
@@ -279,8 +291,19 @@ final class AppModel {
         }, recorder: recorder))
     }
 
+    /// Settings › Appearance › Language › Restart Now (ADR-0055): closes the app and opens it again on this
+    /// page. The core stops first, as both would have the library open otherwise.
+    func restart() {
+        language.reopen()
+        shutdown()
+        Reopening.open {
+            NSApplication.shared.terminate(nil)
+        }
+    }
+
     /// Saves the session and stops the core (the app is quitting).
     func shutdown() {
+        guard !quitting else { return }
         quitting = true
         network.stop()
         deviceWatcher?.stop()
@@ -404,6 +427,7 @@ final class AppModel {
                 if pro.apply(state) {
                     toasts.show(String(localized: "Jellyfesh Pro is on."), good: true)
                 }
+                if let news = pro.takeAccountNews() { toasts.show(news, good: true) }
             case .update(let state):
                 updates.apply(state)
             case .discover(let answer):
@@ -459,6 +483,7 @@ final class AppModel {
     /// (docs/core-api.md, "Settings").
     private func applyAppSettings(_ value: AppSettings) {
         if value.appearance != appliedAppearance {
+            if appliedAppearance != nil { WindowCrossfade.begin(NSApplication.shared.windows, router.moves) }
             appliedAppearance = value.appearance
             switch value.appearance {
             case .system: NSApplication.shared.appearance = nil
@@ -473,13 +498,21 @@ final class AppModel {
                          opensWhenWindowCloses: value.miniPlayer.openWhenWindowClosed)
     }
 
+    /// What moves now, for what no view draws (the small windows).
+    private var moves: Moves {
+        let settings = settings.current
+        return Moves(movement: Movement(settings.animations,
+                                        systemLess: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                                        reduceEffects: settings.reduceEffects))
+    }
+
     // MARK: Navigation helpers
 
     /// Shows the Settings page (ADR-0023: a page in the main window), at `tab` when one is given;
     /// Now Playing closes. The menus open the main window first.
     func openSettings(_ tab: SettingsTab? = nil) {
         if let tab { settingsTab = tab }
-        router.showNowPlaying(false, reduceMotion: true)
+        router.showNowPlaying(false)
         router.select(.settings)
     }
 
