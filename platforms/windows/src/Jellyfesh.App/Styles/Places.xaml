@@ -34,10 +34,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SidebarItem">
-                    <Grid x:Name="Root" Background="Transparent" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root" Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -53,8 +50,6 @@
                                         <Setter Target="Press.Opacity" Value="1" />
                                         <Setter Target="RestIcon.Foreground" Value="{ThemeResource JfInk90}" />
                                         <Setter Target="RestText.Foreground" Value="{ThemeResource JfInk90}" />
-                                        <Setter Target="Scale.ScaleX" Value="0.96" />
-                                        <Setter Target="Scale.ScaleY" Value="0.96" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -114,10 +109,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SidebarItem">
-                    <Grid x:Name="Root" Background="Transparent" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root" Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -131,8 +123,6 @@
                                     <VisualState.Setters>
                                         <Setter Target="Press.Opacity" Value="1" />
                                         <Setter Target="RestIcon.Foreground" Value="{ThemeResource JfInk90}" />
-                                        <Setter Target="Scale.ScaleX" Value="0.92" />
-                                        <Setter Target="Scale.ScaleY" Value="0.92" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">

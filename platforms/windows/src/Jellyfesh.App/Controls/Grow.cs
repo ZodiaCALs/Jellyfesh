@@ -2,6 +2,7 @@ using System.Numerics;
 using Jellyfesh.App.Platform;
 using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Windows.Foundation;
 
@@ -30,6 +31,10 @@ public static class Grow
             {
                 presenter.Loaded -= OnLoaded;
                 presenter.Loaded += OnLoaded;
+                if (presenter is FlyoutPresenter)
+                {
+                    Presses.Follow(presenter); // a popover's buttons; a menu has none
+                }
             }
         }));
 

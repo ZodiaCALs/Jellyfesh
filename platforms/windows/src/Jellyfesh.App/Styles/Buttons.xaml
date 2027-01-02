@@ -48,10 +48,7 @@
 
     <!-- A capsule: its surface, the ink-06 the pointer lays over it, its words. -->
     <ControlTemplate x:Key="JfPillTemplate" TargetType="Button">
-        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-            <Grid.RenderTransform>
-                <ScaleTransform x:Name="Scale" />
-            </Grid.RenderTransform>
+        <Grid x:Name="Root">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualState x:Name="Normal" />
@@ -63,8 +60,6 @@
                     <VisualState x:Name="Pressed">
                         <VisualState.Setters>
                             <Setter Target="Over.Opacity" Value="1" />
-                            <Setter Target="Scale.ScaleX" Value="0.96" />
-                            <Setter Target="Scale.ScaleY" Value="0.96" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Disabled">
@@ -85,10 +80,7 @@
 
     <!-- The same filled with the accent, which has its own colours under the pointer and pressed. -->
     <ControlTemplate x:Key="JfAccentPillTemplate" TargetType="Button">
-        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-            <Grid.RenderTransform>
-                <ScaleTransform x:Name="Scale" />
-            </Grid.RenderTransform>
+        <Grid x:Name="Root">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualState x:Name="Normal" />
@@ -100,8 +92,6 @@
                     <VisualState x:Name="Pressed">
                         <VisualState.Setters>
                             <Setter Target="Shape.Background" Value="{ThemeResource JfAccentPress}" />
-                            <Setter Target="Scale.ScaleX" Value="0.96" />
-                            <Setter Target="Scale.ScaleY" Value="0.96" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Disabled">
@@ -226,10 +216,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="HyperlinkButton">
-                    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -241,8 +228,6 @@
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="Over.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.96" />
-                                        <Setter Target="Scale.ScaleY" Value="0.96" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -341,10 +326,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -356,8 +338,6 @@
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="Over.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.96" />
-                                        <Setter Target="Scale.ScaleY" Value="0.96" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -383,8 +363,6 @@
                                         <Setter Target="Shape.Background" Value="{ThemeResource JfAccentSoft}" />
                                         <Setter Target="Content.Foreground" Value="{ThemeResource JfAccentText}" />
                                         <Setter Target="Over.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.96" />
-                                        <Setter Target="Scale.ScaleY" Value="0.96" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="CheckedDisabled">
@@ -439,10 +417,7 @@
 
     <!-- A circle: its surface (none in a bar), the ink-06 the pointer lays over it, its icon, which the pointer brings to full ink. -->
     <ControlTemplate x:Key="JfCircleTemplate" TargetType="Button">
-        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-            <Grid.RenderTransform>
-                <ScaleTransform x:Name="Scale" />
-            </Grid.RenderTransform>
+        <Grid x:Name="Root">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualState x:Name="Normal" />
@@ -456,8 +431,6 @@
                         <VisualState.Setters>
                             <Setter Target="Over.Opacity" Value="1" />
                             <Setter Target="Content.Foreground" Value="{ThemeResource JfInk90}" />
-                            <Setter Target="Scale.ScaleX" Value="0.92" />
-                            <Setter Target="Scale.ScaleY" Value="0.92" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Disabled">
@@ -564,10 +537,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -581,8 +551,6 @@
                                     <VisualState.Setters>
                                         <Setter Target="Over.Opacity" Value="0.9" />
                                         <Setter Target="Content.Foreground" Value="White" />
-                                        <Setter Target="Scale.ScaleX" Value="0.92" />
-                                        <Setter Target="Scale.ScaleY" Value="0.92" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled" />
@@ -662,10 +630,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -678,8 +643,6 @@
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="Disc.Background" Value="{ThemeResource JfAccentPress}" />
-                                        <Setter Target="Scale.ScaleX" Value="0.92" />
-                                        <Setter Target="Scale.ScaleY" Value="0.92" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -727,10 +690,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -744,8 +704,6 @@
                                     <VisualState.Setters>
                                         <Setter Target="Over.Opacity" Value="1" />
                                         <Setter Target="Content.Foreground" Value="{ThemeResource JfInk90}" />
-                                        <Setter Target="Scale.ScaleX" Value="0.92" />
-                                        <Setter Target="Scale.ScaleY" Value="0.92" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -771,8 +729,6 @@
                                         <Setter Target="Shape.Background" Value="{ThemeResource JfAccentSoft}" />
                                         <Setter Target="Content.Foreground" Value="{ThemeResource JfAccentText}" />
                                         <Setter Target="Over.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.92" />
-                                        <Setter Target="Scale.ScaleY" Value="0.92" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="CheckedDisabled">
@@ -1051,8 +1007,6 @@
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="Over.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.96" />
-                                        <Setter Target="Scale.ScaleY" Value="0.96" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -1109,14 +1063,11 @@
                             Foreground="{ThemeResource JfInk90}"
                             TextWrapping="Wrap"
                             Visibility="Collapsed" />
-                        <Grid x:Name="Pill" Grid.Row="1" MinWidth="96" MinHeight="36" RenderTransformOrigin="0.5,0.5">
+                        <Grid x:Name="Pill" Grid.Row="1" MinWidth="96" MinHeight="36">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Grid.RenderTransform>
-                                <ScaleTransform x:Name="Scale" />
-                            </Grid.RenderTransform>
                             <controls:TouchReach Grid.ColumnSpan="2" />
                             <Border
                                 x:Name="Background"

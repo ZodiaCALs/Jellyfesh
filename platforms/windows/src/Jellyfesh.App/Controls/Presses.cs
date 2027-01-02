@@ -9,8 +9,8 @@ namespace Jellyfesh.App.Controls;
 
 /// <summary>
 /// A button held down is a little smaller and springs back when it is let go (ADR-0056, Movement.Press). One look at the
-/// pointer for a whole window, menu or dialog rather than one for each button, as rows alone have thousands. Tabs, places and round
-/// marks have a mark that glides instead.
+/// pointer for a whole window, popover or dialog rather than one for each button, as rows alone have thousands. Tabs, places and
+/// round marks have a mark that glides instead.
 /// </summary>
 internal static class Presses
 {
@@ -19,7 +19,7 @@ internal static class Presses
 
     public static void Follow(UIElement root)
     {
-        ButtonBase? held = null;
+        Control? held = null;
         root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
         {
             LetGo();
@@ -44,7 +44,7 @@ internal static class Presses
         }
     }
 
-    private static void Hold(ButtonBase button)
+    private static void Hold(Control button)
     {
         var (scale, pace) = Movement.Press(Motion.Moving);
         if (scale < 1 && button.ActualWidth > 0)
@@ -54,14 +54,14 @@ internal static class Presses
         }
     }
 
-    /// <summary>The button of its own that a press inside <paramref name="root"/> is on, if it is on one.</summary>
-    internal static ButtonBase? ButtonOf(DependencyObject? pressed, UIElement root)
+    /// <summary>The button of its own, or the choice that opens its list, that a press inside <paramref name="root"/> is on, if it is on one.</summary>
+    internal static Control? ButtonOf(DependencyObject? pressed, UIElement root)
     {
         for (; pressed is not null && !ReferenceEquals(pressed, root); pressed = VisualTreeHelper.GetParent(pressed))
         {
-            if (pressed is ButtonBase button)
+            if (pressed is ButtonBase or ComboBox)
             {
-                return button is RadioButton or CheckBox ? null : button;
+                return pressed is RadioButton or CheckBox ? null : (Control)pressed;
             }
         }
 
