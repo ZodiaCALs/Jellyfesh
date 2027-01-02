@@ -551,7 +551,8 @@
                                                         <Image x:Name="BlurredCoverStylePreview" Stretch="UniformToFill" />
                                                     </Grid>
                                                 </controls:ChoiceRing>
-                                                <TextBlock x:Uid="Appearance_StyleBlurredCoverLabel" MaxWidth="80" HorizontalAlignment="Center" Text="Blurred Cover" TextAlignment="Center" TextWrapping="Wrap" />
+                                                <!-- As far as halfway to its neighbours: in Japanese it is one word, a letter longer than the picture is wide. -->
+                                                <TextBlock x:Uid="Appearance_StyleBlurredCoverLabel" MaxWidth="92" Margin="-10,0" HorizontalAlignment="Center" Text="Blurred Cover" TextAlignment="Center" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </RadioButton>
                                         <RadioButton x:Name="MistyStyle" x:Uid="Appearance_StyleMisty" AutomationProperties.Name="Misty" Checked="OnStyleChecked" GroupName="BackdropStyle" Style="{StaticResource JfChoiceTileStyle}">
@@ -1599,7 +1600,7 @@
                         </StackPanel>
                     </Border>
 
-                    <controls:SettingRow>
+                    <controls:SettingRow Margin="0,12,0,-4">
                         <TextBlock x:Uid="Extensions_Installed" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource CardHeading}" Text="Installed" />
                         <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
                             <Button x:Uid="PluginGuide_Open" Click="OnPluginGuideClick" Content="Plugin Guide…" Style="{StaticResource JfSmallPillStyle}" />
@@ -1607,135 +1608,138 @@
                         </StackPanel>
                     </controls:SettingRow>
 
-                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Extensions}">
-                        <ItemsRepeater.Layout>
-                            <StackLayout Spacing="16" />
-                        </ItemsRepeater.Layout>
-                        <ItemsRepeater.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ExtensionViewModel">
-                                <Border Style="{StaticResource SettingsGroup}">
-                                    <StackPanel Spacing="12">
-                                        <StackPanel Spacing="2">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <TextBlock AutomationProperties.HeadingLevel="Level3" Style="{StaticResource CardHeading}" Text="{x:Bind Plugin.Name, Mode=OneWay}" />
-                                                <Border Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ShowsProBadge), Mode=OneWay}">
-                                                    <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
-                                                </Border>
-                                            </StackPanel>
-                                            <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Info.Description, Mode=OneWay}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                        <controls:SwitchRow x:Uid="Source_Enabled" Label="Enabled" IsOn="{x:Bind Plugin.IsEnabled, Mode=TwoWay}" />
-
-                                        <!-- AI Lyrics: the online mode's API key. -->
-                                        <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind shell:Bind.Visible(Plugin.HasAuthMethods), Mode=OneWay}">
-                                            <TextBlock VerticalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind KeyStatus, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(KeyStatus), Mode=OneWay}" />
-                                            <ItemsRepeater ItemTemplate="{StaticResource SignInActionTemplate}" ItemsSource="{x:Bind Plugin.SignInActions, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(Plugin.CanSignIn), Mode=OneWay}">
-                                                <ItemsRepeater.Layout>
-                                                    <StackLayout Orientation="Horizontal" Spacing="8" />
-                                                </ItemsRepeater.Layout>
-                                            </ItemsRepeater>
-                                            <Button x:Uid="Source_SignOut" Command="{x:Bind Plugin.SignOutCommand}" Content="Sign Out" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Plugin.IsSignedIn), Mode=OneWay}" />
-                                        </StackPanel>
-
-                                        <!-- Its settings in the app's language, by group, applied with Save; an appearance
-                                             plugin's (Customize) are tried on the whole app as they change, with no Save (ADR-0046). -->
-                                        <StackPanel Spacing="12" Visibility="{x:Bind shell:Bind.Visible(Plugin.HasSettings), Mode=OneWay}">
-                                            <ItemsRepeater ItemTemplate="{StaticResource FieldTemplates}" ItemsSource="{x:Bind Plugin.Form.Fields, Mode=OneWay}">
-                                                <ItemsRepeater.Layout>
-                                                    <StackLayout Spacing="12" />
-                                                </ItemsRepeater.Layout>
-                                            </ItemsRepeater>
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <Button x:Uid="Source_SaveSettings" Command="{x:Bind Plugin.SaveSettingsCommand}" Content="Save" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Plugin.SavesSettings), Mode=OneWay}" />
-                                                <Button x:Uid="Extensions_Reset" Command="{x:Bind ResetToDefaultsCommand}" Content="Reset to Defaults" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsCustomize), Mode=OneWay}" />
-                                            </StackPanel>
-                                        </StackPanel>
-
-                                        <!-- On-Device Models (docs/models.md): AI Lyrics' speech models, AI Sorting's text models. The round
-                                             mark says which one is used, and chooses another; one that is not here yet asks first. -->
-                                        <StackPanel Spacing="4" Visibility="{x:Bind shell:Bind.Visible(HasModels), Mode=OneWay}">
+                    <!-- One of the two. -->
+                    <StackPanel>
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Extensions}">
+                            <ItemsRepeater.Layout>
+                                <StackLayout Spacing="16" />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ExtensionViewModel">
+                                    <Border Style="{StaticResource SettingsGroup}">
+                                        <StackPanel Spacing="12">
                                             <StackPanel Spacing="2">
-                                                <TextBlock x:Uid="Models_Title" Style="{StaticResource RowTitle}" Text="On-Device Models" />
-                                                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ModelsText, Mode=OneWay}" />
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock AutomationProperties.HeadingLevel="Level3" Style="{StaticResource CardHeading}" Text="{x:Bind Plugin.Name, Mode=OneWay}" />
+                                                    <Border Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ShowsProBadge), Mode=OneWay}">
+                                                        <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Info.Description, Mode=OneWay}" TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <ItemsRepeater ItemsSource="{x:Bind Models}">
-                                                <ItemsRepeater.Layout>
-                                                    <StackLayout />
-                                                </ItemsRepeater.Layout>
-                                                <ItemsRepeater.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:SpeechModelItem">
-                                                        <controls:SettingRow Margin="0,8">
-                                                            <Grid>
-                                                                <controls:ModelRadio
-                                                                    HorizontalAlignment="Stretch"
-                                                                    HorizontalContentAlignment="Stretch"
-                                                                    AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}"
-                                                                    Command="{x:Bind ChooseCommand}"
-                                                                    Content="{x:Bind}"
-                                                                    ContentTemplate="{StaticResource ModelWords}"
-                                                                    IsChecked="{x:Bind IsInUse, Mode=OneWay}"
-                                                                    Visibility="{x:Bind shell:Bind.Visible(CanChoose), Mode=OneWay}" />
-                                                                <ContentPresenter Content="{x:Bind}" ContentTemplate="{StaticResource ModelWords}" Visibility="{x:Bind shell:Bind.Collapsed(CanChoose), Mode=OneWay}" />
-                                                            </Grid>
-                                                            <StackPanel VerticalAlignment="Center" Spacing="4">
-                                                                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
-                                                                    <TextBlock VerticalAlignment="Center" Style="{StaticResource JfNoteText}" Text="{x:Bind Progressing, Mode=OneWay}" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular" Visibility="{x:Bind shell:Bind.VisibleIf(Progressing), Mode=OneWay}" />
-                                                                    <Button x:Uid="Models_Download" Command="{x:Bind DownloadCommand}" Content="Download" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDownload), Mode=OneWay}" />
-                                                                    <Button x:Uid="Action_CancelButton" Command="{x:Bind CancelCommand}" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsDownloading), Mode=OneWay}" />
-                                                                    <Button x:Uid="Models_Delete" Command="{x:Bind DeleteCommand}" Content="Delete…" Style="{StaticResource JfSmallDangerPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDelete), Mode=OneWay}" />
+                                            <controls:SwitchRow x:Uid="Source_Enabled" Label="Enabled" IsOn="{x:Bind Plugin.IsEnabled, Mode=TwoWay}" />
+
+                                            <!-- AI Lyrics: the online mode's API key. -->
+                                            <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind shell:Bind.Visible(Plugin.HasAuthMethods), Mode=OneWay}">
+                                                <TextBlock VerticalAlignment="Center" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind KeyStatus, Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(KeyStatus), Mode=OneWay}" />
+                                                <ItemsRepeater ItemTemplate="{StaticResource SignInActionTemplate}" ItemsSource="{x:Bind Plugin.SignInActions, Mode=OneWay}" Visibility="{x:Bind shell:Bind.Visible(Plugin.CanSignIn), Mode=OneWay}">
+                                                    <ItemsRepeater.Layout>
+                                                        <StackLayout Orientation="Horizontal" Spacing="8" />
+                                                    </ItemsRepeater.Layout>
+                                                </ItemsRepeater>
+                                                <Button x:Uid="Source_SignOut" Command="{x:Bind Plugin.SignOutCommand}" Content="Sign Out" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Plugin.IsSignedIn), Mode=OneWay}" />
+                                            </StackPanel>
+
+                                            <!-- Its settings in the app's language, by group, applied with Save; an appearance
+                                                 plugin's (Customize) are tried on the whole app as they change, with no Save (ADR-0046). -->
+                                            <StackPanel Spacing="12" Visibility="{x:Bind shell:Bind.Visible(Plugin.HasSettings), Mode=OneWay}">
+                                                <ItemsRepeater ItemTemplate="{StaticResource FieldTemplates}" ItemsSource="{x:Bind Plugin.Form.Fields, Mode=OneWay}">
+                                                    <ItemsRepeater.Layout>
+                                                        <StackLayout Spacing="12" />
+                                                    </ItemsRepeater.Layout>
+                                                </ItemsRepeater>
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Button x:Uid="Source_SaveSettings" Command="{x:Bind Plugin.SaveSettingsCommand}" Content="Save" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Plugin.SavesSettings), Mode=OneWay}" />
+                                                    <Button x:Uid="Extensions_Reset" Command="{x:Bind ResetToDefaultsCommand}" Content="Reset to Defaults" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsCustomize), Mode=OneWay}" />
+                                                </StackPanel>
+                                            </StackPanel>
+
+                                            <!-- On-Device Models (docs/models.md): AI Lyrics' speech models, AI Sorting's text models. The round
+                                                 mark says which one is used, and chooses another; one that is not here yet asks first. -->
+                                            <StackPanel Spacing="4" Visibility="{x:Bind shell:Bind.Visible(HasModels), Mode=OneWay}">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock x:Uid="Models_Title" Style="{StaticResource RowTitle}" Text="On-Device Models" />
+                                                    <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ModelsText, Mode=OneWay}" />
+                                                </StackPanel>
+                                                <ItemsRepeater ItemsSource="{x:Bind Models}">
+                                                    <ItemsRepeater.Layout>
+                                                        <StackLayout />
+                                                    </ItemsRepeater.Layout>
+                                                    <ItemsRepeater.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:SpeechModelItem">
+                                                            <controls:SettingRow Margin="0,8">
+                                                                <Grid>
+                                                                    <controls:ModelRadio
+                                                                        HorizontalAlignment="Stretch"
+                                                                        HorizontalContentAlignment="Stretch"
+                                                                        AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}"
+                                                                        Command="{x:Bind ChooseCommand}"
+                                                                        Content="{x:Bind}"
+                                                                        ContentTemplate="{StaticResource ModelWords}"
+                                                                        IsChecked="{x:Bind IsInUse, Mode=OneWay}"
+                                                                        Visibility="{x:Bind shell:Bind.Visible(CanChoose), Mode=OneWay}" />
+                                                                    <ContentPresenter Content="{x:Bind}" ContentTemplate="{StaticResource ModelWords}" Visibility="{x:Bind shell:Bind.Collapsed(CanChoose), Mode=OneWay}" />
+                                                                </Grid>
+                                                                <StackPanel VerticalAlignment="Center" Spacing="4">
+                                                                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                                                                        <TextBlock VerticalAlignment="Center" Style="{StaticResource JfNoteText}" Text="{x:Bind Progressing, Mode=OneWay}" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular" Visibility="{x:Bind shell:Bind.VisibleIf(Progressing), Mode=OneWay}" />
+                                                                        <Button x:Uid="Models_Download" Command="{x:Bind DownloadCommand}" Content="Download" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDownload), Mode=OneWay}" />
+                                                                        <Button x:Uid="Action_CancelButton" Command="{x:Bind CancelCommand}" Content="Cancel" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsDownloading), Mode=OneWay}" />
+                                                                        <Button x:Uid="Models_Delete" Command="{x:Bind DeleteCommand}" Content="Delete…" Style="{StaticResource JfSmallDangerPillStyle}" Visibility="{x:Bind shell:Bind.Visible(CanDelete), Mode=OneWay}" />
+                                                                    </StackPanel>
+                                                                    <TextBlock x:Uid="Models_UsedWhenReadyNote" HorizontalAlignment="Right" Style="{StaticResource JfNoteText}" Text="Used when it is ready" Visibility="{x:Bind shell:Bind.Visible(IsNext), Mode=OneWay}" />
                                                                 </StackPanel>
-                                                                <TextBlock x:Uid="Models_UsedWhenReadyNote" HorizontalAlignment="Right" Style="{StaticResource JfNoteText}" Text="Used when it is ready" Visibility="{x:Bind shell:Bind.Visible(IsNext), Mode=OneWay}" />
-                                                            </StackPanel>
-                                                        </controls:SettingRow>
-                                                    </DataTemplate>
-                                                </ItemsRepeater.ItemTemplate>
-                                            </ItemsRepeater>
+                                                            </controls:SettingRow>
+                                                        </DataTemplate>
+                                                    </ItemsRepeater.ItemTemplate>
+                                                </ItemsRepeater>
+                                            </StackPanel>
+
+                                            <!-- AI Sorting (v0.0.10): its text models are listed above as AI Lyrics lists its models; then Clear Sorting Results. -->
+                                            <Button x:Uid="Extensions_ClearSorting" Command="{x:Bind ClearSortingResultsCommand}" Content="Clear Sorting Results" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsAiSorting), Mode=OneWay}" />
+
+                                            <!-- AI Lyrics: Sending Audio, each allowed origin with Stop Allowing. -->
+                                            <StackPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(HasConsents), Mode=OneWay}">
+                                                <TextBlock x:Uid="Consents_Title" Style="{StaticResource RowTitle}" Text="Sending Audio" />
+                                                <ItemsRepeater ItemsSource="{x:Bind Consents}">
+                                                    <ItemsRepeater.Layout>
+                                                        <StackLayout Spacing="8" />
+                                                    </ItemsRepeater.Layout>
+                                                    <ItemsRepeater.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:AudioConsentItem">
+                                                            <Grid ColumnSpacing="12">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="{x:Bind Origin}" TextTrimming="CharacterEllipsis" />
+                                                                <Button x:Uid="Consents_StopAllowing" Grid.Column="1" Command="{x:Bind StopAllowingCommand}" Content="Stop Allowing" Style="{StaticResource JfSmallPillStyle}" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsRepeater.ItemTemplate>
+                                                </ItemsRepeater>
+                                            </StackPanel>
+
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock VerticalAlignment="Center" Style="{StaticResource JfCaptionText}" Text="{x:Bind Plugin.Details, Mode=OneWay}" />
+                                                <Button x:Uid="Source_Uninstall" Grid.Column="1" Command="{x:Bind Plugin.UninstallCommand}" Content="Uninstall…" Style="{StaticResource JfSmallDangerPillStyle}" />
+                                            </Grid>
                                         </StackPanel>
-
-                                        <!-- AI Sorting (v0.0.10): its text models are listed above as AI Lyrics lists its models; then Clear Sorting Results. -->
-                                        <Button x:Uid="Extensions_ClearSorting" Command="{x:Bind ClearSortingResultsCommand}" Content="Clear Sorting Results" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(IsAiSorting), Mode=OneWay}" />
-
-                                        <!-- AI Lyrics: Sending Audio, each allowed origin with Stop Allowing. -->
-                                        <StackPanel Spacing="8" Visibility="{x:Bind shell:Bind.Visible(HasConsents), Mode=OneWay}">
-                                            <TextBlock x:Uid="Consents_Title" Style="{StaticResource RowTitle}" Text="Sending Audio" />
-                                            <ItemsRepeater ItemsSource="{x:Bind Consents}">
-                                                <ItemsRepeater.Layout>
-                                                    <StackLayout Spacing="8" />
-                                                </ItemsRepeater.Layout>
-                                                <ItemsRepeater.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:AudioConsentItem">
-                                                        <Grid ColumnSpacing="12">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="Auto" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="{x:Bind Origin}" TextTrimming="CharacterEllipsis" />
-                                                            <Button x:Uid="Consents_StopAllowing" Grid.Column="1" Command="{x:Bind StopAllowingCommand}" Content="Stop Allowing" Style="{StaticResource JfSmallPillStyle}" />
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ItemsRepeater.ItemTemplate>
-                                            </ItemsRepeater>
-                                        </StackPanel>
-
-                                        <Grid ColumnSpacing="12">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock VerticalAlignment="Center" Style="{StaticResource JfCaptionText}" Text="{x:Bind Plugin.Details, Mode=OneWay}" />
-                                            <Button x:Uid="Source_Uninstall" Grid.Column="1" Command="{x:Bind Plugin.UninstallCommand}" Content="Uninstall…" Style="{StaticResource JfSmallDangerPillStyle}" />
-                                        </Grid>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsRepeater.ItemTemplate>
-                    </ItemsRepeater>
-                    <Border Style="{StaticResource SettingsGroup}" Visibility="{x:Bind shell:Bind.VisibleIfNone(ViewModel.Extensions.Count), Mode=OneWay}">
-                        <StackPanel Spacing="2">
-                            <TextBlock x:Uid="Extensions_None" Style="{StaticResource RowTitle}" Text="No Extensions Installed" />
-                            <TextBlock x:Uid="Extensions_NoneHint" Style="{StaticResource JfSecondaryBodyText}" Text="AI Lyrics and Customize come with Jellyfesh; others install from a .jfpkg file." TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                        <Border Style="{StaticResource SettingsGroup}" Visibility="{x:Bind shell:Bind.VisibleIfNone(ViewModel.Extensions.Count), Mode=OneWay}">
+                            <StackPanel Spacing="2">
+                                <TextBlock x:Uid="Extensions_None" Style="{StaticResource RowTitle}" Text="No Extensions Installed" />
+                                <TextBlock x:Uid="Extensions_NoneHint" Style="{StaticResource JfSecondaryBodyText}" Text="AI Lyrics and Customize come with Jellyfesh; others install from a .jfpkg file." TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- ===== About: the version (from the build), the website and the licences where the build knows them, the log folder ===== -->

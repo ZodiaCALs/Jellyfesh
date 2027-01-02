@@ -277,6 +277,8 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         await pictures.CaptureAsync(window, "models");
         await pictures.SetAppearanceAsync(AppearancePreference.Dark);
         window.ResizeForSmokeTest(ShellLayout.LeastWidth, ShellLayout.LeastHeight);
+        await SmokeTest.UntilAsync(() => window.UsesPhoneLayout, "the smallest window has the phone's layout");
+        await Task.Delay(600);
         await MarkAsync(4, 0.3);
         await pictures.CaptureAsync(window, "models-smallest-dark");
         window.ResizeForSmokeTest(1280, 860);
