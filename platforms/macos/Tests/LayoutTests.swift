@@ -1,6 +1,8 @@
 // v0.0.8: one layout, Jellyfesh Web's (ADR-0023): the web's breakpoints, the sidebar panel and the
 // phone tabs, and Settings and About as pages of the main window.
 
+import AppKit
+import SwiftUI
 import XCTest
 @testable import Jellyfesh
 
@@ -178,6 +180,56 @@ final class ShellLayoutTests: XCTestCase {
         XCTAssertEqual(AppIconChoice.wordmarkThumbnail(for: "automatic", dark: true), "IconThumb-steel")
         XCTAssertEqual(AppIconChoice.wordmarkThumbnail(for: "navy-tide", dark: true), "IconThumb-navy-tide")
         XCTAssertEqual(AppIconChoice.wordmarkThumbnail(for: "no-such-icon", dark: false), "IconThumb-ice")
+    }
+}
+
+/// A page's place is not the page's to say (Design/FillsItsPlace.swift): with a long page in it each question was dear.
+@MainActor
+final class FillsItsPlaceTests: XCTestCase {
+    /// Counts how often it is asked for its size, in something as large as it is told.
+    private struct Asked: Layout {
+        final class Count { var asked = 0; var placed = CGRect.zero }
+        var count: Count
+        var size: CGSize
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            count.asked += 1
+            return size
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {}
+    }
+
+    private func lays(_ anchor: UnitPoint) -> Asked.Count {
+        let count = Asked.Count()
+        // As the window has its pages: in stacks beside the places and under what floats over them.
+        let window = HStack(spacing: 0) {
+            Color.clear.frame(width: 100)
+            VStack(spacing: 0) {
+                ZStack {
+                    Asked(count: count, size: CGSize(width: 60, height: 40)) { Color.clear }
+                        .background {
+                            GeometryReader { place in
+                                let _ = (count.placed = place.frame(in: .global))
+                                Color.clear
+                            }
+                        }
+                        .fillsItsPlace(anchor)
+                }
+            }
+        }
+        let host = NSHostingView(rootView: window)
+        host.frame = CGRect(x: 0, y: 0, width: 500, height: 300)
+        host.layoutSubtreeIfNeeded()
+        return count
+    }
+
+    func testWhatIsInItIsAskedForItsPlaceAlone() {
+        let count = lays(.center)
+        XCTAssertGreaterThan(count.asked, 0)
+        XCTAssertLessThanOrEqual(count.asked, 2, "not by every stack around it")
+        XCTAssertEqual(count.placed, CGRect(x: 270, y: 130, width: 60, height: 40), "in its middle")
+        XCTAssertEqual(lays(.top).placed.origin, CGPoint(x: 270, y: 0))
     }
 }
 

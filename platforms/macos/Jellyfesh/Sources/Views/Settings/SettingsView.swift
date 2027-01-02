@@ -35,7 +35,7 @@ struct SettingsPage: View {
 
             Sections(shown: model.settingsTab, order: SettingsTab.allCases) { tab in
                 section(tab)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .fillsItsPlace(.top)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
