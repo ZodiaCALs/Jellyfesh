@@ -4,7 +4,7 @@ WinUI 3 (Windows App SDK 2.6.5) in C# on .NET 10 (LTS), over the Rust core throu
 the hand-written `Jellyfesh.Ffi` binding ([`ffi.md`](ffi.md)). Windows 10 1809
 or later. Everything except XAML and WinUI builds and is tested on any OS.
 
-## v0.2.0: the window's own frame, and a look for the whole app
+## v0.2.0: the window's own frame, movement, words one by one, and long lists
 
 ### The window's corners
 
@@ -54,6 +54,89 @@ by 8 and Windows 10 not at all, so the app draws the window's frame (`Platform/R
 into a window, so for another look the values are written and the window's theme is changed and changed back, which shows
 nothing. What is made in code takes a style (`JfCoverFrameStyle`, …); what is worked out in code (Now Playing's stage, the
 cover grid, the top bar's fit, the lyrics) follows `AppViewModel.Look`. Circles and capsules stay what they are.
+
+### What moves (ADR-0056)
+
+`Drawing/Movement` says for each part of the app how it comes and goes, as plain data (`MovementTests` against the
+shared contract), and `Controls/Motion` plays it on the compositor: opacity, scale and translation, nothing that is laid
+out. Each kind of movement has a class of its own beside it: `Stage` (a page that opens from a cover), `PageCover` and
+`PlayerCover`, `Cascade` (the first rows of a list), `RowGlide`, `Lift` and `Presses` (covers and buttons under the pointer),
+`Glide` (the marks of places, tabs and choices), `SongMoves`, `Pop` (hearts), `Sheets`, `Grow` (menus and popovers).
+
+* **Springs are key frames.** The compositor's own springs are stepped once a frame: at 30 frames a second they are
+  another spring, and on a busy PC they jump. `Spring.Curves()` has the same spring as pieces of 43 ms, each a cubic Bézier curve,
+  within a quarter of a hundredth of the true one (`MovementTests`).
+* **What comes waits for its first frame.** The compositor's clock runs while the window's thread makes the first frame
+  of a page, a dialog or a menu, and that can take longer than the movement, which would be over when it shows. `Motion.AfterFrame` starts
+  it with the next one; until then the part is there and unseen.
+* **A movement turns round where it is**: it starts from the value the property has, not from its beginning. Its speed is lost
+  there, which WinUI cannot say.
+* **A card's cover** is carried by a picture of its own in a layer over the pages and under the player. WinUI's connected
+  animation runs on while the page is made and shows the frame the cover goes to, which is empty until the
+  page's larger picture is decoded. The player's cover into Now Playing is WinUI's, as both are there all the time.
+* **WinUI's own movements are off** where ours are: page transitions, list items' theme transitions, the flyouts' and the dialogs'.
+* `Motion.Moving` is what the setting, Windows' animation effects and Reduce Motion and Transparency come to.
+  Where Windows' effects are off, everything changes at once and Settings says so.
+* **The smoke test** (`Shell/SmokeMotion`) takes a strip of twelve moments through each main movement and reads in numbers how a
+  sheet and a menu come and go, in slow motion, as CI's computer has no graphics card and draws a frame in some 50 ms then.
+
+### Words one by one, and the lyrics' menu (ADR-0051, ADR-0059)
+
+* **A line is laid out once** (`Controls/SungText`), sung or not, as before. What is new is who draws the line being sung:
+  `Controls/SungWords`, from that layout. A second text block that nobody sees has the line once more; its alpha mask is the letters'
+  shape, each word is a sprite that shows its part of it in the line's ink and in the lit one, and the edge between the two is a
+  gradient that runs through the word while it is sung. Rising and growing are the word's and the letters' own
+  scale and translation. `Drawing/WordByWord` has the times and the curves, with tests.
+* **The whole line's animations are handed over at once**, when it begins: no code runs per frame or per word. A
+  seek, a pause or another speed hands them over anew.
+* **Where the letters are** comes from `TextPointer.GetCharacterRect`, which answers only once the text block was asked for its
+  `ContentStart`; before that every letter is at 0. Rows, right-to-left text and ligatures are `Drawing/TextRows`' matter.
+* **The lines glide** to the next one on the spring, each a little after the one above it, and the one that was sung fades to its
+  rest. With Word by Word off, or without times for words, the line is lit as a whole; Estimate the Words spreads a line's time over them.
+* **The menu** (Aa, `Views/LyricsLookMenu`) stands beside the lyrics, over the artwork, so that each change shows on them. Its rows and
+  those in Settings › Appearance › Lyrics are one view model (`LyricsLookViewModel`). The list of fonts has Jellyfesh's five and
+  this PC's families, each in its own letters; only the rows in view are made.
+* **The smoke test** (`Shell/SmokeWords`) films words that come quickly, words that are held in Latin, Chinese, Japanese and
+  Korean letters, sizes from 60 to 200 %, dark and Calm, and fails when a sung letter is no darker than one to come.
+
+### Long lists
+
+Songs, a playlist, a source's liked songs: thousands of rows, scrolled past at a few rows a frame. What a row costs the
+window's thread decides whether frames are dropped, and what else happens meanwhile whether it hitches.
+
+* **A song's row is one panel** (`Controls/SongRow`) that puts three texts, a cover and a heart where they go: 16 elements with
+  its container instead of 59. Nothing in it is bound part by part, the same words again cost nothing, and its play button, More and the level
+  glyph are made when the row is first pointed at or plays.
+* **Lists inside a page** (a source's liked songs, what a search found) are `Controls/RowList`, which makes the rows in view.
+  A `ListView` inside a `ScrollViewer` made all of them.
+* **A page follows only what it shows** (`PageViewModel.Shows`, the core's `library_revisions`). A song played and a heart
+  change the library too, and every one of them had the page read its whole list again as a new one. What did change is read again into
+  the rows that are there (`PagedList.Renew`, `Collections/Rows`), the pages in view first, so nobody loses their place, and
+  `RowGlide` shows what came and went.
+* **Hearts** are one question for a page (`ViewModels/Hearts`), and one again for all rows when a heart was given elsewhere.
+* **Covers** (`Controls/Artwork`) are decoded as large as they are shown on the sharpest screen there is, not for 200 %.
+  WinUI lets a picture's pixels go a second after the last element that shows it has left the window and decodes it again
+  for the next one, so rows scrolled back to, and the page that Back returns to, were grey for a moment: the last ones stay, in a
+  collapsed panel of the window, up to 48 MB.
+* **The next song's cover** is fetched and decoded while the one before it plays (`PlayerViewModel.NextArtworkUri`), so it comes with it.
+* **How a long list scrolls** is measured in the smoke test's timed run (`Shell/SmokeScroll`) with a library of 3,000 songs: 8 rows a frame,
+  which is a fast throw, and one in two frames, each with the time of a frame, the window's thread in it and .NET's collections. Runners
+  differ about threefold, so a row is also counted in plain lines of text measured on the same runner.
+
+@@NUMBERS@@
+
+### The language, the proxy, accounts and on-device models
+
+* **Language** (ADR-0055): WinUI reads its strings once, as the app starts, so a change shows **Restart Now** under the choice
+  (`LanguageViewModel`): Jellyfesh ends and comes back in the new language with its window where it was. System follows Windows' list
+  of languages (`Formatting/AppLanguages`). The smoke test restarts once into Traditional Chinese.
+* **Proxy** ([`proxy.md`](proxy.md)): with System the core asks for each address what Windows says (`Platform/SystemProxies`), which .NET
+  reads, with a setup script where there is one, and follows when it changes.
+* **Accounts** ([`accounts.md`](accounts.md), ADR-0057): `AccountSignInDialog` and `AccountDialog` over their view models. A
+  password is in its field and in the command that carries it, in no setting, log or state. The other ways (Make an Account…,
+  Enter Code Instead…) stand above the dialog's buttons, as WinUI has those last.
+* **On-device models** ([`models.md`](models.md)) are listed in the cards of AI Lyrics and AI Sorting: a round mark
+  for the one in use, arrows from row to row, a question before a download.
 
 ## v0.1.2: one shape for every button, lyrics that stay still, and new parts
 
@@ -975,6 +1058,7 @@ pwsh platforms/windows/scripts/smoke-test.ps1
   artists, songs and favourites `ListView`s; every row is a placeholder until its
   page of the core's query arrives, and thumbnails are requested at the drawn
   size, two at a time, off the UI thread, and cancelled when a row scrolls away.
+  "Long lists" above has what else keeps them quick.
 * **The lyrics bar** (Show Lyrics Bar, on by default): in the player bar the
   line being sung takes the artist's place under the title, with its
   translation when Show Translations is on. `LyricsBarPresenter` follows the
@@ -1032,11 +1116,8 @@ pwsh platforms/windows/scripts/smoke-test.ps1
   cover and the titles; narrower windows keep one view at a time. The
   mini-player: Bar is the player bar from 900 epx and the capsule below it
   (v0.0.6); Compact is the capsule (cover, title, play) stretched into a bar
-  as wide as the player bar; Floating is the capsule at every width. Not
-  applied on Windows: corner scale, text scale and density, because WinUI
-  reads the Misty tokens (`{th:Token}`) once, when a style or view loads, and
-  most spacing in the app's XAML is not a token; applying them live needs the
-  styles to take theme resources that can be swapped, which is left for later.
+  as wide as the player bar; Floating is the capsule at every width. Corners,
+  text size and density: "Customize's Corners, Text Size and Density" above.
 * **Comments** (`CommentsViewModel`): for songs from sources whose
   `PluginSummary.comments` is true, Now Playing has a fourth pane: "Comments
   from {Service}", "Popular" (the first page's hot comments) then "Latest",
