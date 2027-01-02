@@ -1228,13 +1228,8 @@ window.jf-window.phone .search-results {
 
 /* Luminous covers: radius 16 and shadow-2 at rest; hovered or focused
  * they lift (the movement sheet's) with shadow-3 and show a glass play
- * button. */
-.album-grid > child:hover .grid-art,
-.album-grid > child:focus-visible .grid-art,
-.album-flow > flowboxchild:hover .grid-art,
-.album-flow > flowboxchild:focus-visible .grid-art,
-.card-button:hover .grid-art,
-.card-button:focus-visible .grid-art {
+ * button. The card gives its parts the class `pointed` then, as a row does. */
+.grid-art.pointed {
   box-shadow: {{elevation.shadow-3}};
 }
 
@@ -1267,19 +1262,9 @@ button.card-more:active {
 /* Both show while the card is hovered or has keyboard focus, and always in
  * the phone layout, which has no hover (More only: the cover opens the
  * album, whose page has Play). */
-.album-grid > child:hover button.card-play,
-.album-flow > flowboxchild:hover button.card-play,
-.card-button:hover button.card-play,
-.album-grid > child:focus-visible button.card-play,
-.album-flow > flowboxchild:focus-visible button.card-play,
-.card-button:focus-visible button.card-play,
+button.card-play.pointed,
 button.card-play:focus-visible,
-.album-grid > child:hover button.card-more,
-.album-flow > flowboxchild:hover button.card-more,
-.card-button:hover button.card-more,
-.album-grid > child:focus-visible button.card-more,
-.album-flow > flowboxchild:focus-visible button.card-more,
-.card-button:focus-visible button.card-more,
+button.card-more.pointed,
 button.card-more:focus-visible,
 window.phone button.card-more {
   opacity: 1;
@@ -1334,18 +1319,16 @@ statuspage.compact {
 }
 
 /* v0.0.10: the artist and the album link to their pages, in the line's
- * ink, underlined only while the pointer is over them (rows.rs underlines
- * the hovered one); phones and touch leave them as text. */
+ * ink, underlined only while the pointer is over them (a row's cells do it
+ * themselves, `widgets::textcell`; here the player bar's, where rows.rs
+ * underlines the hovered one); phones and touch leave them as text. */
 label.row-names link,
-label.row-names link:visited,
-label.row-album link,
-label.row-album link:visited {
+label.row-names link:visited {
   color: {{ink.ink-70}};
   text-decoration-line: none;
 }
 
-label.row-names link:hover,
-label.row-album link:hover {
+label.row-names link:hover {
   color: {{ink.ink-90}};
   text-decoration-line: underline;
 }
@@ -1356,11 +1339,15 @@ window.no-compositing popover.background > contents {
   box-shadow: inset 0 0 0 1px {{line.line-soft}};
 }
 
-/* The length: tabular figures in ink-50, end-aligned in its 48 px column
- * (the Mac's). */
-label.row-length {
-  font-feature-settings: "tnum";
+/* The length, end-aligned in its 48 px column (the Mac's). */
+.row-length {
+  {{type-roles.list-secondary}};
   color: {{ink.ink-50}};
+}
+
+/* What cannot be used, as the toolkit's labels have it. */
+textcell:disabled {
+  filter: opacity(0.5);
 }
 
 /* A row that cannot play here: quieter, its reason in the detail; one
@@ -1377,14 +1364,18 @@ glyph.row-link {
 .row-number {
   {{type-roles.list-secondary}};
   color: {{ink.ink-50}};
-  min-width: 28px;
   transition: opacity {{motion.dur-1}} {{motion.ease-fluid}};
 }
 
 /* v0.0.9: while a song row is hovered or has keyboard focus, a play button
  * shows over its artwork (on a scrim) or in place of its number, and More
  * at its end. The phone layout, which has no hover, shows More on every
- * row. */
+ * row.
+ *
+ * The row gives them the class `pointed` (`ListRow::point`): a rule that
+ * looks at the row's own :hover has GTK work out the styles of every row
+ * again each time the pointer goes from one to the next, as it does while
+ * the list scrolls under it. */
 button.row-play-button {
   min-width: 28px;
   min-height: 28px;
@@ -1411,19 +1402,13 @@ button.row-play-button.over-art {
   transition: opacity {{motion.dur-1}} {{motion.ease-fluid}};
 }
 
-.list-row:hover button.row-play-button,
-.list-row:focus-within button.row-play-button,
-row:focus-visible .list-row button.row-play-button,
-.list-row:hover .row-more,
-.list-row:focus-within .row-more,
-row:focus-visible .list-row .row-more,
+button.row-play-button.pointed,
+.list-row .row-more.pointed,
 window.phone .list-row .row-more {
   opacity: 1;
 }
 
-.list-row.plays:hover .row-number,
-.list-row.plays:focus-within .row-number,
-row:focus-visible .list-row.plays .row-number {
+.row-number.pointed {
   opacity: 0;
 }
 
@@ -1492,10 +1477,6 @@ button.compact-row .list-row {
 button.compact-row button.row-play-button.over-art {
   min-width: 44px;
   min-height: 44px;
-}
-
-button.compact-row:focus-visible button.row-play-button {
-  opacity: 1;
 }
 
 listview.track-list,

@@ -1,5 +1,7 @@
 using Jellyfesh.App.Theming;
 using Jellyfesh.Core;
+using Jellyfesh.Drawing;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
@@ -8,11 +10,11 @@ using Windows.UI.Text;
 namespace Jellyfesh.App.Controls;
 
 /// <summary>
-/// The lyrics' part of the Look slice (ADR-0020 §2) as the lyric controls draw it: the lines'
-/// weight and the colour the current line lights up in. Lines are crisp: no glow (ADR-0038 §1).
+/// The lyrics' part of the Look slice (ADR-0020 §2, ADR-0059) as the lyric controls draw it: the lines'
+/// font and weight and the colour the current line lights up in. Lines are crisp: no glow (ADR-0038 §1).
 /// The rules are LookRules'; this only turns them into brushes and weights.
 /// </summary>
-internal sealed record LyricsLook(FontWeight Weight, Brush Highlight)
+internal sealed record LyricsLook(string Font, FontWeight Weight, Brush Highlight)
 {
     /// <summary>The Luminous lyrics (v0.0.6): bold, lit in ink-90.</summary>
     public static LyricsLook Default => From(LookState.Default);
@@ -27,7 +29,7 @@ internal sealed record LyricsLook(FontWeight Weight, Brush Highlight)
             HighlightInk.Custom => new SolidColorBrush(Rgb(rgb)),
             _ => (Brush)res["JfInk90"],
         };
-        return new LyricsLook(new FontWeight { Weight = LookRules.LyricsFontWeight(look) }, highlight);
+        return new LyricsLook(LookRules.LyricsFontFamily(look), new FontWeight { Weight = LookRules.LyricsFontWeight(look) }, highlight);
     }
 
     /// <summary>The colour the lyrics bar lights words in: its accent unless the look chose a colour of its own.</summary>
@@ -35,9 +37,20 @@ internal sealed record LyricsLook(FontWeight Weight, Brush Highlight)
         ? new SolidColorBrush(Rgb(rgb))
         : (Brush)Application.Current.Resources["JfAccentText"];
 
-    /// <summary>Gradual Change (ADR-0051): how long a line's colours take when it becomes the current one or stops being it; dur-1 with reduced motion.</summary>
-    public static TimeSpan Change(bool gradual, bool reduceMotion) =>
-        reduceMotion ? TokenValues.Duration(1) : gradual ? TimeSpan.FromMilliseconds(TokenValues.Number("Lyrics.ChangeGradualMs")) : TokenValues.Duration(2);
+    /// <summary>
+    /// The weight of the one line outside Now Playing (the bars, Desktop Lyrics): the one chosen for the lyrics, and
+    /// semibold while that is as it was made, as the words around the line are.
+    /// </summary>
+    public static FontWeight BarWeight(LookState look) =>
+        look.LyricsWeight == LookState.Default.LyricsWeight ? FontWeights.SemiBold : new FontWeight { Weight = LookRules.LyricsFontWeight(look) };
+
+    /// <summary>Gradual Change (ADR-0051): how long a line's colours take when it becomes the current one or stops being it; dur-1 when less is to move, and none when nothing is.</summary>
+    public static TimeSpan Change(bool gradual, Moving moving) => moving switch
+    {
+        Moving.Nothing => TimeSpan.Zero,
+        Moving.Fades => TokenValues.Duration(1),
+        _ => gradual ? TimeSpan.FromMilliseconds(TokenValues.Number("Lyrics.ChangeGradualMs")) : TokenValues.Duration(2),
+    };
 
     /// <summary>How soft the edge of the sung part of a word is, in ems: sharp without Gradual Change.</summary>
     public static double Edge(bool gradual) => gradual ? TokenValues.Number("Lyrics.SweepEdge") : 0;

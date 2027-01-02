@@ -32,6 +32,18 @@ internal static partial class Displays
 
     public static PixelRect Pointer() => GetCursorPos(out var at) ? new(at.X, at.Y, 1, 1) : default;
 
+    /// <summary>Where the mouse is in a window's content, in its epx; null when Windows does not say.</summary>
+    public static Windows.Foundation.Point? Pointer(XamlRoot root)
+    {
+        if (!GetCursorPos(out var at))
+        {
+            return null;
+        }
+
+        var window = AppWindow.GetFromWindowId(root.ContentIslandEnvironment.AppWindowId).Position;
+        return new((at.X - window.X) / root.RasterizationScale, (at.Y - window.Y) / root.RasterizationScale);
+    }
+
     /// <summary>
     /// Where the pointer of an event on <paramref name="element"/> is. A mouse is where Windows says; its place does not
     /// follow a finger or a pen, whose own is worked out of their place in the window, wherever that has moved to.

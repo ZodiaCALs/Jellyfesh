@@ -5,8 +5,9 @@
     ringed hover thumb. The glyphs, the type, the surfaces, the places of the sidebar and the tab bar,
     the sliders and the lists; the buttons, the choices side by side and the ComboBox are in Buttons.xaml.
 
-    Colours are the Jf* brushes from the core's Theme slice (ThemeBrushes); sizes, radii and spacing
-    are Misty tokens ({th:Token}). Loaded by App after those brushes exist.
+    Colours are the Jf* brushes from the core's Theme slice (ThemeBrushes); radii, type sizes and row
+    heights are Misty's tokens as the look has them (JfRadius…, JfType…, JfRowHeight: LookResources), and
+    other sizes the tokens themselves ({th:Token}). Loaded by App after those exist.
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -37,6 +38,14 @@
     <!-- Refresh (ADR-0044): an arrow turning clockwise. -->
     <x:String x:Key="IconRefresh">M19.5 12 a7.5 7.5 0 1 1 -2.2 -5.3 M19.5 4.5 v4 h-4</x:String>
     <x:String x:Key="IconClose">M6 6 l12 12 M18 6 L6 18</x:String>
+    <!-- The window's own buttons (Views/CaptionButtons): all of one size, as Windows draws them. -->
+    <x:String x:Key="IconMinimise">M4.5 12 h15</x:String>
+    <x:String x:Key="IconMaximise">M6.5 4.5 h11 a2 2 0 0 1 2 2 v11 a2 2 0 0 1 -2 2 h-11 a2 2 0 0 1 -2 -2 v-11 a2 2 0 0 1 2 -2 z</x:String>
+    <x:String x:Key="IconRestore">M6.5 8 h7.5 a2 2 0 0 1 2 2 v7.5 a2 2 0 0 1 -2 2 h-7.5 a2 2 0 0 1 -2 -2 v-7.5 a2 2 0 0 1 2 -2 z M8.25 4.5 h8.25 a3 3 0 0 1 3 3 v8.25</x:String>
+    <x:String x:Key="IconWindowClose">M4.5 4.5 l15 15 M19.5 4.5 l-15 15</x:String>
+    <!-- Show Password and Hide Password (ADR-0057), Jellyfesh Web's glyphs. -->
+    <x:String x:Key="IconEye">M3.5 12 s3.2 -6 8.5 -6 s8.5 6 8.5 6 s-3.2 6 -8.5 6 s-8.5 -6 -8.5 -6 z M12 9.5 a2.5 2.5 0 1 1 0 5 a2.5 2.5 0 0 1 0 -5 z</x:String>
+    <x:String x:Key="IconEyeOff">M3.5 12 s3.2 -6 8.5 -6 s8.5 6 8.5 6 s-3.2 6 -8.5 6 s-8.5 -6 -8.5 -6 z M12 9.5 a2.5 2.5 0 1 1 0 5 a2.5 2.5 0 0 1 0 -5 z M5 19 L19 5</x:String>
     <x:String x:Key="IconLock">M7 11 h10 a1 1 0 0 1 1 1 v7.5 a1 1 0 0 1 -1 1 H7 a1 1 0 0 1 -1 -1 V12 a1 1 0 0 1 1 -1 z M8.5 11 V7.5 a3.5 3.5 0 0 1 7 0 V11</x:String>
     <x:String x:Key="IconChevronDown">M6 9 l6 6 l6 -6</x:String>
     <x:String x:Key="IconChevronUp">M6 15 l6 -6 l6 6</x:String>
@@ -57,6 +66,7 @@
     <x:String x:Key="IconDevicePhone">M8 3 h8 a1 1 0 0 1 1 1 v16 a1 1 0 0 1 -1 1 H8 a1 1 0 0 1 -1 -1 V4 a1 1 0 0 1 1 -1 z M11 18 h2</x:String>
     <x:String x:Key="IconDeviceTv">M3 6 h18 v11 H3 z M8 21 h8 M12 17 v4</x:String>
     <x:String x:Key="IconDeviceCar">M3 15 v-3 l2.5 -5 h13 l2.5 5 v3 z M7 18 v-3 M17 18 v-3 M3 12 h18</x:String>
+    <x:String x:Key="IconGlobe">M12 3.5 a8.5 8.5 0 1 1 0 17 a8.5 8.5 0 0 1 0 -17 z M3.5 12 h17 M12 3.5 c2.5 2.3 3.5 5.3 3.5 8.5 s-1 6.2 -3.5 8.5 c-2.5 -2.3 -3.5 -5.3 -3.5 -8.5 s1 -6.2 3.5 -8.5 z</x:String>
     <x:String x:Key="IconDeviceOther">M4 5 h11 v14 H4 z M17 9 h3 v10 h-3 z</x:String>
     <!-- The places of the sidebar and the phone tabs (ADR-0023), Jellyfesh Web's glyphs. -->
     <x:String x:Key="IconForYou">M12 3.5 l2.3 5.2 l5.7 0.6 l-4.3 3.8 l1.2 5.6 L12 15.8 l-4.9 2.9 l1.2 -5.6 L4 9.3 l5.7 -0.6 z</x:String>
@@ -77,23 +87,20 @@
     <x:String x:Key="IconShield">M12 3.5 l7 2.5 v5.25 c0 4.2 -2.8 7.6 -7 9.25 c-4.2 -1.65 -7 -5.05 -7 -9.25 V6 z M12 8.5 v4 M12 15.75 h0.01</x:String>
     <x:String x:Key="IconLibrary">M5 4.5 v15 M9.5 4.5 v15 M14 5.5 l4.5 13.5</x:String>
 
-    <!-- Radii as resources for markup that cannot use {th:Token} (Misty r-full). -->
+    <!-- Misty's r-full, which no look changes. -->
     <CornerRadius x:Key="JfFullRadius">999</CornerRadius>
 
-    <!-- Menus and popovers (the Panel Material, Theming/ThemeBrushes): one hairline edge and radius r-lg (12). -->
+    <!-- Menus and popovers (the Panel Material, Theming/ThemeBrushes): one hairline edge. Their radius, and the other
+         corners and type sizes of WinUI's controls, come with the look (Theming/LookResources). -->
     <Thickness x:Key="MenuFlyoutPresenterBorderThemeThickness">1</Thickness>
     <Thickness x:Key="FlyoutBorderThemeThickness">1</Thickness>
-    <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
-    <!-- The focus ring around a card follows its cover's corners (artwork.radius-grid). -->
-    <CornerRadius x:Key="GridViewItemCornerRadius">16</CornerRadius>
 
-    <!-- Fields to type in (every TextBox, PasswordBox and AutoSuggestBox): as high as the pills beside them, radius r-md (8).
-         A check box is no field: it keeps r-xs (4). -->
-    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+    <!-- Fields to type in (every TextBox, PasswordBox and AutoSuggestBox): as high as the pills beside them, radius r-md.
+         A check box is no field: it keeps r-xs. -->
     <x:Double x:Key="TextControlThemeMinHeight">36</x:Double>
     <Thickness x:Key="TextControlThemePadding">12,7,8,8</Thickness>
     <Style TargetType="CheckBox" BasedOn="{StaticResource DefaultCheckBoxStyle}">
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Xs, Kind=Corner}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusXs}" />
     </Style>
 
     <!-- A switch at a row's end (Controls/SwitchRow): it says On or Off by itself, and Narrator reads it, so WinUI's words
@@ -111,7 +118,7 @@
     <!-- ===== Type (native face: Segoe UI Variable; CJK falls back by language, Misty TYP-01) ===== -->
 
     <Style x:Key="JfPageTitleText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="{th:Token Key=Type.NowPlayingTitle}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypeNowPlayingTitle}" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -120,13 +127,13 @@
 
     <!-- Library pages start with a large title that scrolls with the content (after Apple Music); Luminous: 48 epx (type.text-h1). -->
     <Style x:Key="JfLargeTitleText" TargetType="TextBlock" BasedOn="{StaticResource JfPageTitleText}">
-        <Setter Property="FontSize" Value="{th:Token Key=Type.H1}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypeH1}" />
         <Setter Property="Margin" Value="0,8,0,4" />
     </Style>
 
     <!-- An album's, artist's or playlist's name in its page's header: the web's text-h2 (30.4 epx), up to two lines. -->
     <Style x:Key="JfHeaderTitleText" TargetType="TextBlock" BasedOn="{StaticResource JfPageTitleText}">
-        <Setter Property="FontSize" Value="{th:Token Key=Type.H2}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypeH2}" />
         <Setter Property="Margin" Value="0,4" />
         <Setter Property="TextWrapping" Value="WrapWholeWords" />
         <Setter Property="MaxLines" Value="2" />
@@ -138,21 +145,21 @@
     </Style>
 
     <Style x:Key="JfNowPlayingArtistText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="{th:Token Key=Type.NowPlayingArtist}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypeNowPlayingArtist}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
     <Style x:Key="JfSectionText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="{th:Token Key=Type.Section}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypeSection}" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
         <Setter Property="Margin" Value="0,8,0,4" />
     </Style>
 
     <Style x:Key="JfListTitleText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="{th:Token Key=Type.ListTitle}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypeListTitle}" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -160,14 +167,14 @@
     </Style>
 
     <Style x:Key="JfListSecondaryText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="{th:Token Key=Type.ListSecondary}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypeListSecondary}" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         <Setter Property="TextWrapping" Value="NoWrap" />
     </Style>
 
     <Style x:Key="JfCaptionText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType12}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk50}" />
     </Style>
@@ -184,7 +191,7 @@
     </Style>
 
     <Style x:Key="JfBodyText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType14}" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
@@ -193,9 +200,19 @@
         <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
     </Style>
 
+    <!-- A line under a field, and what a dialog has to say besides. -->
+    <Style x:Key="JfNoteText" TargetType="TextBlock" BasedOn="{StaticResource JfSecondaryBodyText}">
+        <Setter Property="FontSize" Value="{ThemeResource JfType13}" />
+    </Style>
+
+    <!-- Why something did not work. -->
+    <Style x:Key="JfProblemText" TargetType="TextBlock" BasedOn="{StaticResource JfBodyText}">
+        <Setter Property="Foreground" Value="{ThemeResource JfDanger}" />
+    </Style>
+
     <!-- Playing on {Device} under the title while a remote session shows (accent text). -->
     <Style x:Key="JfRemoteLineText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType12}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource JfAccentText}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -203,7 +220,7 @@
 
     <!-- The remote session's error: a quieter line below Playing on {Device}. -->
     <Style x:Key="JfQuietLineText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType12}" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk50}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
@@ -219,7 +236,7 @@
         <Setter Property="Background" Value="{ThemeResource JfMistSurface}" />
         <Setter Property="BorderBrush" Value="{ThemeResource JfGlassEdge}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.2xl, Kind=Corner}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadius2xl}" />
         <Setter Property="th:Corners.Fit" Value="True" />
         <Setter Property="Padding" Value="{th:Token Key=Space.S5, Kind=Thickness}" />
     </Style>
@@ -298,7 +315,7 @@
         <Setter Property="Padding" Value="8,4" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Md, Kind=Corner}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusMd}" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
         <Setter Property="FocusVisualSecondaryBrush" Value="Transparent" />
@@ -348,9 +365,10 @@
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="42" />
         <Setter Property="Padding" Value="12,0" />
-        <Setter Property="FontSize" Value="14.5" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Lg, Kind=Corner}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypePlace}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusLg}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="controls:Glide.Mark" Value="Place" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -358,10 +376,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SidebarItem">
-                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -377,8 +392,6 @@
                                         <Setter Target="Press.Opacity" Value="1" />
                                         <Setter Target="RestIcon.Foreground" Value="{ThemeResource JfInk90}" />
                                         <Setter Target="RestText.Foreground" Value="{ThemeResource JfInk90}" />
-                                        <Setter Target="Scale.ScaleX" Value="0.97" />
-                                        <Setter Target="Scale.ScaleY" Value="0.97" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -401,10 +414,10 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <Grid x:Name="Fills">
-                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" Opacity="0" />
-                            <Border x:Name="Press" Background="{ThemeResource JfFillPress}" Opacity="0" />
+                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                            <Border x:Name="Press" Background="{ThemeResource JfFillPress}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         </Grid>
-                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" Opacity="0" />
+                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         <Grid x:Name="RestContent" Padding="{TemplateBinding Padding}" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="20" />
@@ -440,19 +453,16 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="MinHeight" Value="42" />
         <Setter Property="Padding" Value="12,0" />
-        <Setter Property="FontSize" Value="14.5" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypePlace}" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Lg, Kind=Corner}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusLg}" />
         <Setter Property="th:Corners.Fit" Value="True" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
-                          CornerRadius="{TemplateBinding CornerRadius}" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                          CornerRadius="{TemplateBinding CornerRadius}">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -466,8 +476,6 @@
                                     <VisualState.Setters>
                                         <Setter Target="Root.Background" Value="{ThemeResource JfFillPress}" />
                                         <Setter Target="Content.Foreground" Value="{ThemeResource JfInk90}" />
-                                        <Setter Target="Scale.ScaleX" Value="0.97" />
-                                        <Setter Target="Scale.ScaleY" Value="0.97" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -493,9 +501,10 @@
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="56" />
         <Setter Property="Padding" Value="0,4,0,0" />
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Lg, Kind=Corner}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType11}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusLg}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="controls:Glide.Mark" Value="Place" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -503,10 +512,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SidebarItem">
-                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Padding="{TemplateBinding Padding}" Background="Transparent" RenderTransformOrigin="0.5,0.5" RowSpacing="3">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Padding="{TemplateBinding Padding}" Background="Transparent" RowSpacing="3">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
@@ -522,8 +528,6 @@
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="Hover.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.97" />
-                                        <Setter Target="Scale.ScaleY" Value="0.97" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -547,9 +551,9 @@
                                 <VisualState x:Name="Indeterminate" />
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <Grid Width="54" Height="30" HorizontalAlignment="Center" CornerRadius="15">
-                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" Opacity="0" />
-                            <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" Opacity="0" />
+                        <Grid Width="54" Height="30" HorizontalAlignment="Center">
+                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Opacity="0" />
+                            <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" th:Corners.Fit="True" CornerRadius="{StaticResource JfFullRadius}" Opacity="0" />
                             <controls:StrokeIcon x:Name="RestIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfInk70}" Size="20" />
                             <controls:StrokeIcon x:Name="CurrentIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfAccentText}" Opacity="0" Size="20" />
                         </Grid>
@@ -584,10 +588,10 @@
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="Margin" Value="6,0" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType11}" />
         <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Lg, Kind=Corner}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusLg}" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -637,9 +641,21 @@
     </Style>
 
     <Style x:Key="JfProBadgeText" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="10" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType10}" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{ThemeResource JfAccentText}" />
+    </Style>
+
+    <!-- A quiet label beside a name ("Recommended for this device"). -->
+    <Style x:Key="JfQuietBadgeStyle" TargetType="Border" BasedOn="{StaticResource JfProBadgeStyle}">
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="Background" Value="{ThemeResource JfInk06}" />
+    </Style>
+
+    <Style x:Key="JfQuietBadgeText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{ThemeResource JfType11}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
     </Style>
 
     <!--
@@ -657,7 +673,7 @@
         <Setter Property="Background" Value="{ThemeResource JfMistSurface}" />
         <Setter Property="BorderBrush" Value="{ThemeResource JfGlassEdge}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.2xl, Kind=Corner}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadius2xl}" />
         <Setter Property="th:Corners.Fit" Value="True" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -882,6 +898,55 @@
         </Setter>
     </Style>
 
+    <!-- ===== What is made in code: a style's measures follow the look (Theming/LookResources) ===== -->
+
+    <!-- A cover in a grid or a shelf (Controls/AlbumTile). -->
+    <Style x:Key="JfCoverFrameStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource JfFill}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusGrid}" />
+    </Style>
+
+    <!-- A song row's artwork (Controls/SongRow): 40, in the lists' radius, on the fill that stands until it is there. -->
+    <Style x:Key="JfRowCoverStyle" TargetType="Border">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusList}" />
+        <Setter Property="Background" Value="{ThemeResource JfFill}" />
+    </Style>
+
+    <!-- The play button's shade over a row's cover (Controls/RowPlayGlyph). -->
+    <Style x:Key="JfRowShadeStyle" TargetType="Grid">
+        <Setter Property="Background" Value="{ThemeResource JfScrim}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusList}" />
+    </Style>
+
+    <!-- A choice's picture in Settings (Controls/PictureTile, ThemePreview), and the ring around it (ChoiceRing). -->
+    <Style x:Key="JfChoicePictureStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusMd}" />
+    </Style>
+    <Style x:Key="JfThemePictureStyle" TargetType="Grid">
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusMd}" />
+    </Style>
+    <Style x:Key="JfChoiceRingStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusLg}" />
+    </Style>
+
+    <!-- A key of a shortcut (Controls/KeyCapsRow). -->
+    <Style x:Key="JfKeyCapStyle" TargetType="Border">
+        <Setter Property="MinWidth" Value="24" />
+        <Setter Property="Padding" Value="6,2,6,3" />
+        <Setter Property="Background" Value="{ThemeResource JfFill}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource JfLineSoft}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusSm}" />
+    </Style>
+    <Style x:Key="JfKeyCapText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{ThemeResource JfType12}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+
     <!-- ===== Lists ===== -->
 
     <!--
@@ -895,7 +960,7 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
-        <Setter Property="FontSize" Value="{th:Token Key=Type.ListSecondary}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypeListSecondary}" />
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Template">
@@ -928,29 +993,96 @@
 
     <!--
         Track rows are 52 px (player tokens). As macOS's rows: the hover fill in r-md corners (the
-        list items' colours are the theme's, ThemeBrushes; no selection pill).
+        list items' colours are the theme's, ThemeBrushes; no selection pill). The fill is the whole item's, and a
+        row's own content stands 8 inside it (the padding of its template), so that the fill of the song that
+        plays is as wide.
     -->
     <Style x:Key="JfTrackRowStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
-        <Setter Property="MinHeight" Value="{th:Token Key=Player.RowHeight}" />
-        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="MinHeight" Value="{ThemeResource JfRowHeight}" />
+        <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Md, Kind=Corner}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusMd}" />
+    </Style>
+
+    <!-- Rows that stand on the page and not on a card: their covers and numbers line up with its title, and the fill goes 8 past both sides. -->
+    <Style x:Key="JfPageRowStyle" TargetType="ListViewItem" BasedOn="{StaticResource JfTrackRowStyle}">
+        <Setter Property="Margin" Value="-8,0" />
+    </Style>
+
+    <!-- The same for a row of a Controls/RowList: what a ListView's item draws, with the same brushes. -->
+    <Style x:Key="JfListedRowStyle" TargetType="controls:PageRow">
+        <Setter Property="Margin" Value="-8,0" />
+        <Setter Property="MinHeight" Value="{ThemeResource JfRowHeight}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusMd}" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource JfSky}" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualSecondaryThickness" Value="1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:PageRow">
+                    <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource ListViewItemBackgroundPointerOver}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Background" Value="{ThemeResource ListViewItemBackgroundPressed}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter x:Name="Content" HorizontalAlignment="Stretch" VerticalAlignment="Center" HorizontalContentAlignment="Stretch" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="JfGridTileStyle" TargetType="GridViewItem" BasedOn="{StaticResource DefaultGridViewItemStyle}">
         <Setter Property="Margin" Value="0,0,12,16" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusGrid}" />
+        <!-- Nothing behind a cover, which lifts itself, and nothing that cuts it: WinUI's own item clips its content to the
+             corners the keyboard's ring follows, and with large ones they took a piece of the words at its foot. -->
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GridViewItem">
+                    <Grid Background="{TemplateBinding Background}">
+                        <ContentPresenter
+                            Margin="{TemplateBinding Padding}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!--
         A shelf: one line of covers that scrolls sideways inside a page (Home, For You, Discover, an artist's
-        albums). It begins 4 before and above its covers, so that the keyboard's ring, which goes 3 around one,
-        shows whole at the first.
+        albums), to the window's edge (Controls/Shelf). It begins 4 before and above its covers, so that the
+        keyboard's ring, which goes 3 around one, shows whole at the first.
     -->
     <Style x:Key="JfShelfStyle" TargetType="GridView">
         <Setter Property="Height" Value="236" />
         <Setter Property="Margin" Value="-4,-4,0,0" />
         <Setter Property="Padding" Value="4,4,0,10" />
         <Setter Property="SelectionMode" Value="None" />
+        <Setter Property="controls:Shelf.Reaches" Value="True" />
         <Setter Property="IsItemClickEnabled" Value="True" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource JfGridTileStyle}" />
         <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Enabled" />
@@ -1023,7 +1155,7 @@
         <Setter Property="VerticalAlignment" Value="Stretch" />
         <Setter Property="Background" Value="{ThemeResource JfScrim}" />
         <Setter Property="Foreground" Value="{ThemeResource JfOnAccent}" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Artwork.RadiusList, Kind=Corner}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusList}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -1035,10 +1167,26 @@
         </Setter>
     </Style>
 
-    <!-- Album tiles lift themselves on hover (Controls/AlbumTile): no system hover fill behind them. -->
-    <Style x:Key="JfLiftTileStyle" TargetType="GridViewItem" BasedOn="{StaticResource JfGridTileStyle}">
-        <Setter Property="Background" Value="Transparent" />
+    <!-- Menus and popovers grow out of the corner at what opened them (ADR-0056, Controls/Grow); their look is WinUI's on the Panel Material. -->
+    <Style TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource DefaultMenuFlyoutPresenterStyle}">
+        <Setter Property="controls:Grow.Is" Value="True" />
+    </Style>
+    <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+        <Setter Property="controls:Grow.Is" Value="True" />
+    </Style>
+
+    <!-- A popover that is a small page of its own, with its own room, size and scrolling (the lyrics' menu, a list of fonts). -->
+    <Style x:Key="JfPagePresenterStyle" TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+        <Setter Property="controls:Grow.Is" Value="True" />
         <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MaxWidth" Value="2000" />
+        <Setter Property="MaxHeight" Value="2000" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
     </Style>
 
     <!--

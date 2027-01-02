@@ -1,6 +1,7 @@
 using System.Numerics;
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
+using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -25,8 +26,8 @@ public sealed partial class PlayPauseGlyph : Grid
     public static readonly DependencyProperty SizeProperty =
         DependencyProperty.Register(nameof(Size), typeof(double), typeof(PlayPauseGlyph), new PropertyMetadata(22.0, (d, _) => ((PlayPauseGlyph)d).Resize()));
 
-    public static readonly DependencyProperty ReduceMotionProperty =
-        DependencyProperty.Register(nameof(ReduceMotion), typeof(bool), typeof(PlayPauseGlyph), new PropertyMetadata(false));
+    /// <summary>How small the one that gives way becomes.</summary>
+    private const double Away = 0.6;
 
     private readonly StrokeIcon _play = new() { Filled = true };
     private readonly StrokeIcon _pause = new() { Filled = true };
@@ -59,12 +60,6 @@ public sealed partial class PlayPauseGlyph : Grid
         set => SetValue(SizeProperty, value);
     }
 
-    public bool ReduceMotion
-    {
-        get => (bool)GetValue(ReduceMotionProperty);
-        set => SetValue(ReduceMotionProperty, value);
-    }
-
     private void Resize()
     {
         var size = ReadLocalValue(SizeProperty) == DependencyProperty.UnsetValue && StrokeIcon.DrawingIn(this) is > 0 and var drawing
@@ -82,9 +77,11 @@ public sealed partial class PlayPauseGlyph : Grid
     private void Morph(bool animate)
     {
         var (shown, hidden) = IsPlaying ? (_pause, _play) : (_play, _pause);
-        var duration = animate && !ReduceMotion && IsLoaded ? TokenValues.Duration(2) : TimeSpan.Zero;
-        Motion.FadeScale(shown, 1, 1, duration, TokenValues.Spring);
-        Motion.FadeScale(hidden, 0, 0.6f, duration, TokenValues.Spring);
+        var pace = animate && IsLoaded ? Movement.Turn(Motion.Moving) : Pace.AtOnce;
+        Motion.Fade(shown, 1, pace.IsAtOnce ? pace : Pace.In(Movement.Fade));
+        Motion.Scale(shown, 1, pace);
+        Motion.Fade(hidden, 0, pace.IsAtOnce ? pace : Pace.In(Movement.FadeOut, MotionCurve.Exit));
+        Motion.Scale(hidden, Away, pace);
     }
 }
 
@@ -108,6 +105,12 @@ public sealed partial class LevelGlyph : StackPanel
     private Storyboard? _motion;
 
     public LevelGlyph()
+        : this((Brush)Application.Current.Resources["JfAccentText"])
+    {
+    }
+
+    /// <param name="ink">The bars' colour: the accent's text on a row, white over a cover.</param>
+    public LevelGlyph(Brush ink)
     {
         Orientation = Orientation.Horizontal;
         Spacing = 2;
@@ -127,7 +130,7 @@ public sealed partial class LevelGlyph : StackPanel
                 RenderTransformOrigin = new Windows.Foundation.Point(0.5, 1),
                 RenderTransform = scale,
             };
-            bar.SetValue(Shape.FillProperty, Application.Current.Resources["JfAccentText"]);
+            bar.Fill = ink;
             Children.Add(bar);
         }
 

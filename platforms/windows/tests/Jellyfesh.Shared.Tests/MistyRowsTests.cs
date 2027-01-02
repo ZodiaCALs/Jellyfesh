@@ -38,27 +38,64 @@ public class MistyRowsTests
     }
 
     [Fact]
-    public async Task A_row_whose_list_does_not_say_asks_the_core_once_and_never_guesses()
+    public void A_row_whose_list_does_not_say_asks_the_core_once_and_never_guesses()
     {
-        var core = new FakeCore();
+        using var h = new AppHarness(English.Instance).Started();
+        var (core, hearts) = (h.Core, h.App.Services.Hearts);
         core.FavoriteRows.Add(new TrackRow(new TrackRef.Library(7), "Lantern", "Band", "Night Swim", 180_000, null, null, Favorite: true, Missing: false));
         var song = new TrackItem(0) { Localizer = English.Instance };
         song.Load(new Track(7, "/a.flac", "Lantern", "Band", "Night Swim", "Band", 3, 1, 1, 2024, null, 180_000, "flac", null));
         Assert.False(song.ShowsHeart); // unknown until the core answers
 
-        await song.RequestHeartAsync(core);
+        hearts.Ask(song);
+        hearts.Ask(song);
+        h.Ui.RunAll();
         Assert.True(song.ShowsHeart && song.IsFavorite);
         Assert.Equal("Remove Lantern from Favourites", song.HeartLabel);
 
         var asked = core.QueryCount;
-        await song.RequestHeartAsync(core);
+        hearts.Ask(song);
+        h.Ui.RunAll();
         Assert.Equal(asked, core.QueryCount); // once
+        Assert.Equal([1], core.FavoriteQuestions);
 
         // A source's song is asked about too; the heart marks it in Jellyfesh's favourites.
         var source = SourceRow(Song);
-        await source.RequestHeartAsync(core);
+        hearts.Ask(source);
+        h.Ui.RunAll();
         Assert.True(source.ShowsHeart);
         Assert.False(source.IsFavorite);
+    }
+
+    [Fact]
+    public void The_hearts_of_a_page_are_one_question()
+    {
+        using var h = new AppHarness(English.Instance).Started();
+        h.Core.FavoriteRows.Add(new TrackRow(new TrackRef.Library(12), "Song 12", null, null, null, null, null, Favorite: true, Missing: false));
+        TrackItem[] songs = [.. Enumerable.Range(10, 40).Select(i =>
+        {
+            var song = new TrackItem(i) { Localizer = English.Instance };
+            song.Load(new Track(i, $"/{i}.flac", $"Song {i}", null, null, null, null, null, null, null, null, 1_000, "flac", null));
+            return song;
+        })];
+        h.App.Services.Hearts.Ask(songs);
+        h.App.Services.Hearts.Ask(songs[3]); // it has been asked about
+        h.Ui.RunAll();
+        Assert.Equal([40], h.Core.FavoriteQuestions);
+        Assert.All(songs, s => Assert.True(s.ShowsHeart));
+        Assert.Equal([12], songs.Where(s => s.IsFavorite).Select(s => s.Index));
+
+        // When the core cannot say, no heart shows, and the next time the row comes into view it is asked about again.
+        var other = new TrackItem(0) { Localizer = English.Instance };
+        other.Load(new Track(90, "/90.flac", "Song 90", null, null, null, null, null, null, null, null, 1_000, "flac", null));
+        h.Core.FailQueriesWith = new CoreQueryException("busy");
+        h.App.Services.Hearts.Ask(other);
+        h.Ui.RunAll();
+        Assert.False(other.ShowsHeart);
+        h.Core.FailQueriesWith = null;
+        h.App.Services.Hearts.Ask(other);
+        h.Ui.RunAll();
+        Assert.True(other.ShowsHeart);
     }
 
     [Fact]

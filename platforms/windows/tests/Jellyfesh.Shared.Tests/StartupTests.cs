@@ -19,6 +19,30 @@ public class StartupTests
         Assert.Equal(smoke, StartupOptions.Parse(args).SmokeTest);
     }
 
+    /// <summary>Restart Now hands the next start where the window was; anything else in its place is a start without one.</summary>
+    [Theory]
+    [InlineData("--restarted=100,50,1280,860", 100, 50, 1280, 860, false)]
+    [InlineData("--restarted=-1920,0,1280,860,maximised", -1920, 0, 1280, 860, true)]
+    [InlineData("--restarted=", 0, 0, 0, 0, false)]
+    [InlineData("--restarted=1,2,-3,4", 0, 0, 0, 0, false)]
+    [InlineData("--restarted=1,2,x,4", 0, 0, 0, 0, false)]
+    public void A_restart_says_where_the_window_was(string argument, int x, int y, int width, int height, bool maximised)
+    {
+        var options = StartupOptions.Parse([argument]);
+        Assert.Equal(new WindowPlace(x, y, width, height, maximised), options.Restarted);
+        Assert.Equal(width > 0, options.Restarted!.IsSome);
+    }
+
+    [Fact]
+    public void A_start_is_given_on_in_the_words_it_was_read_from()
+    {
+        Assert.Null(StartupOptions.Parse(["song.flac"]).Restarted);
+        foreach (var options in new StartupOptions[] { new(true), new(false, new(5, 6, 700, 800)), new(true, new(-5, 6, 700, 800, true)) })
+        {
+            Assert.Equal(options, StartupOptions.Parse(options.ToString().Split(' ')));
+        }
+    }
+
     [Fact]
     public void Exit_codes_are_distinct_and_only_success_is_zero()
     {

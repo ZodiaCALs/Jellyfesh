@@ -275,6 +275,8 @@ public sealed partial class SourcesViewModel : PageViewModel
     /// <summary>Connects to a service from Add a Source; see <see cref="SourceSignIns.Connect"/>.</summary>
     public void Connect(SourcePresetViewModel preset, string? address, AuthMethod method) => SignIns.Connect(preset, address, method);
 
+    protected override LibraryParts Shows => LibraryParts.None;
+
     protected override Task LoadCoreAsync()
     {
         Refresh(S.Hub.State.Sources);

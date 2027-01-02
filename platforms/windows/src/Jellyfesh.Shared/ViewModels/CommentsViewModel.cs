@@ -118,13 +118,13 @@ public sealed partial class CommentsViewModel : ObservableObject
         }
     }
 
-    /// <summary>"3 days ago", "5 hours ago", "Just now".</summary>
-    public static string Age(long ms, ILocalizer l)
+    /// <summary>"3 days ago", "5 hours ago", "Just now" (<paramref name="justNow"/>: its words inside a sentence).</summary>
+    public static string Age(long ms, ILocalizer l, string justNow = "Comments_JustNow")
     {
         var age = TimeSpan.FromMilliseconds(Math.Max(0, ms));
         return age switch
         {
-            { TotalMinutes: < 1 } => l.Get("Comments_JustNow"),
+            { TotalMinutes: < 1 } => l.Get(justNow),
             { TotalHours: < 1 } => l.Plural("Comments_Minutes", (long)age.TotalMinutes),
             { TotalDays: < 1 } => l.Plural("Comments_Hours", (long)age.TotalHours),
             { TotalDays: < 365 } => l.Plural("Comments_Days", (long)age.TotalDays),

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using Jellyfesh.App.Theming;
 using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -28,6 +29,7 @@ public sealed partial class CompactShelf : GridView
         ItemsSource = _shown;
         SizeChanged += (_, _) => LayOut();
         Loaded += (_, _) => LayOut();
+        ActualThemeChanged += (_, _) => LayOut(); // the look's density may be another (LookResources.Refresh)
     }
 
     /// <summary>The section's entries, in order.</summary>
@@ -83,11 +85,12 @@ public sealed partial class CompactShelf : GridView
 
         // The shelf reaches a column's gap past its place (JfCompactShelfStyle).
         var grid = CompactGrid.For(ActualWidth - CompactGrid.Gap, all.Count);
-        Height = grid.Rows * CompactGrid.RowHeight;
+        var row = CompactGrid.Row(LookResources.Spacing);
+        Height = grid.Rows * row;
         if (ItemsPanelRoot is ItemsWrapGrid panel)
         {
             panel.MaximumRowsOrColumns = Math.Max(1, grid.Rows);
-            panel.ItemHeight = CompactGrid.RowHeight;
+            panel.ItemHeight = row;
             panel.ItemWidth = grid.ColumnWidth;
         }
 

@@ -1,6 +1,6 @@
+using Jellyfesh.App.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
@@ -8,7 +8,7 @@ namespace Jellyfesh.App.Controls;
 
 /// <summary>
 /// Whether a list row is pointed at or has keyboard focus (docs/ui.md, "Rows and cards"): the row
-/// is the list item (SelectorItem) that holds the owner. Lists recycle their items, so it finds the
+/// is the list item that holds the owner (a ListView's, or a RowList's: Lists.IsRow). Lists recycle their items, so it finds the
 /// item each time the owner loads and lets go when it unloads. The pointer counts while it is over
 /// the item or anything in it; focus counts while the item, or something in it such as its More
 /// button, has keyboard focus. A click that focuses the row does not keep it shown once the pointer
@@ -18,7 +18,7 @@ internal sealed class RowHover
 {
     private readonly FrameworkElement _owner;
     private readonly Action _changed;
-    private SelectorItem? _item;
+    private Control? _item;
     private bool _pointer;
     private bool _focus;
 
@@ -38,7 +38,10 @@ internal sealed class RowHover
     }
 
     /// <summary>The list item holding the owner, while the owner is loaded in one.</summary>
-    public SelectorItem? Item => _item;
+    public Control? Item => _item;
+
+    /// <summary>The pointer is over the row.</summary>
+    public bool IsPointed => _pointer;
 
     /// <summary>The row is pointed at or has keyboard focus.</summary>
     public bool IsActive => _pointer || _focus;
@@ -51,13 +54,7 @@ internal sealed class RowHover
 
     private void Attach()
     {
-        DependencyObject? node = VisualTreeHelper.GetParent(_owner);
-        while (node is not null and not SelectorItem)
-        {
-            node = VisualTreeHelper.GetParent(node);
-        }
-
-        var item = node as SelectorItem;
+        var item = Lists.RowOf(VisualTreeHelper.GetParent(_owner));
         if (ReferenceEquals(item, _item))
         {
             return;
@@ -131,7 +128,7 @@ internal sealed class RowHover
     }
 
     /// <summary>The element with focus is the item or inside it, and has it from the keyboard (or from code).</summary>
-    private static bool HasKeyboardFocus(SelectorItem item)
+    private static bool HasKeyboardFocus(Control item)
     {
         if (item.XamlRoot is not { } root
             || FocusManager.GetFocusedElement(root) is not Control { FocusState: FocusState.Keyboard or FocusState.Programmatic } focused)

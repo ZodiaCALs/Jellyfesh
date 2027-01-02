@@ -1,6 +1,7 @@
 using System.Globalization;
 using Jellyfesh.Collections;
 using Jellyfesh.Core;
+using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 using Jellyfesh.Services;
 using Jellyfesh.Tests.Support;
@@ -680,14 +681,15 @@ public class ViewModelTests
         using var h = new AppHarness().Started();
         var changes = 0;
         h.App.ThemeChanged += () => changes++;
-        h.App.SetSystemPreferences(isDark: true, reducesMotion: false);
+        h.App.SetSystemPreferences(isDark: true, standsStill: false);
         Assert.Equal(Core.Appearance.Dark, h.App.Appearance);
         Assert.Equal("steel", h.App.AppIcon);
         h.Emit(new CoreEvent.Settings(AppSettings.Default with { Appearance = AppearancePreference.Light, ReduceEffects = true }));
         Assert.Equal(Core.Appearance.Light, h.App.Appearance);
         Assert.Equal("ice", h.App.AppIcon);
         Assert.True(h.App.ReduceMotion);
-        Assert.True(h.App.Lyrics.ReduceMotion);
+        Assert.Equal(WordLight.Line, h.App.Lyrics.Style.Light); // less is to move: the whole line lights at once
+        Assert.Equal(h.App.WordStyle, h.App.LyricsBar.Style);
         Assert.Equal(2, changes);
     }
 

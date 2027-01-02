@@ -1,4 +1,6 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Platform;
+using Jellyfesh.App.Views;
 using Jellyfesh.Formatting;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
@@ -9,9 +11,10 @@ using Microsoft.UI.Xaml.Media;
 namespace Jellyfesh.App.Shell;
 
 /// <summary>
-/// The Pro sheet, Enter Code and Sign In This Device (docs/ui.md, "AI Lyrics, Customize and Pro";
-/// ADR-0032, ADR-0054), as content dialogs over the window. What they offer and what the core answered
-/// come from ProViewModel, CodeEntryViewModel and SignInDeviceViewModel; these only lay them out.
+/// The Pro sheet, Enter Code, Sign In This Device and the question before Delete Account (docs/ui.md, "AI
+/// Lyrics, Customize and Pro", "Accounts"; ADR-0032, ADR-0054, ADR-0057), as content dialogs over the window.
+/// What they offer and what the core answered come from their view models; these only lay them out. The
+/// accounts' sheets are Views/AccountSignInDialog and Views/AccountDialog.
 /// </summary>
 internal static class ProDialogs
 {
@@ -20,7 +23,7 @@ internal static class ProDialogs
 
     /// <summary>
     /// "Jellyfesh Pro": what Pro is, Buy and Restore Purchases (store builds), Sign In This Device… while Pro
-    /// is paused for it, Enter Code…, Not Now, and the Licence Agreement and Privacy Policy.
+    /// is paused for it, Sign In…, Enter Code…, Not Now, and the Licence Agreement and Privacy Policy.
     /// </summary>
     public static async Task ShowSheetAsync(ShellPlatform platform, ProViewModel pro, ILocalizer l)
     {
@@ -55,9 +58,14 @@ internal static class ProDialogs
             actions.Children.Add(Then(l.Get("Pro_SignInDeviceLabel"), accent: !pro.CanBuy, pro.ShowSignInCommand));
         }
 
+        if (pro.CanSignInAccount)
+        {
+            actions.Children.Add(Then(l.Get("Pro_SignInLabel"), accent: !pro.CanBuy && !pro.NeedsSignIn, pro.SignInAccountCommand));
+        }
+
         if (pro.CanEnterCode)
         {
-            actions.Children.Add(Then(l.Get("Pro_EnterCodeLabel"), accent: !pro.CanBuy && !pro.NeedsSignIn, pro.EnterCodeCommand));
+            actions.Children.Add(Then(l.Get("Pro_EnterCodeLabel"), accent: !pro.CanBuy && !pro.NeedsSignIn && !pro.CanSignInAccount, pro.EnterCodeCommand));
         }
 
         if (actions.Children.Count > 0)
@@ -207,6 +215,7 @@ internal static class ProDialogs
             dialog.IsPrimaryButtonEnabled = entry.CanActivate;
             dialog.PrimaryButtonText = entry.ActivateLabel;
             working.IsActive = entry.IsWorking;
+            working.Visibility = entry.IsWorking ? Visibility.Visible : Visibility.Collapsed;
             sent.Text = entry.SentText;
             Say(error, entry.Error);
         }
@@ -224,6 +233,7 @@ internal static class ProDialogs
         };
         entry.PropertyChanged += (_, _) => Refresh();
         entry.Activated += dialog.Hide;
+        Refresh();
         Current = dialog;
         try
         {
@@ -233,6 +243,71 @@ internal static class ProDialogs
         {
             Current = null;
             entry.Close();
+        }
+    }
+
+    /// <summary>Sign In to Jellyfesh Pro (ADR-0057); Enter Code follows once it has closed, when that is chosen instead.</summary>
+    public static async Task ShowAccountSignInAsync(ShellPlatform platform, ProViewModel pro, AccountSignInViewModel account)
+    {
+        await AccountSignInDialog.ShowAsync(platform, account);
+        if (account.WantsCode)
+        {
+            pro.EnterCodeCommand.Execute(null);
+        }
+    }
+
+    /// <summary>
+    /// Delete the Account “{name}”?: what goes with it, the password, Cancel and Delete Account. It stays open until the
+    /// account is gone, or says why it is not.
+    /// </summary>
+    public static async Task AskDeletionAsync(ShellPlatform platform, DeleteAccountViewModel question, ILocalizer l)
+    {
+        var password = new PasswordField();
+        var error = ErrorLine();
+        var working = new ProgressRing { Width = 20, Height = 20, IsActive = false, HorizontalAlignment = HorizontalAlignment.Left };
+        var panel = new StackPanel { Spacing = 14, MaxWidth = 440 };
+        panel.Children.Add(Paragraph(question.Body));
+        panel.Children.Add(new LabelledField { Label = l.Get("Account_Password"), Field = password });
+        panel.Children.Add(error);
+        panel.Children.Add(working);
+        var dialog = new ContentDialog
+        {
+            Title = question.Title,
+            Content = panel,
+            PrimaryButtonText = l.Get("Account_DeleteAction"),
+            PrimaryButtonStyle = (Style)Application.Current.Resources["JfDangerPillStyle"],
+            CloseButtonText = l.Get("Action_Cancel"),
+            DefaultButton = ContentDialogButton.None, // Return never deletes by itself
+        };
+
+        void Refresh()
+        {
+            Say(error, question.Error);
+            working.IsActive = question.IsWorking;
+            working.Visibility = question.IsWorking ? Visibility.Visible : Visibility.Collapsed;
+            dialog.IsPrimaryButtonEnabled = question.CanDelete;
+        }
+
+        password.Changed += typed => question.Password = typed;
+        dialog.PrimaryButtonClick += (_, e) =>
+        {
+            e.Cancel = true; // open until the core answers
+            question.DeleteCommand.Execute(null);
+        };
+        question.PropertyChanged += (_, _) => Refresh();
+        question.Finished += dialog.Hide;
+        DialogParts.BeginAt(dialog, () => password.Box);
+        Refresh();
+        Current = dialog;
+        try
+        {
+            await platform.ShowAsync(dialog);
+        }
+        finally
+        {
+            Current = null;
+            question.Closed();
+            password.Password = string.Empty;
         }
     }
 

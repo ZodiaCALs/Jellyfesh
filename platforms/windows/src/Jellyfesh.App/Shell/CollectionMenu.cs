@@ -1,3 +1,4 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Views;
 using Jellyfesh.Core;
 using Jellyfesh.ViewModels;
@@ -23,7 +24,7 @@ internal sealed class CollectionMenu
         _s = services;
         _collectionOf = collectionOf;
         var l = services.L;
-        Flyout = new MenuFlyout();
+        Flyout = Grow.From(new MenuFlyout());
         Add(l.Get("Menu_Play"), c => CollectionActions.Play(_s, c));
         Add(l.Get("Menu_Shuffle"), c => CollectionActions.Play(_s, c, shuffle: true));
         Add(l.Get("Menu_PlayNext"), c => CollectionActions.PlayNext(_s, c));

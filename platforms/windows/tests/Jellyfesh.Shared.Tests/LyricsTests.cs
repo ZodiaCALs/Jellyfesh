@@ -259,27 +259,19 @@ public class LyricsTests
     [Fact]
     public void A_sharp_edge_is_two_colours_and_a_soft_one_a_gradient_without_gaps()
     {
-        var sharp = EdgeSlice.Of(0);
-        Assert.Equal([new EdgeSlice(double.NegativeInfinity, 0, 1), new EdgeSlice(0, double.PositiveInfinity, 0)], sharp);
-
-        // lyrics.sweep-edge at the largest line: 0.8 of 40 epx; and in the player bar, of 13.
-        foreach (var width in new[] { 32.0, 10.4, 1 })
+        // One gradient from the sung colour to the other: half and half in the edge's middle, and a pixel wide when it is sharp.
+        var part = Assert.Single(WordPart.Of([new CharacterBox(100, 150, 0, 40)]));
+        Assert.Equal((119.75, 120.25), part.Gradient(120, 0, 0.5));
+        foreach (var width in new[] { 32.0, 10.4, 1 }) // lyrics.sweep-edge at the largest line, 0.8 of 40 epx; in the player bar, of 13
         {
-            var slices = EdgeSlice.Of(width);
-            Assert.InRange(slices.Count, 4, 14);
-            Assert.Equal((double.NegativeInfinity, 1.0), (slices[0].From, slices[0].Share));
-            Assert.Equal((double.PositiveInfinity, 0.0), (slices[^1].To, slices[^1].Share));
-            Assert.Equal((-width / 2, width / 2), (slices[0].To, slices[^1].From));
-            for (var i = 1; i < slices.Count; i++)
-            {
-                Assert.Equal(slices[i - 1].To, slices[i].From, 9); // each begins where the one before it ends
-                Assert.True(slices[i].Share < slices[i - 1].Share);
-            }
-
-            // It is half and half in its middle, and no step is wide enough to show.
-            Assert.Equal(0.5, slices.Average(x => x.Share), 6);
-            Assert.All(slices.Skip(1).SkipLast(1), x => Assert.InRange(x.To - x.From, 0, 3.6));
+            var (sung, toCome) = part.Gradient(120, width, 0.5);
+            Assert.Equal(width, toCome - sung, 9);
+            Assert.Equal(120, (sung + toCome) / 2, 9);
         }
+
+        // Towards the left the sung colour is on the right, and the other way round nothing changes.
+        var leftwards = Assert.Single(WordPart.Of([new CharacterBox(90, 60, 0, 20)]));
+        Assert.Equal((91.0, 59.0), leftwards.Gradient(75, 32, 0.5));
     }
 
     [Fact]

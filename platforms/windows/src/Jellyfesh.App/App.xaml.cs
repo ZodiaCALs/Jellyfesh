@@ -66,10 +66,12 @@ public partial class App : Application
                 DebugSettings.BindingFailed += (_, e) => LogXamlWarning("binding failed", e.Message);
             }
 
-            // The Jf* brushes first: the style dictionaries below refer to them.
+            // The Jf* brushes and the look's measures first: the style dictionaries below refer to them.
             Startup.EnterStage("loading the colours and styles");
             Startup.Step("the theme's brushes");
             ThemeBrushes.Install(Resources);
+            Startup.Step("the look's measures");
+            LookResources.Install(Resources);
             Startup.Step("Styles/Controls.xaml");
             Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///Styles/Controls.xaml") });
             Startup.Step("Styles/Buttons.xaml");
@@ -93,6 +95,7 @@ public partial class App : Application
 
             Startup.EnterStage("showing the main window");
             _main.Activate();
+            _main.FillScreenAgain();
             Startup.MarkWindowOpen();
             if (Startup.SmokeTest)
             {
@@ -127,7 +130,11 @@ public partial class App : Application
         AppLog.Write($"  data: {data}");
         AppLog.Write($"  cache: {cache}");
         AppLog.Write($"  bundled plugins: {plugins.Count}");
-        return FfiCoreClient.Start(data, cache, plugins);
+        var core = FfiCoreClient.Start(data, cache, plugins);
+
+        // Before anything is sent: the check for updates goes out soon after, through the system's proxy if it has one.
+        core.SetSystemProxies(Platform.SystemProxies.For);
+        return core;
     }
 
     private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)

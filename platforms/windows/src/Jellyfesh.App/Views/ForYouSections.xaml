@@ -22,22 +22,24 @@
 
     <StackPanel Spacing="28">
         <!-- Radio: Start Radio, Stop Radio while it plays, or "Like a few songs, then start Radio." -->
-        <Grid Padding="16" Background="{ThemeResource JfFill}" ColumnSpacing="12" CornerRadius="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconRadio}" Foreground="{ThemeResource JfAccentText}" Size="24" />
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="{x:Bind Radio.Title}" />
-                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Radio.Line, Mode=OneWay}" TextWrapping="Wrap" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal">
-                <Button Click="OnStartRadioClick" Content="{x:Bind Radio.StartLabel}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Radio.OffersStart), Mode=OneWay}" />
-                <Button Click="OnStopRadioClick" Content="{x:Bind Radio.StopLabel}" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Radio.IsPlaying), Mode=OneWay}" />
-            </StackPanel>
-        </Grid>
+        <Border Padding="24,20" Style="{StaticResource JfCardStyle}">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconRadio}" Foreground="{ThemeResource JfAccentText}" Size="24" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="{x:Bind Radio.Title}" />
+                    <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Radio.Line, Mode=OneWay}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal">
+                    <Button Click="OnStartRadioClick" Content="{x:Bind Radio.StartLabel}" Style="{StaticResource JfAccentPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Radio.OffersStart), Mode=OneWay}" />
+                    <Button Click="OnStopRadioClick" Content="{x:Bind Radio.StopLabel}" Style="{StaticResource JfPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Radio.IsPlaying), Mode=OneWay}" />
+                </StackPanel>
+            </Grid>
+        </Border>
         <ItemsRepeater x:Name="Repeater">
             <ItemsRepeater.Layout>
                 <StackLayout Spacing="28" />
@@ -47,8 +49,8 @@
                     <StackPanel Spacing="10">
                         <!-- The shelf's title: the source's icon and name, or Because You Played {artist}. -->
                         <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind shell:Bind.VisibleIf(Title)}">
-                            <Border Width="22" Height="22" VerticalAlignment="Center" CornerRadius="6" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}">
-                                <Image controls:Artwork.Uri="{x:Bind IconUri}" Stretch="UniformToFill" />
+                            <Border Width="22" Height="22" VerticalAlignment="Center" CornerRadius="{ThemeResource JfRadiusSm}" Visibility="{x:Bind shell:Bind.Visible(HasIcon)}">
+                                <Image controls:Artwork.Side="22" controls:Artwork.Uri="{x:Bind IconUri}" Stretch="UniformToFill" />
                             </Border>
                             <TextBlock VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource JfSectionText}" Text="{x:Bind Title}" />
                         </StackPanel>
@@ -56,12 +58,12 @@
                         <TextBlock Style="{StaticResource JfCaptionText}" Text="{x:Bind UpdatedText}" Visibility="{x:Bind shell:Bind.Visible(HasUpdated)}" />
                         <!-- Loading with nothing yet: placeholders the shape of the shelf. -->
                         <StackPanel Spacing="12" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(IsPlaceholder)}">
-                            <Border Width="180" Height="22" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="6" Visibility="{x:Bind shell:Bind.VisibleIfEmpty(Title)}" />
+                            <Border Width="180" Height="22" HorizontalAlignment="Left" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusSm}" Visibility="{x:Bind shell:Bind.VisibleIfEmpty(Title)}" />
                             <StackPanel Orientation="Horizontal" Spacing="16">
-                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
-                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="12" />
+                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
+                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
+                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
+                                <Border Width="150" Height="150" Background="{ThemeResource JfFill}" CornerRadius="{ThemeResource JfRadiusGrid}" />
                             </StackPanel>
                         </StackPanel>
                         <!-- A source that failed: its reason and Try Again. -->

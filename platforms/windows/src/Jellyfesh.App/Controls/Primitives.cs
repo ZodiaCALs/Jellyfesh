@@ -1,8 +1,8 @@
+using Jellyfesh.Drawing;
 using Jellyfesh.Qr;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
@@ -189,85 +189,5 @@ public sealed partial class QrCodeView : Grid
         // Pin the full extent so Stretch keeps every module square.
         group.Children.Add(new RectangleGeometry { Rect = new Rect(0, 0, code.Size, 0.0001) });
         _path.Data = group;
-    }
-}
-
-/// <summary>
-/// Artwork for an Image: <c>controls:Artwork.Uri="{x:Bind Item.ArtworkUri}"</c>. Decodes at the
-/// element's size (never the full JPEG), and clears the image when the row is recycled.
-/// </summary>
-public static class Artwork
-{
-    public static readonly DependencyProperty UriProperty =
-        DependencyProperty.RegisterAttached("Uri", typeof(string), typeof(Artwork), new PropertyMetadata(null, OnUriChanged));
-
-    public static readonly DependencyProperty DecodeSizeProperty =
-        DependencyProperty.RegisterAttached("DecodeSize", typeof(int), typeof(Artwork), new PropertyMetadata(0));
-
-    public static string? GetUri(DependencyObject d) => (string?)d.GetValue(UriProperty);
-
-    public static void SetUri(DependencyObject d, string? value) => d.SetValue(UriProperty, value);
-
-    public static int GetDecodeSize(DependencyObject d) => (int)d.GetValue(DecodeSizeProperty);
-
-    public static void SetDecodeSize(DependencyObject d, int value) => d.SetValue(DecodeSizeProperty, value);
-
-    /// <summary>Pictures not yet decoded, each with its number in <see cref="Requested"/>; kept only in a smoke test, which times the covers (UI thread).</summary>
-    private static readonly Dictionary<BitmapImage, int> Pending = [];
-
-    /// <summary>Pictures asked for since the process started (smoke tests only).</summary>
-    internal static int Requested { get; private set; }
-
-    /// <summary>Pictures that did not load (smoke tests only).</summary>
-    internal static int Failed { get; private set; }
-
-    /// <summary>Whether every picture asked for after the <paramref name="mark"/>th has been decoded, failed, or been replaced.</summary>
-    internal static bool SettledSince(int mark) => !Pending.Values.Any(n => n > mark);
-
-    private static void Settle(BitmapImage bitmap) => Pending.Remove(bitmap);
-
-    private static void OnUriChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    {
-        if (d is not Image image)
-        {
-            return;
-        }
-
-        if (image.Source is BitmapImage replaced)
-        {
-            Settle(replaced);
-        }
-
-        if (e.NewValue is not string uri || !Uri.TryCreate(uri, UriKind.Absolute, out var parsed))
-        {
-            image.Source = null;
-            return;
-        }
-
-        var size = GetDecodeSize(image);
-        if (size <= 0)
-        {
-            size = (int)Math.Ceiling((double.IsNaN(image.Width) ? 256 : image.Width) * (image.XamlRoot?.RasterizationScale ?? 1.0));
-        }
-
-        var bitmap = new BitmapImage
-        {
-            UriSource = parsed,
-            DecodePixelWidth = size,
-            DecodePixelType = DecodePixelType.Physical,
-        };
-        if (Shell.Startup.SmokeTest)
-        {
-            Pending[bitmap] = ++Requested;
-            bitmap.ImageOpened += (_, _) => Settle(bitmap);
-            bitmap.ImageFailed += (_, failed) =>
-            {
-                Settle(bitmap);
-                Failed++;
-                Shell.AppLog.Write($"a picture did not load: {uri}: {failed.ErrorMessage}");
-            };
-        }
-
-        image.Source = bitmap;
     }
 }

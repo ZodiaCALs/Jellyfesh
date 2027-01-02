@@ -15,9 +15,9 @@ internal readonly record struct EdgeBand(double Gone, double Fade)
 }
 
 /// <summary>
-/// Fades what scrolls out of a pane at its top and bottom, instead of cutting it there. The backdrop the
-/// pane stands on is drawn once more over the two bands, from fully there at the pane's edge to nothing at
-/// the band's inner side, so what scrolls in between goes under it. The text itself is never drawn into a
+/// Fades what scrolls out of a pane at its top and bottom, or a strip that scrolls sideways at its two ends, instead of
+/// cutting it there. The backdrop the pane stands on is drawn once more over the two bands, from fully there at the
+/// pane's edge to nothing at the band's inner side, so what scrolls in between goes under it. The text itself is never drawn into a
 /// picture, as a mask over it would: it stays crisp and scrolls as before, and the two bands are two
 /// sprites the compositor blends. The copy is live (a backdrop that moves or crosses over moves in it too).
 /// </summary>
@@ -28,19 +28,22 @@ internal sealed class EdgeFade
 
     private readonly UIElement _backdrop;
     private readonly FrameworkElement _host;
+    private readonly bool _sideways;
     private readonly (SpriteVisual Sprite, CompositionVisualSurface Picture, CompositionColorGradientStop Full)[] _bands;
     private (Rect Pane, EdgeBand Top, EdgeBand Bottom) _shown;
 
     /// <param name="host">An element over the pane, of its size, that takes no input: it holds the bands.</param>
     /// <param name="backdrop">What the pane stands on: one opaque element, not an ancestor of the pane.</param>
-    public EdgeFade(FrameworkElement host, UIElement backdrop)
+    /// <param name="sideways">The bands are at the strip's left and right, not at the pane's top and bottom.</param>
+    public EdgeFade(FrameworkElement host, UIElement backdrop, bool sideways = false)
     {
         _host = host;
         _backdrop = backdrop;
+        _sideways = sideways;
         var behind = ElementCompositionPreview.GetElementVisual(backdrop);
         var compositor = behind.Compositor;
         var both = compositor.CreateContainerVisual();
-        _bands = [Band(compositor, behind, atTop: true), Band(compositor, behind, atTop: false)];
+        _bands = [Band(compositor, behind, first: true, sideways), Band(compositor, behind, first: false, sideways)];
         foreach (var (sprite, _, _) in _bands)
         {
             both.Children.InsertAtTop(sprite);
@@ -56,7 +59,7 @@ internal sealed class EdgeFade
         Update(band, band);
     }
 
-    /// <summary>The bands for the pane where and as large as it is now.</summary>
+    /// <summary>The bands for the pane where and as large as it is now: the top one and the bottom one, or the left and the right.</summary>
     public void Update(EdgeBand top, EdgeBand bottom)
     {
         if (!_host.IsLoaded || _host.ActualWidth <= 0 || _host.ActualHeight <= 0)
@@ -75,34 +78,35 @@ internal sealed class EdgeFade
         {
             var (sprite, picture, full) = _bands[i];
             var band = i == 0 ? top : bottom;
-            var size = new Vector2((float)pane.Width, (float)band.Size);
-            var at = i == 0 ? 0 : (float)(pane.Height - band.Size);
+            var size = _sideways ? new Vector2((float)band.Size, (float)pane.Height) : new Vector2((float)pane.Width, (float)band.Size);
+            var far = i == 0 ? 0 : (float)((_sideways ? pane.Width : pane.Height) - band.Size);
+            var at = _sideways ? new Vector2(far, 0) : new Vector2(0, far);
             sprite.IsVisible = band.Size > 0;
             sprite.Size = size;
-            sprite.Offset = new Vector3(0, at, 0);
+            sprite.Offset = new Vector3(at, 0);
             picture.SourceSize = size;
-            picture.SourceOffset = new Vector2((float)pane.X, (float)pane.Y + at);
+            picture.SourceOffset = new Vector2((float)pane.X, (float)pane.Y) + at;
             var gone = band.Size > 0 ? (float)(band.Gone / band.Size) : 0;
             full.Offset = i == 0 ? gone : 1 - gone;
         }
     }
 
-    private static (SpriteVisual Sprite, CompositionVisualSurface Picture, CompositionColorGradientStop Full) Band(Compositor compositor, Visual behind, bool atTop)
+    private static (SpriteVisual Sprite, CompositionVisualSurface Picture, CompositionColorGradientStop Full) Band(Compositor compositor, Visual behind, bool first, bool sideways)
     {
         var picture = compositor.CreateVisualSurface();
         picture.SourceVisual = behind;
         var source = compositor.CreateSurfaceBrush(picture);
         source.Stretch = CompositionStretch.Fill;
 
-        // A mask brush takes its mask from a picture, so the gradient is one: a pixel wide, stretched over the band.
+        // A mask brush takes its mask from a picture, so the gradient is one: a pixel across, stretched over the band.
         var gradient = compositor.CreateLinearGradientBrush();
         gradient.StartPoint = Vector2.Zero;
-        gradient.EndPoint = Vector2.UnitY;
-        var full = compositor.CreateColorGradientStop(atTop ? 0 : 1, Colors.Black);
+        gradient.EndPoint = sideways ? Vector2.UnitX : Vector2.UnitY;
+        var full = compositor.CreateColorGradientStop(first ? 0 : 1, Colors.Black);
         gradient.ColorStops.Add(full);
-        gradient.ColorStops.Add(compositor.CreateColorGradientStop(atTop ? 1 : 0, Windows.UI.Color.FromArgb(0, 0, 0, 0)));
+        gradient.ColorStops.Add(compositor.CreateColorGradientStop(first ? 1 : 0, Windows.UI.Color.FromArgb(0, 0, 0, 0)));
         var strip = compositor.CreateSpriteVisual();
-        strip.Size = new Vector2(1, Ramp);
+        strip.Size = sideways ? new Vector2(Ramp, 1) : new Vector2(1, Ramp);
         strip.Brush = gradient;
         var ramp = compositor.CreateVisualSurface();
         ramp.SourceVisual = strip;
@@ -119,11 +123,11 @@ internal sealed class EdgeFade
     }
 
     /// <summary>The fade for <paramref name="host"/>, or null where it cannot be drawn: the pane then cuts what scrolls at the edge.</summary>
-    public static EdgeFade? TryCreate(FrameworkElement host, UIElement backdrop)
+    public static EdgeFade? TryCreate(FrameworkElement host, UIElement backdrop, bool sideways = false)
     {
         try
         {
-            return new EdgeFade(host, backdrop);
+            return new EdgeFade(host, backdrop, sideways);
         }
         catch (Exception e)
         {

@@ -1,5 +1,6 @@
 using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
+using Jellyfesh.App.Theming;
 using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
@@ -200,7 +201,7 @@ public sealed partial class TopBar : UserControl
     {
         if (!_widths.TryGetValue(words, out var width))
         {
-            var block = new TextBlock { Text = words, FontSize = 13, FontWeight = weight, FontFamily = FontFamily };
+            var block = new TextBlock { Text = words, FontSize = LookResources.Type(13), FontWeight = weight, FontFamily = FontFamily };
             block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             width = _widths[words] = Math.Ceiling(block.DesiredSize.Width);
         }

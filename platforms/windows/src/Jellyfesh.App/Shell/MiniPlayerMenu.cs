@@ -1,3 +1,4 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.Core;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
@@ -16,7 +17,7 @@ internal static class MiniPlayerMenu
     public static MenuFlyout Make(MiniWindowViewModel mini, Action open, Action close)
     {
         var l = AppHost.L;
-        var menu = new MenuFlyout();
+        var menu = Grow.From(new MenuFlyout());
         menu.Items.Add(Choices(l.Get("MiniPlayer_Layout"), mini.Layout, mini.ChooseLayoutCommand.Execute,
             (MiniPlayerLayout.Card, l.Get("MiniPlayer_Card")), (MiniPlayerLayout.Cover, l.Get("MiniPlayer_Cover")), (MiniPlayerLayout.Bar, l.Get("MiniPlayer_Bar"))));
         menu.Items.Add(Choices(l.Get("MiniPlayer_Shape"), mini.Shape, mini.ChooseShapeCommand.Execute,

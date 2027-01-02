@@ -33,7 +33,7 @@ public sealed class WelcomeTests
         using var h = new AppHarness(English.Instance).Started();
         Assert.Equal("A Pro code is checked against a public list on GitHub. The check sends no code and nothing that identifies you; without a code, nothing is downloaded. If the code signs devices in, Jellyfesh asks you first.", h.App.Welcome.CodeCheck);
         h.Emit(new CoreEvent.Pro(ProState.Initial with { Version = 1, SignsIn = true }));
-        Assert.Equal("If you enter a Jellyfesh Pro code, this device signs in with the Jellyfesh Pro server, which keeps its details and your IP address to enforce the code’s device limit. Without a code, nothing is downloaded.", h.App.Welcome.CodeCheck);
+        Assert.Equal("If you sign in to Jellyfesh Pro or enter a code, the Jellyfesh Pro server keeps this device’s details and your IP address to enforce the device limit. Without either, nothing is sent to it.", h.App.Welcome.CodeCheck);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class WelcomeTests
         welcome.Closed();
         Assert.Single(h.Core.Sent.OfType<CoreCommand.SetSettings>());
 
-        Assert.Equal("Unlock it with a code: Settings › Extensions › Jellyfesh Pro › Enter Code…", welcome.Text(WelcomeProLine.Code));
+        Assert.Equal("Unlock it with an account or a code: Settings › Extensions › Jellyfesh Pro.", welcome.Text(WelcomeProLine.Code));
         Assert.Equal("Pro features are free in this preview build.", welcome.Text(WelcomeProLine.Preview));
         Assert.Equal("App Store and Google Play copies of Jellyfesh sell Pro in their store and take no code.", welcome.Text(WelcomeProLine.StoreCopies));
         Assert.Equal("Buy it in Settings › Extensions › Jellyfesh Pro.", welcome.Text(WelcomeProLine.Store));

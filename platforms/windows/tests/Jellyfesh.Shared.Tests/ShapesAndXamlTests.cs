@@ -150,6 +150,47 @@ public class ShapesAndXamlTests
     }
 
     [Fact]
+    public void Radii_and_type_sizes_in_the_XAML_are_the_looks()
+    {
+        // Customize's Corners and Text Size change the whole app (Theming/LookResources): a number written here would
+        // stay as it is. What is round whatever the look is: circles and capsules, lines, and the app's icon.
+        string[] icons = ["MainWindow.xaml: 9", $"{Path.Combine("Views", "TopBar.xaml")}: 8"];
+        var (sizes, radii) = (0, 0);
+        foreach (var (file, element) in AppXaml.Elements())
+        {
+            var set = element.Name.LocalName == "Setter" ? (string?)element.Attribute("Property") : null;
+            foreach (var size in new[] { (string?)element.Attribute("FontSize"), (string?)element.Attribute("LineFontSize"), set == "FontSize" ? (string?)element.Attribute("Value") : null }.OfType<string>())
+            {
+                sizes++;
+                Assert.False(char.IsAsciiDigit(size[0]) || size.Contains("th:Token", StringComparison.Ordinal), $"{file}: {AppXaml.Describe(element)} has the type size {size}, which no Text Size changes");
+            }
+
+            if (((string?)element.Attribute("CornerRadius") ?? (set == "CornerRadius" ? (string?)element.Attribute("Value") : null)) is not { } radius)
+            {
+                continue;
+            }
+
+            radii++;
+            Assert.False(radius.Contains("th:Token", StringComparison.Ordinal) && !IsFull(radius), $"{file}: {AppXaml.Describe(element)} has the radius {radius}, which no Corners change");
+            if (double.TryParse(radius, System.Globalization.CultureInfo.InvariantCulture, out var number) && number is > 1 and < 100 && !icons.Contains($"{file}: {radius}"))
+            {
+                Assert.True(number >= Side(element, set) / 2, $"{file}: {AppXaml.Describe(element)} has the radius {radius}, which no Corners change");
+            }
+        }
+
+        Assert.True(sizes > 60 && radii > 60, $"found {sizes} type sizes and {radii} radii");
+
+        // The shorter side, of the element or of what the setter's style sets; none is no circle.
+        static double Side(XElement element, string? setter)
+        {
+            var sides = setter is null
+                ? new[] { (string?)element.Attribute("Width"), (string?)element.Attribute("Height") }
+                : [AppXaml.Setter(element.Parent!, "Width"), AppXaml.Setter(element.Parent!, "Height")];
+            return sides.Select(s => double.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, out var side) ? side : double.PositiveInfinity).Min();
+        }
+    }
+
+    [Fact]
     public void Full_radii_set_in_code_are_on_fitted_elements()
     {
         // Now Playing's dock (JfDockStyle, fitted) and its artwork as a record (square: a circle).

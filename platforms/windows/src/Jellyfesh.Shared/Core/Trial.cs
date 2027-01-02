@@ -24,6 +24,10 @@ public enum TrialChange
     LyricsGradual,
     Navigation,
     HomeLayout,
+    LyricsFont,
+    LyricsWeight,
+    LyricsColour,
+    WordByWord,
 
     /// <summary>The appearance plugin's settings (Customize).</summary>
     Plugin,

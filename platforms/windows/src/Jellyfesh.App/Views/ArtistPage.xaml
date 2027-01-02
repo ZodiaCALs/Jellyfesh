@@ -14,7 +14,7 @@
         AutomationProperties.Name="Songs"
         IsItemClickEnabled="True"
         ItemClick="OnSongClick"
-        ItemContainerStyle="{StaticResource JfTrackRowStyle}"
+        ItemContainerStyle="{StaticResource JfPageRowStyle}"
         ItemTemplate="{StaticResource TrackRowTemplate}"
         ItemsSource="{x:Bind ViewModel.Songs}"
         SelectionMode="None">
@@ -27,7 +27,7 @@
                     </Grid.ColumnDefinitions>
                     <Grid Width="140" Height="140">
                         <Ellipse Fill="{ThemeResource JfAccentSoft}" />
-                        <TextBlock x:Name="Monogram" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="52" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" />
+                        <TextBlock x:Name="Monogram" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{ThemeResource JfType52}" FontWeight="Bold" Foreground="{ThemeResource JfAccentText}" />
                     </Grid>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="12">
                         <TextBlock AutomationProperties.HeadingLevel="Level1" Style="{StaticResource JfHeaderTitleText}" Text="{x:Bind ViewModel.Name}" />
@@ -37,7 +37,7 @@
                             <Button x:Uid="More_Button" AutomationProperties.Name="More" Style="{StaticResource JfPageCircleStyle}" ToolTipService.ToolTip="More">
                                 <controls:StrokeIcon Data="{StaticResource IconMore}" />
                                 <Button.Flyout>
-                                    <MenuFlyout Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
+                                    <MenuFlyout controls:Grow.In="True" Opening="OnMoreOpening" Placement="BottomEdgeAlignedLeft">
                                         <MenuFlyoutItem x:Uid="More_PlayNext" Command="{x:Bind ViewModel.PlayNextCommand}" Text="Play Next" />
                                         <MenuFlyoutItem x:Uid="More_PlayLast" Command="{x:Bind ViewModel.PlayLastCommand}" Text="Play Last" />
                                         <MenuFlyoutSubItem x:Name="AddToPlaylistItem" x:Uid="More_AddToPlaylist" Text="Add to Playlist…" />

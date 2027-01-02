@@ -212,6 +212,11 @@ public sealed class FfiCoreClient : ICoreClient
 
     public bool IsFavorite(TrackRef track) => Query(() => _core.IsFavorite(FfiMapping.ToFfi(track)));
 
+    public IReadOnlyList<bool> FavoritesAmong(IReadOnlyList<TrackRef> tracks) =>
+        Query(() => _core.FavoritesAmong([.. tracks.Select(FfiMapping.ToFfi)]));
+
+    public LibraryRevisions LibraryRevisions() => Query(() => FfiMapping.ToModel(_core.LibraryRevisions()));
+
     public string? ArtworkThumbnail(string hash, uint sizePx) => Query(() => _core.ArtworkThumbnail(hash, sizePx));
 
     public IReadOnlyList<QueueItem> QueueWindow(uint offset, uint limit) =>
@@ -231,6 +236,18 @@ public sealed class FfiCoreClient : ICoreClient
         Query(() => F.JellyfeshMethods.EqPresets().Select(FfiMapping.ToModel).ToArray());
 
     public string? SourceArtwork(string url, uint sizePx) => Query(() => _core.SourceArtwork(url, sizePx));
+
+    public bool ForgetSourceArtwork(string url, uint sizePx) => Query(() => _core.ForgetSourceArtwork(url, sizePx));
+
+    public void SetLanguage(string language) => Query(() =>
+    {
+        _core.SetLanguage(language);
+        return true;
+    });
+
+    public void SetSystemProxies(Func<string, IReadOnlyList<string>> proxiesFor) => _core.SetSystemProxies(new SystemProxies(proxiesFor));
+
+    public bool ProxyAddressOk(string address) => F.JellyfeshMethods.ProxyAddressOk(address);
 
     public string? LocalizedSettingsSchema(string plugin, string language) =>
         Query(() => _core.LocalizedSettingsSchema(plugin, language));
@@ -286,6 +303,11 @@ public sealed class FfiCoreClient : ICoreClient
 
         _disposed = true;
         _core.Dispose();
+    }
+
+    private sealed class SystemProxies(Func<string, IReadOnlyList<string>> proxiesFor) : F.SystemProxies
+    {
+        public IReadOnlyList<string> ProxiesFor(string url) => proxiesFor(url);
     }
 
     internal static CoreQueryException Map(F.CoreFfiException e) => new(

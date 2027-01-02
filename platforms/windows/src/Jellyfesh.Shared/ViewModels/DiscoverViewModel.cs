@@ -112,6 +112,11 @@ public sealed partial class DiscoverViewModel : PageViewModel
 
     protected override bool RefreshReadsAgain => false;
 
+    /// <summary>A source's page is no part of the library; the library's own shelves are.</summary>
+    protected override LibraryParts Shows => Source == "library" ? LibraryParts.Songs | LibraryParts.Plays : LibraryParts.None;
+
+    protected override IEnumerable<TrackItem> Hearted => Shelves.SelectMany(shelf => shelf.Items).OfType<TrackItem>();
+
     protected override void OnRefreshSent(ulong request) => _request = request;
 
     /// <summary>The source's status under its name: "Signed in as …", or why it is off.</summary>

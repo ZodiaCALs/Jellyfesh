@@ -54,6 +54,7 @@ internal sealed class ResourceLocalizer : ILocalizer
     private const int MissingLogged = 20;
 
     private readonly ResourceLoader? _loader;
+    private CultureInfo? _culture;
     private int _missing;
 
     public ResourceLocalizer()
@@ -70,7 +71,8 @@ internal sealed class ResourceLocalizer : ILocalizer
         }
     }
 
-    public CultureInfo Culture => CultureInfo.CurrentUICulture;
+    /// <summary>How the words write dates and numbers: in their own language, also where Windows is in one the app has no words in.</summary>
+    public CultureInfo Culture => _culture ??= AppLanguages.CultureFor(this.LanguageTag(), CultureInfo.CurrentCulture);
 
     public string Get(string key)
     {
