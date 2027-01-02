@@ -310,11 +310,14 @@ internal sealed class FakeCore : ICoreClient
     /// <summary>Every ForgetSourceArtwork call, in order.</summary>
     public List<(string Url, uint SizePx)> ForgottenArtwork { get; } = [];
 
+    /// <summary>What ForgetSourceArtwork answers: whether the picture still waited its turn.</summary>
+    public Func<string, bool> ArtworkWaits { get; set; } = _ => true;
+
     public bool ForgetSourceArtwork(string url, uint sizePx)
     {
         Count();
         ForgottenArtwork.Add((url, sizePx));
-        return true;
+        return ArtworkWaits(url);
     }
 
     /// <summary>The languages SetLanguage told the core, in order.</summary>
