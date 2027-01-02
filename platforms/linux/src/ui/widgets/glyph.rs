@@ -6,7 +6,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use gtk::subclass::prelude::*;
-use gtk::{glib, graphene, gsk, prelude::*};
+use gtk::{gdk, glib, graphene, gsk, prelude::*};
 
 use crate::logic::motion::{self, Drive, Pop, Shapes};
 use crate::ui::style;
@@ -355,29 +355,61 @@ mod imp {
         /// Draws the glyph `name`, `shown` of it, `grown` times as large.
         fn draw(&self, snapshot: &gtk::Snapshot, name: &str, shown: f64, grown: f64) {
             let widget = self.obj();
-            let Some((mode, path)) = path(name) else {
+            let size = self.size.get() as f32 * grown as f32;
+            let color = widget.color();
+            let color = color.with_alpha(color.alpha() * shown as f32);
+            let Some(shape) = super::shape(name, size, &color) else {
                 return;
             };
             let (w, h) = (widget.width() as f32, widget.height() as f32);
-            let size = self.size.get() as f32 * grown as f32;
-            let scale = size / 24.0;
             snapshot.save();
             snapshot.translate(&graphene::Point::new((w - size) / 2.0, (h - size) / 2.0));
-            snapshot.scale(scale, scale);
-            let color = widget.color();
-            let color = color.with_alpha(color.alpha() * shown as f32);
-            match mode {
-                Mode::Stroke => {
-                    let stroke = gsk::Stroke::new(1.75);
-                    stroke.set_line_cap(gsk::LineCap::Round);
-                    stroke.set_line_join(gsk::LineJoin::Round);
-                    snapshot.append_stroke(&path, &stroke, &color);
-                }
-                Mode::Fill => snapshot.append_fill(&path, gsk::FillRule::Winding, &color),
-            }
+            snapshot.append_node(&shape);
             snapshot.restore();
         }
     }
+}
+
+/// What makes a glyph look as it does: its name, its size and its colour.
+type Look = (String, [u32; 5]);
+
+thread_local! {
+    /// The shapes that were drawn. A list has the same heart in every row, and a
+    /// renderer that has drawn one shape knows it again.
+    static SHAPES: RefCell<HashMap<Look, gsk::RenderNode>> = RefCell::new(HashMap::new());
+}
+
+/// Enough for every glyph in the colours of a theme; those of a colour that changes
+/// are let go.
+const SHAPES_KEPT: usize = 400;
+
+fn shape(name: &str, size: f32, color: &gdk::RGBA) -> Option<gsk::RenderNode> {
+    let look = [size, color.red(), color.green(), color.blue(), color.alpha()];
+    let look: Look = (name.to_owned(), look.map(f32::to_bits));
+    if let Some(shape) = SHAPES.with(|s| s.borrow().get(&look).cloned()) {
+        return Some(shape);
+    }
+    let (mode, path) = path(name)?;
+    let snapshot = gtk::Snapshot::new();
+    snapshot.scale(size / 24.0, size / 24.0);
+    match mode {
+        Mode::Stroke => {
+            let stroke = gsk::Stroke::new(1.75);
+            stroke.set_line_cap(gsk::LineCap::Round);
+            stroke.set_line_join(gsk::LineJoin::Round);
+            snapshot.append_stroke(&path, &stroke, color);
+        }
+        Mode::Fill => snapshot.append_fill(&path, gsk::FillRule::Winding, color),
+    }
+    let shape = snapshot.to_node()?;
+    SHAPES.with(|s| {
+        let mut shapes = s.borrow_mut();
+        if shapes.len() >= SHAPES_KEPT {
+            shapes.clear();
+        }
+        shapes.insert(look, shape.clone());
+    });
+    Some(shape)
 }
 
 glib::wrapper! {

@@ -178,6 +178,7 @@ fn goes(dialog: &impl IsA<adw::Dialog>) {
 /// Opens a dialog over `parent`'s window.
 pub fn present(dialog: &impl IsA<adw::Dialog>, parent: Option<&impl IsA<gtk::Widget>>) {
     let window = parent.and_then(|p| p.root()).map(|r| r.upcast::<gtk::Widget>());
+    hand_focus_back(dialog, window.as_ref());
     if window.as_ref().is_some_and(from_below) {
         dialog.present(parent);
         return;
@@ -190,6 +191,7 @@ pub fn present(dialog: &impl IsA<adw::Dialog>, parent: Option<&impl IsA<gtk::Wid
 /// Opens a question over `parent`'s window and waits for its answer.
 pub async fn ask(dialog: &adw::AlertDialog, parent: Option<&impl IsA<gtk::Widget>>) -> glib::GString {
     let window = parent.and_then(|p| p.root()).map(|r| r.upcast::<gtk::Widget>());
+    hand_focus_back(dialog, window.as_ref());
     let (send, answer) = async_channel::bounded(1);
     let choose = || {
         dialog
@@ -206,6 +208,31 @@ pub async fn ask(dialog: &adw::AlertDialog, parent: Option<&impl IsA<gtk::Widget
         dialog.add_css_class(GROWS);
     }
     answer.recv().await.unwrap_or_default()
+}
+
+/// The focus goes back to what opened a sheet. Where that is gone by then (who signed in
+/// has no Sign In… any more), it goes to what is nearest to its place now: the toolkit
+/// gives it to the window's first button.
+fn hand_focus_back(dialog: &impl IsA<adw::Dialog>, window: Option<&gtk::Widget>) {
+    let focus = window
+        .and_then(|window| window.root())
+        .and_then(|root| root.focus());
+    let around: Vec<_> = std::iter::successors(focus, |widget| widget.parent())
+        .map(|widget| widget.downgrade())
+        .collect();
+    dialog.upcast_ref::<adw::Dialog>().connect_closed(move |_| {
+        let around = around.clone();
+        // What closed it may be changing the page just now.
+        glib::idle_add_local_once(move || {
+            let here = |widget: &gtk::Widget| widget.is_mapped();
+            let nearest = around.iter().position(|w| w.upgrade().is_some_and(|w| here(&w)));
+            if let Some(nearest) = nearest.filter(|n| *n > 0)
+                && let Some(widget) = around[nearest].upgrade()
+            {
+                widget.child_focus(gtk::DirectionType::TabForward);
+            }
+        });
+    });
 }
 
 /// Gives a sheet, `width` px wide where there is room, the height of what it says now:

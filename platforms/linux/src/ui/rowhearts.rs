@@ -70,19 +70,9 @@ async fn ask_together() {
         .collect();
     let Some(app) = try_app() else { return };
     let tracks: Vec<TrackRef> = asked.iter().map(|(_, t)| t.clone()).collect();
-    let answers = app
-        .query(move |core| {
-            tracks
-                .iter()
-                .map(|t| core.is_favorite(t).ok())
-                .collect::<Vec<_>>()
-        })
-        .await
-        .unwrap_or_default();
-    for ((item, track), answer) in asked.iter().zip(answers) {
-        if let Some(favorite) = answer {
-            answered(item, track, favorite);
-        }
+    let answers = app.query(move |core| core.favorites_among(&tracks).ok()).await;
+    for ((item, track), favorite) in asked.iter().zip(answers.flatten().unwrap_or_default()) {
+        answered(item, track, favorite);
     }
 }
 

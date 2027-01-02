@@ -16,8 +16,9 @@ use gtk::prelude::*;
 use gtk::{glib, graphene};
 
 use crate::logic::motion::{self, Look, Movement};
+use crate::ui::cards::Card;
 use crate::ui::models::PagedModel;
-use crate::ui::rows::{Card, ListRow};
+use crate::ui::rows::ListRow;
 use crate::ui::style;
 use crate::ui::widgets::motion::{MotionBin, Mover, Picture};
 

@@ -1,22 +1,26 @@
-//! Rows and cards for list and grid views, bound to [`Item`]s.
+//! Rows for list views, bound to [`Item`]s (`ui::cards` has the covers of grids).
 //!
 //! A row is 52 px (token `player.row-height`): leading art, number or
 //! avatar, two lines of type (`type-roles.list-title`, `list-secondary`),
 //! and trailing detail and buttons. Rows are recycled by the views; binding
 //! connects to the item so a placeholder fills in when its page arrives.
 //!
+//! v0.2.0: what a row costs decides how a list of thousands scrolls. It makes
+//! and fills itself when it is seen (`ui::later`), places its few parts by
+//! itself (`logic::rows::place_row`) and draws its words itself
+//! (`widgets::textcell`), so that what it shows never has the window laid out
+//! again; what only the row under the pointer has is made when it is.
+//!
 //! After Apple Music and Media Player (design-controls.md, "Library"): the
 //! row of the song that is playing is tinted (`accent-soft`, accent text)
-//! and shows a level glyph that moves only while playing; an album card
-//! lifts on hover.
+//! and shows a level glyph that moves only while playing.
 //!
 //! v0.0.9 (docs/ui.md, "Rows and cards"): while the pointer is over a song
 //! row or it has keyboard focus, a play button shows over its artwork (or
 //! its number) and More at its end; the play button plays from that row, as
-//! activating it does. Album and playlist cards show a glass play button on
-//! the cover and More. Right-click (or a finger's long press on a row) opens
-//! the same menu as More, on every row and card. The phone layout, which has
-//! no hover, shows More on every row and card.
+//! activating it does. Right-click (or a finger's long press) opens the same
+//! menu as More, on every row. The phone layout, which has no hover, shows
+//! More on every row.
 //!
 //! v0.0.10 (docs/ui.md, "Rows, glass and Misty 1.2"): a song row's columns
 //! are the artwork (or the number), the title over the artist, the album
@@ -34,14 +38,18 @@ use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use jf_core::TrackRef;
+use jf_tokens::player::ROW_HEIGHT;
+use jf_tokens::type_roles::{LIST_SECONDARY, LIST_TITLE};
 
 use crate::logic::format;
 use crate::logic::links::{self, MainAction};
 use crate::logic::rows::{
-    HEART_WIDTH, LENGTH_WIDTH, Name, TRAILING_GAP, card_plays, names_markup, row_plays,
+    Beside, HEART_WIDTH, LENGTH_WIDTH, Name, ROW_GAP, Span, Words, album_column, card_plays, least_width,
+    lines_height, place_lines, place_row, row_plays, song_columns,
 };
 use crate::ui::actions;
 use crate::ui::i18n::{tr, trf};
+use crate::ui::later::{self, Filling};
 use crate::ui::models::{Item, ItemData, Kind, SongNames};
 use crate::ui::rowhearts;
 use crate::ui::rowmoves;
@@ -52,7 +60,7 @@ use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::widgets::glyph::{self, Glyph};
 use crate::ui::widgets::level::Level;
 use crate::ui::widgets::motion::Mover;
-use crate::ui::widgets::rowtext::RowText;
+use crate::ui::widgets::textcell::{Place, TextCell};
 
 /// What a row shows before its two lines of text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,42 +167,129 @@ impl RowStyle {
 
 pub type Handler = Rc<dyn Fn(&ItemData)>;
 
+/// The side of a list's artwork and avatars, and of a compact row's.
+const ART: i32 = 40;
+const COMPACT_ART: i32 = 44;
+/// The number's column: three figures, or the play button in their place.
+const NUMBER_WIDTH: i32 = 28;
+/// More, Play and Remove (`Circle::Small`).
+const BUTTON: i32 = 28;
+/// The marks at a row's end, and what it is dragged by.
+const MARK: i32 = 16;
+/// A detail's words are cut at this.
+const DETAIL_WIDTH: i32 = 190;
+/// The words of a row that is not too narrow for them.
+const WORDS_WIDTH: i32 = 200;
+const LEVEL: i32 = 14;
+
+/// What stands at a row's start.
+#[derive(Debug)]
+enum Lead {
+    Art(Art),
+    Number(TextCell),
+    Avatar(TextCell),
+}
+
+impl Lead {
+    fn width(&self, style: RowStyle) -> i32 {
+        match self {
+            Lead::Art(_) | Lead::Avatar(_) => art_side(style),
+            Lead::Number(number) => number.natural().max(NUMBER_WIDTH),
+        }
+    }
+}
+
+fn art_side(style: RowStyle) -> i32 {
+    if style.compact { COMPACT_ART } else { ART }
+}
+
+/// What every row of its kind is made of, from the first time it shows something.
+#[derive(Debug)]
+struct Parts {
+    handle: Option<Glyph>,
+    lead: Lead,
+    title: TextCell,
+    /// "Artist · Album", "Artist" while the album has its column, or a plain line.
+    line: TextCell,
+    album: Option<TextCell>,
+    heart: Option<gtk::Button>,
+    length: Option<TextCell>,
+    remove: Option<gtk::Button>,
+}
+
+/// What few rows have, or only the one the pointer or the keyboard is on: each is made
+/// when a row shows it first.
+#[derive(Debug, Default)]
+struct Extras {
+    /// Over the number or the artwork: the level glyph on the playing row.
+    level: RefCell<Option<Level>>,
+    /// Over the number or the artwork: plays from this row (not on the playing row,
+    /// which shows its level).
+    play: RefCell<Option<gtk::Button>>,
+    more: RefCell<Option<gtk::Button>>,
+    /// The Downloaded mark (ADR-0025).
+    downloaded: RefCell<Option<Glyph>>,
+    /// On rows that open in their service (they cannot play here, but have a link).
+    link: RefCell<Option<Glyph>>,
+    detail: RefCell<Option<TextCell>>,
+}
+
+/// The one of the extras in `slot`, made when it is not there yet.
+fn made<W: IsA<gtk::Widget> + Clone>(
+    slot: &RefCell<Option<W>>,
+    row: &ListRow,
+    make: impl FnOnce() -> W,
+) -> W {
+    if let Some(there) = slot.borrow().as_ref() {
+        return there.clone();
+    }
+    let new = make();
+    new.set_parent(row);
+    *slot.borrow_mut() = Some(new.clone());
+    new
+}
+
+/// Which of its parts a row shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Shows {
+    /// A line under the title.
+    line: bool,
+    /// A song, which keeps its heart's and its length's columns.
+    song: bool,
+    heart: bool,
+    length: bool,
+    downloaded: bool,
+    link: bool,
+    detail: bool,
+}
+
+/// What the line under a song's title says, and the album's column beside it.
+#[derive(Debug, Default)]
+struct Names {
+    /// "Artist · Album".
+    narrow: Words,
+    /// "Artist", while the album has its column.
+    wide: Words,
+    album: Option<Words>,
+}
+
 mod imp {
     use super::*;
 
     #[derive(Default)]
     pub struct ListRow {
-        pub art: RefCell<Option<Art>>,
-        pub number: RefCell<Option<gtk::Label>>,
-        /// Over the number or the artwork: the level glyph on the playing
-        /// row.
-        pub level: RefCell<Option<Level>>,
-        /// Over the number or the artwork, on hover or keyboard focus: plays
-        /// from this row (not on the playing row, which shows its level).
-        pub play: RefCell<Option<gtk::Button>>,
+        pub style: Cell<Option<RowStyle>>,
+        pub(super) parts: RefCell<Option<Rc<Parts>>>,
+        pub(super) extras: Extras,
+        pub(super) shows: Cell<Shows>,
+        pub(super) names: RefCell<Names>,
         /// The song plays here: the play button is offered.
         pub plays: Cell<bool>,
         /// What the row shows of the playing: that it is its song, that the
         /// music moves, and the play button; `None` until it was told.
         pub marks: Cell<Option<(bool, bool, bool)>>,
-        pub avatar: RefCell<Option<gtk::Label>>,
-        /// The title over the line under it, and a song's album column.
-        pub text: RowText,
-        pub detail: gtk::Label,
-        /// A song row's length, in its fixed column.
-        pub length: RefCell<Option<gtk::Label>>,
-        /// The row's parts (song rows, the album).
-        pub style: Cell<Option<RowStyle>>,
-        /// Shown on rows that open in their service (they cannot play
-        /// here, but have a link).
-        pub link: RefCell<Option<Glyph>>,
-        /// The Downloaded mark (ADR-0025).
-        pub downloaded: RefCell<Option<Glyph>>,
-        pub heart: RefCell<Option<gtk::Button>>,
-        /// The heart's column, kept on a song row that has no heart.
-        pub heart_slot: RefCell<Option<gtk::Box>>,
-        pub more: RefCell<Option<gtk::Button>>,
-        pub remove: RefCell<Option<gtk::Button>>,
+        /// The pointer or the keyboard is on it.
+        pub pointed: Cell<bool>,
         pub item: RefCell<Option<(Item, glib::SignalHandlerId)>>,
         pub on_remove: RefCell<Option<Handler>>,
         /// What the play button does outside a list (a compact row).
@@ -202,10 +297,12 @@ mod imp {
         /// In a list view: the list item it shows, whose position the play
         /// button activates.
         pub list_item: RefCell<Option<glib::WeakRef<gtk::ListItem>>>,
+        /// What the row stands in (a list's row, a button), whose keyboard focus is
+        /// the row's.
+        pub around: RefCell<Option<(glib::WeakRef<gtk::Widget>, glib::SignalHandlerId)>>,
         /// Where it is on its way to its place (`ui::rowmoves`).
         pub mover: Mover,
-        /// It has shown something before.
-        pub filled: Cell<bool>,
+        pub filling: Filling,
     }
 
     impl std::fmt::Debug for ListRow {
@@ -218,12 +315,45 @@ mod imp {
     impl ObjectSubclass for ListRow {
         const NAME: &'static str = "JfListRow";
         type Type = super::ListRow;
-        type ParentType = gtk::Box;
+        type ParentType = gtk::Widget;
+
+        fn class_init(klass: &mut Self::Class) {
+            // A name of its own: libadwaita's sheet has rules for every `box`, some of
+            // which look at the pointer, and GTK would work out the styles of all rows
+            // again whenever it goes from one thing to the next.
+            klass.set_css_name("listrow");
+            klass.set_accessible_role(gtk::AccessibleRole::Generic);
+        }
     }
 
-    impl ObjectImpl for ListRow {}
+    impl ObjectImpl for ListRow {
+        fn dispose(&self) {
+            while let Some(child) = self.obj().first_child() {
+                child.unparent();
+            }
+        }
+    }
 
     impl WidgetImpl for ListRow {
+        fn measure(&self, orientation: gtk::Orientation, _for_size: i32) -> (i32, i32, i32, i32) {
+            let style = self.style.get().unwrap_or(RowStyle::TRACK);
+            if orientation == gtk::Orientation::Horizontal {
+                let least = least_width(&super::beside(style, art_side(style)));
+                return (least, least + WORDS_WIDTH, -1, -1);
+            }
+            // As high as those that were seen: this one may have no words yet.
+            let words = match self.parts.borrow().as_ref() {
+                Some(parts) => super::words_height(parts),
+                None => WORDS_HEIGHT.with(Cell::get),
+            };
+            let height = words.max(art_side(style));
+            (height, height, -1, -1)
+        }
+
+        fn size_allocate(&self, width: i32, height: i32, _baseline: i32) {
+            self.obj().lay_out(width, height);
+        }
+
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
             let row = self.obj();
             let plays = self.marks.get().is_some_and(|(current, ..)| current);
@@ -234,53 +364,71 @@ mod imp {
                 self.parent_snapshot(snapshot);
             });
         }
-    }
 
-    impl BoxImpl for ListRow {}
+        fn map(&self) {
+            // Somebody sees it now.
+            self.obj().catch_up();
+            self.parent_map();
+        }
 
-    #[derive(Default)]
-    pub struct Card {
-        pub art: RefCell<Option<Art>>,
-        pub play: RefCell<Option<gtk::Button>>,
-        pub more: RefCell<Option<gtk::Button>>,
-        pub title: gtk::Label,
-        pub subtitle: gtk::Label,
-        pub item: RefCell<Option<(Item, glib::SignalHandlerId)>>,
-        /// Where it is on its way to its place (`ui::rowmoves`).
-        pub mover: Mover,
-    }
+        fn root(&self) {
+            self.parent_root();
+            let row = self.obj();
+            let Some(around) = row.parent() else { return };
+            let id = around.connect_state_flags_changed(glib::clone!(
+                #[weak]
+                row,
+                move |_, _| row.point()
+            ));
+            *self.around.borrow_mut() = Some((around.downgrade(), id));
+        }
 
-    impl std::fmt::Debug for Card {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.debug_struct("Card").finish_non_exhaustive()
+        fn unroot(&self) {
+            if let Some((around, id)) = self.around.take()
+                && let Some(around) = around.upgrade()
+            {
+                around.disconnect(id);
+            }
+            self.parent_unroot();
+        }
+
+        fn state_flags_changed(&self, before: &gtk::StateFlags) {
+            self.parent_state_flags_changed(before);
+            self.obj().point();
         }
     }
+}
 
-    #[glib::object_subclass]
-    impl ObjectSubclass for Card {
-        const NAME: &'static str = "JfCard";
-        type Type = super::Card;
-        type ParentType = gtk::Box;
+thread_local! {
+    /// How high the words of a row are, as the last one that was seen had them.
+    static WORDS_HEIGHT: Cell<i32> = const { Cell::new(0) };
+}
+
+fn words_height(parts: &Parts) -> i32 {
+    let high = |cell: &TextCell| cell.measure(gtk::Orientation::Vertical, -1).1;
+    lines_height(high(&parts.title), Some(high(&parts.line)))
+}
+
+/// How wide a row's parts are before it is known what it shows.
+fn beside(style: RowStyle, lead: i32) -> Beside {
+    Beside {
+        handle: style.drag.then_some(MARK),
+        lead: Some(lead),
+        heart: style.heart.then_some(HEART_WIDTH),
+        more: style.more.then_some(BUTTON),
+        remove: (style.remove != Removal::None).then_some(BUTTON),
+        ..Beside::default()
     }
-
-    impl ObjectImpl for Card {}
-
-    impl WidgetImpl for Card {
-        fn snapshot(&self, snapshot: &gtk::Snapshot) {
-            self.mover.draw(&*self.obj(), snapshot, |snapshot| {
-                self.parent_snapshot(snapshot);
-            });
-        }
-    }
-
-    impl BoxImpl for Card {}
 }
 
 /// The tint of the row of the song that plays, with the corners of its row
 /// (`radius.r-md`). The row draws it, not the stylesheet: it goes where the row
 /// goes.
 fn tint(row: &ListRow, snapshot: &gtk::Snapshot) {
-    let whole = gtk::graphene::Rect::new(0.0, 0.0, row.width() as f32, row.height() as f32);
+    // With the room around its parts (its padding).
+    let Some(whole) = row.compute_bounds(row) else {
+        return;
+    };
     let radius = style::corner(jf_tokens::radius::R_MD).min(whole.height() / 2.0);
     snapshot.push_rounded_clip(&gtk::gsk::RoundedRect::from_rect(whole, radius));
     snapshot.append_color(&style::style().rgba("accent.accent-soft"), &whole);
@@ -288,227 +436,200 @@ fn tint(row: &ListRow, snapshot: &gtk::Snapshot) {
 }
 
 glib::wrapper! {
-    /// A list row: art or number, title and subtitle, detail and buttons.
+    /// A list row: art or number, title and subtitle, detail and buttons. It makes
+    /// itself when it is seen first, or when there is time (`ui::later`), and nothing
+    /// it shows makes it ask for other room: only its own parts are placed again.
     pub struct ListRow(ObjectSubclass<imp::ListRow>)
-        @extends gtk::Box, gtk::Widget,
-        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;
+        @extends gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 
 impl ListRow {
     pub fn new(style: RowStyle) -> ListRow {
-        let row: ListRow = glib::Object::builder()
-            .property("orientation", gtk::Orientation::Horizontal)
-            .property("spacing", 12)
-            .build();
+        let row: ListRow = glib::Object::new();
         row.add_css_class("list-row");
-        let imp = row.imp();
-        if style.drag {
-            let handle = Glyph::new("drag", 16);
-            handle.add_css_class("drag-handle");
-            row.append(&handle);
+        row.imp().style.set(Some(style));
+        register(&row);
+        row
+    }
+
+    fn style(&self) -> RowStyle {
+        self.imp().style.get().unwrap_or(RowStyle::TRACK)
+    }
+
+    /// Its parts, made the first time.
+    fn parts(&self) -> Rc<Parts> {
+        if let Some(parts) = self.imp().parts.borrow().as_ref() {
+            return parts.clone();
         }
-        let level = Level::new(14);
-        level.add_css_class("row-level");
-        level.set_visible(false);
-        // The play button over the artwork or the number, shown on hover or
-        // keyboard focus (CSS): plays from this row, as activating it does.
-        // Return on the row does the same, so it takes no keyboard stop.
-        let play = gtk::Button::builder()
-            .focusable(false)
-            .focus_on_click(false)
-            .visible(false)
-            .build();
-        buttons::tip(&play, || tr("Play"));
-        play.add_css_class("row-play-button");
-        play.connect_clicked(glib::clone!(
-            #[weak]
-            row,
-            move |_| row.activate_row()
-        ));
-        match style.leading {
+        let style = self.style();
+        let add = |child: &gtk::Widget| child.set_parent(self);
+        let handle = style.drag.then(|| {
+            let handle = Glyph::new("drag", MARK);
+            handle.add_css_class("drag-handle");
+            add(handle.upcast_ref());
+            handle
+        });
+        let lead = match style.leading {
             Leading::Art => {
-                let side = if style.compact { 44 } else { 40 };
-                let art = Art::new(side, jf_tokens::artwork::RADIUS_LIST);
-                art.set_size_request(side, side);
-                art.set_valign(gtk::Align::Center);
-                art.set_hexpand(false);
-                // The playing row's level glyph and the play button sit on a
-                // scrim over the art.
-                level.add_css_class("over-art");
-                play.set_child(Some(&Glyph::new("play", 18)));
-                play.add_css_class("over-art");
-                let stack = gtk::Overlay::new();
-                stack.set_child(Some(&art));
-                stack.add_overlay(&level);
-                stack.add_overlay(&play);
-                stack.set_valign(gtk::Align::Center);
-                row.append(&stack);
-                *imp.art.borrow_mut() = Some(art);
+                let art = Art::new(art_side(style), jf_tokens::artwork::RADIUS_LIST);
+                add(art.upcast_ref());
+                Lead::Art(art)
             }
             Leading::Number => {
-                let n = gtk::Label::builder().width_chars(3).xalign(1.0).build();
-                n.add_css_class("row-number");
-                n.add_css_class("numeric");
-                // Hovered or focused, the number gives way to the play
-                // button.
-                play.set_child(Some(&Glyph::new("play", Circle::Small.glyph())));
-                play.set_halign(gtk::Align::End);
-                play.set_valign(gtk::Align::Center);
-                level.set_halign(gtk::Align::End);
-                level.set_margin_end(4);
-                let stack = gtk::Overlay::new();
-                stack.set_child(Some(&n));
-                stack.add_overlay(&play);
-                stack.add_overlay(&level);
-                stack.add_css_class("row-lead");
-                row.append(&stack);
-                *imp.number.borrow_mut() = Some(n);
+                let number = TextCell::new("row-number", LIST_SECONDARY.line_height)
+                    .placed(Place::End)
+                    .with_figures();
+                add(number.upcast_ref());
+                Lead::Number(number)
             }
             Leading::Avatar => {
-                let a = gtk::Label::new(None);
-                a.add_css_class("avatar");
-                a.set_size_request(40, 40);
-                a.set_valign(gtk::Align::Center);
-                row.append(&a);
-                *imp.avatar.borrow_mut() = Some(a);
+                let avatar = TextCell::new("avatar", 1.0).placed(Place::Middle);
+                add(avatar.upcast_ref());
+                Lead::Avatar(avatar)
             }
-        }
-        if style.leading != Leading::Avatar {
-            *imp.level.borrow_mut() = Some(level);
-            *imp.play.borrow_mut() = Some(play);
-        }
-        imp.style.set(Some(style));
-        register(&row);
-        imp.text.set_hexpand(true);
-        row.append(&imp.text);
-        // The artist and the album open their pages, as Go to Artist and Go
-        // to Album do.
-        for label in imp.text.link_labels() {
-            connect_name_links(
-                &label,
-                glib::clone!(
-                    #[weak]
-                    row,
-                    move |key| row.open_name(key)
-                ),
-            );
-        }
-        let downloaded = Glyph::new("download", 16);
-        downloaded.add_css_class("downloaded-mark");
-        downloaded.set_valign(gtk::Align::Center);
-        buttons::tip(&downloaded, || tr("Downloaded"));
-        downloaded.update_property(&[gtk::accessible::Property::Label(&tr("Downloaded"))]);
-        downloaded.set_visible(false);
-        row.append(&downloaded);
-        *imp.downloaded.borrow_mut() = Some(downloaded);
-        imp.detail.add_css_class("row-detail");
-        imp.detail.add_css_class("numeric");
-        imp.detail.set_valign(gtk::Align::Center);
-        imp.detail.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        imp.detail.set_max_width_chars(28);
-        row.append(&imp.detail);
-        let link = Glyph::new("link", 16);
-        link.add_css_class("row-link");
-        link.set_valign(gtk::Align::Center);
-        link.set_visible(false);
-        row.append(&link);
-        *imp.link.borrow_mut() = Some(link);
-        // A song row's heart, length and More keep fixed columns 4 px apart,
-        // so they line up down the list.
-        let trailing = gtk::Box::new(gtk::Orientation::Horizontal, TRAILING_GAP);
-        trailing.set_valign(gtk::Align::Center);
-        if style.heart {
-            let shown = row.downgrade();
-            let heart = buttons::row_icon(Circle::Heart, "heart", move || {
-                let data = shown.upgrade().and_then(|row| row.data());
-                heart_hint(data.is_some_and(|d| d.favorite))
-            });
-            heart.add_css_class("row-button");
-            heart.add_css_class("row-heart");
-            heart.connect_clicked(glib::clone!(
-                #[weak]
-                row,
-                move |_| {
-                    if let Some(data) = row.data() {
-                        actions::toggle_favorite(&row, &data);
-                    }
-                }
-            ));
-            let slot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-            slot.set_size_request(HEART_WIDTH, -1);
-            slot.append(&heart);
-            trailing.append(&slot);
-            let length = gtk::Label::builder()
-                .xalign(1.0)
-                .width_request(LENGTH_WIDTH)
-                .valign(gtk::Align::Center)
-                .build();
-            length.add_css_class("row-detail");
-            length.add_css_class("row-length");
-            length.add_css_class("numeric");
-            trailing.append(&length);
-            *imp.heart.borrow_mut() = Some(heart);
-            *imp.heart_slot.borrow_mut() = Some(slot);
-            *imp.length.borrow_mut() = Some(length);
-        }
-        if style.more {
-            // More at the row's end, shown on hover or keyboard focus (CSS):
-            // the same menu as a right click.
-            let more = buttons::row_icon(Circle::Small, "more", || tr("More"));
-            more.add_css_class("row-button");
-            more.add_css_class("row-more");
-            more.connect_clicked(glib::clone!(
-                #[weak]
-                row,
-                move |b| {
-                    if let Some(data) = row.data() {
-                        actions::popup_menu(b, &data);
-                    }
-                }
-            ));
-            trailing.append(&more);
-            *imp.more.borrow_mut() = Some(more);
-        }
-        row.append(&trailing);
-        let remove_label = match style.remove {
-            Removal::None => None,
-            Removal::Queue => Some(tr("Remove from Queue")),
-            Removal::Playlist => Some(tr("Remove from Playlist")),
         };
-        if let Some(label) = remove_label {
-            let words = label.clone();
-            let remove = buttons::row_icon(Circle::Small, "close", move || words.clone());
-            remove.update_property(&[gtk::accessible::Property::Label(&label)]);
-            remove.add_css_class("row-button");
-            remove.connect_clicked(glib::clone!(
-                #[weak]
-                row,
-                move |_| {
-                    let handler = row.imp().on_remove.borrow().clone();
-                    if let (Some(h), Some(data)) = (handler, row.data()) {
-                        h(&data);
-                    }
-                }
-            ));
-            row.append(&remove);
-            *imp.remove.borrow_mut() = Some(remove);
+        let title = TextCell::new("row-title", LIST_TITLE.line_height);
+        let line = TextCell::new("row-subtitle", LIST_SECONDARY.line_height);
+        add(title.upcast_ref());
+        add(line.upcast_ref());
+        let album = (style.heart && style.album).then(|| {
+            let album = TextCell::new("row-subtitle", LIST_SECONDARY.line_height);
+            add(album.upcast_ref());
+            album
+        });
+        let (mut heart, mut length) = (None, None);
+        if style.heart {
+            let button = self.heart_button();
+            add(button.upcast_ref());
+            heart = Some(button);
+            let cell = TextCell::new("row-length", LIST_SECONDARY.line_height)
+                .placed(Place::End)
+                .with_figures();
+            add(cell.upcast_ref());
+            length = Some(cell);
         }
-        // Right click, or a finger's long press: the item's menu. A mouse
-        // has the right click; a long press of its button would open the
-        // menu while the button is down (see `add_menu_click`).
-        add_menu_click(&row, ListRow::data);
+        let remove = self.remove_button(style.remove);
+        if let Some(remove) = &remove {
+            add(remove.upcast_ref());
+        }
+        self.add_menus();
+        let parts = Rc::new(Parts {
+            handle,
+            lead,
+            title,
+            line,
+            album,
+            heart,
+            length,
+            remove,
+        });
+        *self.imp().parts.borrow_mut() = Some(parts.clone());
+        parts
+    }
+
+    fn heart_button(&self) -> gtk::Button {
+        let shown = self.downgrade();
+        let heart = buttons::row_icon(Circle::Heart, "heart", move || {
+            let data = shown.upgrade().and_then(|row| row.data());
+            heart_hint(data.is_some_and(|d| d.favorite))
+        });
+        heart.add_css_class("row-button");
+        heart.add_css_class("row-heart");
+        heart.connect_clicked(glib::clone!(
+            #[weak(rename_to = row)]
+            self,
+            move |_| {
+                if let Some(data) = row.data() {
+                    actions::toggle_favorite(&row, &data);
+                }
+            }
+        ));
+        heart
+    }
+
+    fn remove_button(&self, removal: Removal) -> Option<gtk::Button> {
+        let label = match removal {
+            Removal::None => return None,
+            Removal::Queue => tr("Remove from Queue"),
+            Removal::Playlist => tr("Remove from Playlist"),
+        };
+        let words = label.clone();
+        let remove = buttons::row_icon(Circle::Small, "close", move || words.clone());
+        remove.update_property(&[gtk::accessible::Property::Label(&label)]);
+        remove.add_css_class("row-button");
+        remove.connect_clicked(glib::clone!(
+            #[weak(rename_to = row)]
+            self,
+            move |_| {
+                let handler = row.imp().on_remove.borrow().clone();
+                if let (Some(h), Some(data)) = (handler, row.data()) {
+                    h(&data);
+                }
+            }
+        ));
+        Some(remove)
+    }
+
+    /// Right click, or a finger's long press: the item's menu. A mouse has the right
+    /// click; a long press of its button would open the menu while the button is down
+    /// (see `add_menu_click`).
+    fn add_menus(&self) {
+        add_menu_click(self, ListRow::data);
         let press = gtk::GestureLongPress::builder().touch_only(true).build();
         press.connect_pressed(glib::clone!(
-            #[weak]
-            row,
+            #[weak(rename_to = row)]
+            self,
             move |_, x, y| {
                 if let Some(data) = row.data() {
                     actions::popup_menu_at(&row, &data, x, y);
                 }
             }
         ));
-        row.add_controller(press);
-        row
+        self.add_controller(press);
+    }
+
+    /// The play button over the artwork or the number: plays from this row, as
+    /// activating it does. Return on the row does the same, so it takes no keyboard
+    /// stop.
+    fn play_button(&self, lead: &Lead) -> gtk::Button {
+        let over_art = matches!(lead, Lead::Art(_));
+        let size = if over_art { 18 } else { Circle::Small.glyph() };
+        let play = gtk::Button::builder()
+            .focusable(false)
+            .focus_on_click(false)
+            .child(&Glyph::new("play", size))
+            .build();
+        buttons::tip(&play, || tr("Play"));
+        play.add_css_class("row-play-button");
+        if over_art {
+            play.add_css_class("over-art");
+        } else {
+            play.set_valign(gtk::Align::Center);
+        }
+        play.connect_clicked(glib::clone!(
+            #[weak(rename_to = row)]
+            self,
+            move |_| row.activate_row()
+        ));
+        play
+    }
+
+    /// More at the row's end: the same menu as a right click.
+    fn more_button(&self) -> gtk::Button {
+        let more = buttons::row_icon(Circle::Small, "more", || tr("More"));
+        more.add_css_class("row-button");
+        more.add_css_class("row-more");
+        more.connect_clicked(glib::clone!(
+            #[weak(rename_to = row)]
+            self,
+            move |b| {
+                if let Some(data) = row.data() {
+                    actions::popup_menu(b, &data);
+                }
+            }
+        ));
+        more
     }
 
     /// What the remove button does (queue: remove the entry; playlist:
@@ -541,10 +662,7 @@ impl ListRow {
             row.activate();
             return;
         }
-        let item = self.imp().list_item.borrow().as_ref().and_then(|w| w.upgrade());
-        if let Some(position) = item
-            .map(|i| i.position())
-            .filter(|p| *p != gtk::INVALID_LIST_POSITION)
+        if let Some(position) = self.position()
             && let Err(e) = self.activate_action("list.activate-item", Some(&position.to_variant()))
         {
             tracing::warn!("cannot activate the row: {e}");
@@ -568,6 +686,10 @@ impl ListRow {
         self.imp().mover.clone()
     }
 
+    pub fn filling(&self) -> &Filling {
+        &self.imp().filling
+    }
+
     /// Its place in a list view.
     pub fn position(&self) -> Option<u32> {
         let item = self.imp().list_item.borrow().as_ref()?.upgrade()?;
@@ -579,11 +701,10 @@ impl ListRow {
         let id = item.connect_changed(glib::clone!(
             #[weak(rename_to = row)]
             self,
-            move |_| row.update()
+            move |_| row.outdate()
         ));
         *self.imp().item.borrow_mut() = Some((item.clone(), id));
-        self.update();
-        rowhearts::ask(item);
+        self.outdate();
     }
 
     /// Shows `data` in a row outside a list view; nothing is drawn again when it
@@ -603,141 +724,291 @@ impl ListRow {
         }
     }
 
-    fn update(&self) {
-        let imp = self.imp();
-        let data = self.data();
-        let d = data.as_ref();
-        if d.is_none() && imp.filled.get() {
-            // Its words come in a moment (the list scrolls on): only they go, and the
-            // rest stays as the last one had it, which the next one has too.
-            imp.text.blank();
-            for label in [Some(imp.detail.clone()), imp.length.borrow().clone()] {
-                label.iter().for_each(|label| label.set_label(""));
-            }
-            if let Some(art) = imp.art.borrow().as_ref() {
-                art.set_art(None);
-            }
+    /// Its item says something else: shown at once where somebody sees it.
+    fn outdate(&self) {
+        let filling = self.filling();
+        filling.outdate();
+        if self.is_mapped() {
+            self.catch_up();
             return;
         }
-        imp.filled.set(d.is_some());
-        let style = imp.style.get().unwrap_or(RowStyle::TRACK);
-        // A song row keeps its heart's and its length's columns.
-        let song = style.heart && d.is_some_and(is_song);
-        imp.text.set_title(d.map_or("", |d| d.title.as_str()));
-        match d.and_then(|d| Some((d, d.names.as_ref()?))) {
-            Some((d, names)) if style.heart => self.show_names(d, names, style.album),
-            Some((_, names)) if style.compact => imp.text.set_plain_line(&names.artist),
-            _ => imp.text.set_plain_line(d.map_or("", |d| d.subtitle.as_str())),
+        if let Some(parts) = self.imp().parts.borrow().as_ref()
+            && let Lead::Art(art) = &parts.lead
+        {
+            art.stop_waiting();
         }
-        let detail = d.map_or("", |d| d.detail.as_str());
-        imp.detail.set_label(if song { "" } else { detail });
-        imp.detail.set_visible(!song && !detail.is_empty());
-        if let Some(length) = imp.length.borrow().as_ref() {
-            length.set_label(if song { detail } else { "" });
-            // Phones leave out the length.
-            length.set_visible(song && !crate::ui::window::is_phone());
+        later::when_there_is_time(self, filling);
+    }
+
+    /// Shows what its item says, if it does not yet.
+    pub fn catch_up(&self) {
+        if !self.filling().take() {
+            return;
         }
-        if let Some(slot) = imp.heart_slot.borrow().as_ref() {
-            slot.set_visible(song);
-        }
-        if let Some(art) = imp.art.borrow().as_ref() {
-            art.set_art(d.and_then(|d| d.art.clone()));
-            art.set_round(d.is_some_and(|d| d.kind == Kind::Artist));
-        }
-        if let Some(n) = imp.number.borrow().as_ref() {
-            n.set_label(
-                &d.and_then(|d| d.number)
-                    .map(|n| n.to_string())
-                    .unwrap_or_default(),
-            );
-        }
-        if let Some(a) = imp.avatar.borrow().as_ref() {
-            a.set_label(&d.map(|d| format::initials(&d.title)).unwrap_or_default());
-        }
-        if let Some(h) = imp.heart.borrow().as_ref() {
-            // An outline until the song is a favourite; its label names the
-            // song.
-            let fav = d.is_some_and(|d| d.favorite);
-            let track = d.and_then(|d| d.track.as_ref());
-            paint_heart(h, fav, d.map_or("", |d| d.title.as_str()), track);
-            h.set_visible(
-                d.is_some_and(|d| matches!(d.track, Some(TrackRef::Library(_) | TrackRef::Source(_)))),
-            );
-        }
-        // Items that cannot play here but have a link open in their service
-        // (docs/ui.md, "Links and remote playback"); others are unavailable.
-        let opens_link = d.is_some_and(|d| {
-            d.source
-                .as_deref()
-                .is_some_and(|s| links::main_action(s) == MainAction::OpenLink)
+        let Some(item) = self.item() else { return };
+        let parts = self.parts();
+        item.with(|data| match data {
+            Some(data) => self.fill(&parts, data),
+            None => self.blank(&parts),
         });
-        let playable = d.is_none_or(|d| d.playable);
-        self.set_sensitive(playable || opens_link);
-        if playable {
-            self.remove_css_class("unplayable");
-        } else {
-            self.add_css_class("unplayable");
-        }
-        let service = opens_link
-            .then(|| d.and_then(actions::link_of).map(|(_, service)| service))
-            .flatten();
-        if let Some(l) = imp.link.borrow().as_ref() {
-            l.set_visible(service.is_some());
-        }
-        if let Some(m) = imp.downloaded.borrow().as_ref() {
-            m.set_visible(d.is_some_and(|d| d.downloaded));
-        }
-        imp.plays.set(d.is_some_and(|d| {
-            row_plays(d.track.is_some(), d.playable, d.source.as_deref())
-                || (style.compact
-                    && card_plays(item_kind(d), d.playable)
-                    && actions::collection_of(d).is_some())
-        }));
-        let title = d.map_or("", |d| d.title.as_str());
-        if let Some(play) = imp.play.borrow().as_ref() {
-            let label = trf("Play {title}", &[("title", title)]);
-            play.update_property(&[gtk::accessible::Property::Label(&label)]);
-        }
-        if let Some(more) = imp.more.borrow().as_ref() {
-            let label = trf("More for {title}", &[("title", title)]);
-            more.update_property(&[gtk::accessible::Property::Label(&label)]);
-        }
-        let opens = service.map(|s| actions::open_in_label(&s));
-        if self.tooltip_text().as_deref() != opens.as_deref() {
-            self.set_tooltip_text(opens.as_deref());
-        }
-        // One accessible name for the row: title and subtitle (and why it
-        // cannot play).
-        if let Some(d) = d {
-            let reason = d.reason.as_deref().filter(|_| !playable);
-            let name = format::dot_join([Some(d.title.as_str()), Some(d.subtitle.as_str()), reason]);
-            self.update_property(&[gtk::accessible::Property::Label(&name)]);
-        }
-        self.mark_playing(&Playing::now());
-        if d.is_some() {
+        if item.with(|data| data.is_some()) {
+            rowhearts::ask(&item);
             rowmoves::filled();
         }
     }
 
-    /// A song's names under its title, and its album in its column: links to
-    /// their pages where they have one, except on phones.
-    fn show_names(&self, d: &ItemData, names: &SongNames, album: bool) {
-        let links = !crate::ui::window::is_phone();
-        let artist = Name {
-            text: &names.artist,
-            link: (links && actions::artist_page(d).is_some()).then_some(ARTIST),
+    /// Its words come in a moment: until then only they go, and the rest stays as the
+    /// last one had it, which the next one has too.
+    fn blank(&self, parts: &Parts) {
+        for cell in [Some(&parts.title), Some(&parts.line), parts.album.as_ref()] {
+            cell.iter().for_each(|cell| cell.set_text(""));
+        }
+        *self.imp().names.borrow_mut() = Names::default();
+        for cell in [parts.length.as_ref(), self.imp().extras.detail.borrow().as_ref()] {
+            cell.iter().for_each(|cell| cell.set_text(""));
+        }
+        match &parts.lead {
+            Lead::Art(art) => art.set_art(None),
+            Lead::Number(cell) | Lead::Avatar(cell) => cell.set_text(""),
+        }
+    }
+
+    fn fill(&self, parts: &Parts, d: &ItemData) {
+        let imp = self.imp();
+        let style = self.style();
+        let phone = crate::ui::window::is_phone();
+        let song = style.heart && is_song(d);
+        parts.title.set_text(&d.title);
+        let names = match &d.names {
+            Some(names) if style.heart => song_names(d, names, style.album, !phone),
+            Some(names) if style.compact => Names::plain(&names.artist),
+            _ => Names::plain(&d.subtitle),
         };
-        let album = names.album.as_deref().filter(|_| album).map(|text| Name {
-            text,
-            link: (links && actions::album_page(d).is_some()).then_some(ALBUM),
-        });
-        let after = names.after.as_deref();
-        let narrow: Vec<Name<'_>> = std::iter::once(artist).chain(album).collect();
-        self.imp().text.set_song_lines(
-            &names_markup(&narrow, after),
-            &names_markup(&[artist], after),
-            album.map(|a| names_markup(&[a], None)).as_deref(),
+        match &parts.lead {
+            Lead::Art(art) => {
+                art.set_art(d.art.clone());
+                art.set_round(d.kind == Kind::Artist);
+            }
+            Lead::Number(number) => {
+                number.set_text(&d.number.map(|n| n.to_string()).unwrap_or_default());
+            }
+            Lead::Avatar(avatar) => avatar.set_text(&format::initials(&d.title)),
+        }
+        if let Some(length) = parts.length.as_ref().filter(|_| song) {
+            length.set_text(&d.detail);
+        }
+        if let Some(heart) = &parts.heart {
+            // An outline until the song is a favourite; its label names the song.
+            paint_heart(heart, d.favorite, &d.title, d.track.as_ref());
+        }
+        let opens = opens_link(d);
+        let usable = d.playable || opens;
+        if self.is_sensitive() != usable {
+            self.set_sensitive(usable);
+        }
+        set_class(self, "unplayable", !d.playable);
+        let service = opens
+            .then(|| actions::link_of(d).map(|(_, service)| service))
+            .flatten();
+        let shows = Shows {
+            line: !names.narrow.text.is_empty(),
+            song,
+            heart: song && matches!(d.track, Some(TrackRef::Library(_) | TrackRef::Source(_))),
+            // Phones leave out the length.
+            length: song && !phone,
+            downloaded: d.downloaded,
+            link: service.is_some(),
+            detail: !song && !d.detail.is_empty(),
+        };
+        if shows.detail {
+            let detail = made(&imp.extras.detail, self, || {
+                TextCell::new("row-detail", LIST_SECONDARY.line_height).with_figures()
+            });
+            detail.set_text(&d.detail);
+        }
+        if shows.downloaded {
+            made(&imp.extras.downloaded, self, || {
+                let mark = Glyph::new("download", MARK);
+                mark.add_css_class("downloaded-mark");
+                buttons::tip(&mark, || tr("Downloaded"));
+                mark.update_property(&[gtk::accessible::Property::Label(&tr("Downloaded"))]);
+                mark
+            });
+        }
+        if shows.link {
+            made(&imp.extras.link, self, || {
+                let link = Glyph::new("link", MARK);
+                link.add_css_class("row-link");
+                link
+            });
+        }
+        *imp.names.borrow_mut() = names;
+        imp.shows.set(shows);
+        imp.plays.set(
+            row_plays(d.track.is_some(), d.playable, d.source.as_deref())
+                || (style.compact
+                    && card_plays(item_kind(d), d.playable)
+                    && actions::collection_of(d).is_some()),
         );
+        let opens = service.map(|s| actions::open_in_label(&s));
+        if self.tooltip_text().as_deref() != opens.as_deref() {
+            self.set_tooltip_text(opens.as_deref());
+        }
+        self.say_names(d);
+        self.mark_playing(&Playing::now());
+        self.point();
+        // The phone layout, which has no hover, shows More on every row.
+        if phone && style.more {
+            self.show_more();
+        }
+        self.queue_allocate();
+    }
+
+    /// One accessible name for the row: title and subtitle (and why it cannot play).
+    /// The list's row around it, which takes the keyboard, has it too.
+    fn say_names(&self, d: &ItemData) {
+        let reason = d.reason.as_deref().filter(|_| !d.playable);
+        let name = format::dot_join([Some(d.title.as_str()), Some(d.subtitle.as_str()), reason]);
+        let name = [gtk::accessible::Property::Label(&name)];
+        self.update_property(&name);
+        if let Some(around) = self.parent().filter(|p| p.css_name() == "row") {
+            around.update_property(&name);
+        }
+    }
+
+    fn lay_out(&self, width: i32, height: i32) {
+        let imp = self.imp();
+        let Some(parts) = imp.parts.borrow().clone() else {
+            return;
+        };
+        let style = self.style();
+        let shows = imp.shows.get();
+        let extras = &imp.extras;
+        let detail = extras.detail.borrow().clone().filter(|_| shows.detail);
+        let all = Beside {
+            downloaded: shows.downloaded.then_some(MARK),
+            detail: detail.as_ref().map(|d| d.natural().min(DETAIL_WIDTH)),
+            link: shows.link.then_some(MARK),
+            heart: shows.song.then_some(HEART_WIDTH),
+            length: shows.length.then_some(LENGTH_WIDTH),
+            ..beside(style, parts.lead.width(style))
+        };
+        // A compact row has no buttons at its end, and keeps clear of it.
+        let places = place_row(width - if style.compact { ROW_GAP } else { 0 }, &all);
+        let rtl = self.direction() == gtk::TextDirection::Rtl;
+        let put = |child: &gtk::Widget, (x, wide): Span, y: i32, high: i32| {
+            let x = if rtl { width - x - wide } else { x };
+            let _ = child.measure(gtk::Orientation::Horizontal, -1);
+            child.set_child_visible(true);
+            child.size_allocate(&gtk::Allocation::new(x, y, wide, high), -1);
+        };
+        // All of the row's height: each stands in the middle of it by itself.
+        let across = |child: Option<&gtk::Widget>, span: Option<Span>| match (child, span) {
+            (Some(child), Some(span)) => put(child, span, 0, height),
+            (Some(child), None) => child.set_child_visible(false),
+            _ => {}
+        };
+        across(parts.handle.as_ref().map(Cast::upcast_ref), places.handle);
+        across(
+            parts.heart.as_ref().map(Cast::upcast_ref),
+            places.heart.filter(|_| shows.heart),
+        );
+        across(parts.length.as_ref().map(Cast::upcast_ref), places.length);
+        across(parts.remove.as_ref().map(Cast::upcast_ref), places.remove);
+        across(detail.as_ref().map(Cast::upcast_ref), places.detail);
+        across(
+            extras.downloaded.borrow().as_ref().map(Cast::upcast_ref),
+            places.downloaded,
+        );
+        across(extras.link.borrow().as_ref().map(Cast::upcast_ref), places.link);
+        across(extras.more.borrow().as_ref().map(Cast::upcast_ref), places.more);
+        if !shows.detail
+            && let Some(detail) = extras.detail.borrow().as_ref()
+        {
+            detail.set_child_visible(false);
+        }
+
+        // What is over the artwork or the number.
+        let lead = places.lead.unwrap_or_default();
+        let (_, _, offers_play) = imp.marks.get().unwrap_or_default();
+        let current = imp.marks.get().is_some_and(|(current, ..)| current);
+        let (play, level) = (extras.play.borrow().clone(), extras.level.borrow().clone());
+        let (play, level) = (
+            play.as_ref().map(Cast::upcast_ref::<gtk::Widget>),
+            level.as_ref().map(Cast::upcast_ref::<gtk::Widget>),
+        );
+        let over = |child: Option<&gtk::Widget>, shown: bool, (x, wide): Span, y: i32, high: i32| match child
+        {
+            Some(child) if shown => put(child, (x, wide), y, high),
+            Some(child) => child.set_child_visible(false),
+            None => {}
+        };
+        match &parts.lead {
+            Lead::Art(art) => {
+                let side = lead.1;
+                let top = (height - side) / 2;
+                put(art.upcast_ref(), lead, top, side);
+                over(play, offers_play, lead, top, side);
+                over(level, current, lead, top, side);
+            }
+            Lead::Avatar(avatar) => put(avatar.upcast_ref(), lead, (height - lead.1) / 2, lead.1),
+            Lead::Number(number) => {
+                put(number.upcast_ref(), lead, 0, height);
+                let end = lead.0 + lead.1;
+                over(play, offers_play, (end - BUTTON, BUTTON), 0, height);
+                over(level, current, (end - 4 - LEVEL, LEVEL), 0, height);
+            }
+        }
+
+        self.lay_words_out(&parts, places.words, width, height, &put);
+    }
+
+    /// The title over the line under it and, on a song row from 720 px of row width, the
+    /// album in a column of its own.
+    fn lay_words_out(
+        &self,
+        parts: &Parts,
+        (start, room): Span,
+        width: i32,
+        height: i32,
+        put: &dyn Fn(&gtk::Widget, Span, i32, i32),
+    ) {
+        let names = self.imp().names.borrow();
+        // The row's own width: its content and its padding (`space.s3` each side,
+        // style.css).
+        let wide = album_column(width + 2 * jf_tokens::space::S3 as i32);
+        let album = names.album.as_ref().filter(|_| wide);
+        let (words, column) = match album {
+            Some(_) => song_columns(room),
+            None => (room, 0),
+        };
+        parts.line.set_words(match album {
+            Some(_) => names.wide.clone(),
+            None => names.narrow.clone(),
+        });
+        let high = |cell: &TextCell| cell.measure(gtk::Orientation::Vertical, -1).1;
+        let title = high(&parts.title);
+        let line = self.imp().shows.get().line.then(|| high(&parts.line));
+        let (top, under) = place_lines(height, title, line);
+        put(parts.title.upcast_ref(), (start, words), top, title);
+        match line {
+            Some(line) => put(parts.line.upcast_ref(), (start, words), under, line),
+            None => parts.line.set_child_visible(false),
+        }
+        if let Some(cell) = &parts.album {
+            match album {
+                Some(album) => {
+                    cell.set_words(album.clone());
+                    put(cell.upcast_ref(), (start + words + ROW_GAP, column), 0, height);
+                }
+                None => cell.set_child_visible(false),
+            }
+        }
+        // A row without words yet is as high as one with them.
+        let words = lines_height(title, Some(high(&parts.line)));
+        if WORDS_HEIGHT.with(|h| h.replace(words)) < words && words > ROW_HEIGHT as i32 {
+            crate::ui::state::soon(|| all_rows().iter().for_each(|row| row.queue_resize()));
+        }
     }
 
     /// Opens the page of a name under the title, as Go to Artist and Go to
@@ -751,6 +1022,87 @@ impl ListRow {
         };
         if let Some(page) = page {
             page.open(self);
+        }
+    }
+
+    /// Shows what only the row has that the pointer or the keyboard is on: the play
+    /// button and More, and names that open their pages.
+    fn point(&self) {
+        use gtk::StateFlags as State;
+        let imp = self.imp();
+        let Some(parts) = imp.parts.borrow().clone() else {
+            return;
+        };
+        let around = imp
+            .around
+            .borrow()
+            .as_ref()
+            .and_then(|(around, _)| around.upgrade());
+        let on = self
+            .state_flags()
+            .intersects(State::PRELIGHT | State::FOCUS_WITHIN)
+            || around.is_some_and(|around| around.state_flags().contains(State::FOCUS_VISIBLE));
+        if !on && !imp.pointed.get() {
+            return;
+        }
+        imp.pointed.set(on);
+        let (current, _, offers_play) = imp.marks.get().unwrap_or_default();
+        if on {
+            if offers_play && imp.extras.play.borrow().is_none() {
+                let play = made(&imp.extras.play, self, || self.play_button(&parts.lead));
+                // It fades in: from what it is without the class.
+                let _ = play.color();
+                self.queue_allocate();
+            }
+            if self.style().more {
+                self.show_more();
+            }
+            for cell in [Some(&parts.line), parts.album.as_ref()].into_iter().flatten() {
+                cell.open_names(glib::clone!(
+                    #[weak(rename_to = row)]
+                    self,
+                    move |key| row.open_name(key)
+                ));
+            }
+        }
+        if let Some(play) = imp.extras.play.borrow().as_ref() {
+            set_class(play, POINTED, on);
+        }
+        if let Some(more) = imp.extras.more.borrow().as_ref() {
+            set_class(more, POINTED, on);
+        }
+        if let Lead::Number(number) = &parts.lead {
+            // It gives way to the play button, or to the level.
+            set_class(number, POINTED, on && (offers_play || current));
+        }
+        if let Some(d) = self.data().filter(|_| on) {
+            self.name_buttons(&d.title);
+        }
+    }
+
+    fn show_more(&self) {
+        let more = &self.imp().extras.more;
+        if more.borrow().is_none() {
+            let button = made(more, self, || self.more_button());
+            let _ = button.color();
+            self.queue_allocate();
+            if let Some(d) = self.data() {
+                self.name_buttons(&d.title);
+            }
+        }
+    }
+
+    /// What the buttons that come with the pointer are called, naming the song.
+    fn name_buttons(&self, title: &str) {
+        let extras = &self.imp().extras;
+        for (button, words) in [
+            (extras.play.borrow().as_ref(), "Play {title}"),
+            (extras.more.borrow().as_ref(), "More for {title}"),
+        ] {
+            if let Some(button) = button {
+                let label = trf(words, &[("title", title)]);
+                button.update_property(&[gtk::accessible::Property::Label(&label)]);
+            }
         }
     }
 
@@ -768,24 +1120,84 @@ impl ListRow {
         if imp.marks.replace(marks) == marks {
             return;
         }
-        if current {
-            self.add_css_class("playing");
-        } else {
-            self.remove_css_class("playing");
+        set_class(self, "playing", current);
+        let lead = imp.parts.borrow().clone();
+        let lead = lead.as_ref().map(|parts| &parts.lead);
+        if let Some(lead) = lead.filter(|lead| current && !matches!(lead, Lead::Avatar(_))) {
+            made(&imp.extras.level, self, || {
+                let level = Level::new(LEVEL);
+                level.add_css_class("row-level");
+                if matches!(lead, Lead::Art(_)) {
+                    level.add_css_class("over-art");
+                }
+                level
+            });
         }
-        if let Some(level) = imp.level.borrow().as_ref() {
-            level.set_visible(current);
+        if let Some(level) = imp.extras.level.borrow().as_ref() {
             level.set_playing(moves);
         }
-        if let Some(play) = imp.play.borrow().as_ref() {
-            play.set_visible(offers_play);
-        }
-        if offers_play {
-            self.add_css_class("plays");
-        } else {
-            self.remove_css_class("plays");
+        self.queue_allocate();
+        self.queue_draw();
+        if imp.pointed.get() {
+            self.point();
         }
     }
+}
+
+/// On what shows while the pointer or the keyboard is on its row or its card.
+pub const POINTED: &str = "pointed";
+
+/// Gives `widget` a class, or takes it away.
+pub fn set_class(widget: &impl IsA<gtk::Widget>, class: &str, on: bool) {
+    if on {
+        widget.add_css_class(class);
+    } else {
+        widget.remove_css_class(class);
+    }
+}
+
+impl Names {
+    fn plain(line: &str) -> Names {
+        Names {
+            narrow: Words::plain(line),
+            ..Names::default()
+        }
+    }
+}
+
+/// A song's names under its title, and its album in its column: links to their pages
+/// where they have one and `links` are wanted.
+fn song_names(d: &ItemData, names: &SongNames, album: bool, links: bool) -> Names {
+    let artist = Name {
+        text: &names.artist,
+        link: (links && actions::artist_page(d).is_some()).then_some(ARTIST),
+    };
+    let album = names.album.as_deref().filter(|_| album).map(|text| Name {
+        text,
+        link: (links && actions::album_page(d).is_some()).then_some(ALBUM),
+    });
+    let after = names.after.as_deref();
+    let narrow: Vec<Name<'_>> = std::iter::once(artist).chain(album).collect();
+    Names {
+        narrow: Words::of_names(&narrow, after),
+        wide: Words::of_names(&[artist], after),
+        album: album
+            .map(|album| Words::of_names(&[album], None))
+            .filter(|album| !album.text.is_empty()),
+    }
+}
+
+/// Whether an item that cannot play here opens in its service (docs/ui.md, "Links and
+/// remote playback").
+fn opens_link(d: &ItemData) -> bool {
+    d.source
+        .as_deref()
+        .is_some_and(|s| links::main_action(s) == MainAction::OpenLink)
+}
+
+/// Whether anything comes of a click on an item's row; others are unavailable.
+pub fn is_usable(d: &ItemData) -> bool {
+    d.playable || opens_link(d)
 }
 
 /// Right click: the item's menu at the pointer, once the button is up (as
@@ -793,7 +1205,7 @@ impl ListRow {
 /// other gestures leave it. A menu shown while the button is down takes
 /// over the press's grab, and GTK 4.14 then warns "Broken accounting of
 /// active state" for the menu when the button comes up.
-fn add_menu_click<W: IsA<gtk::Widget>>(widget: &W, data: fn(&W) -> Option<ItemData>) {
+pub fn add_menu_click<W: IsA<gtk::Widget>>(widget: &W, data: fn(&W) -> Option<ItemData>) {
     // Before the row's children see it: a name's link would open a menu of
     // its own.
     let click = gtk::GestureClick::builder()
@@ -1043,13 +1455,12 @@ fn register(row: &ListRow) {
             let layout = matches!(change, Change::Layout);
             let hearts = matches!(change, Change::Library(parts) if parts.favorites || parts.songs);
             if layout || hearts || matches!(change, Change::NowPlaying | Change::Playback | Change::Remote) {
-                let rows: Vec<ListRow> =
-                    ROWS.with(|r| r.borrow().iter().filter_map(|w| w.upgrade()).collect());
                 let playing = Playing::now();
-                for row in rows {
+                // One that nobody has seen yet finds it out by itself.
+                for row in all_rows().iter().filter(|row| row.imp().parts.borrow().is_some()) {
                     // Phones leave out the length and the links.
                     if layout {
-                        row.update();
+                        row.outdate();
                     } else if hearts {
                         if let Some(item) = row.item() {
                             rowhearts::ask(&item);
@@ -1063,200 +1474,8 @@ fn register(row: &ListRow) {
     }
 }
 
-glib::wrapper! {
-    /// A grid card: artwork, title and subtitle.
-    pub struct Card(ObjectSubclass<imp::Card>)
-        @extends gtk::Box, gtk::Widget,
-        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;
-}
-
-impl Card {
-    pub fn new(size: i32) -> Card {
-        let card: Card = glib::Object::builder()
-            .property("orientation", gtk::Orientation::Vertical)
-            .property("spacing", 6)
-            .build();
-        card.add_css_class("card-tile");
-        let imp = card.imp();
-        let art = Art::new(size, jf_tokens::artwork::RADIUS_GRID);
-        // Grid views size columns by the narrowest child: never so wide
-        // that two columns miss a 360 px window.
-        art.set_min_size((size * 7 / 8).min(crate::logic::layout::GRID_COVER_MIN));
-        art.add_css_class("grid-art");
-        // Hovering or focusing lifts the cover and shows a glass play button
-        // in its bottom start corner that plays the album or playlist, and
-        // More in its top end corner.
-        let shown = card.downgrade();
-        let play = buttons::row_icon(Circle::Bar, "play", move || {
-            let data = shown.upgrade().and_then(|card| card.data());
-            play_label(data.as_ref())
-        });
-        play.set_halign(gtk::Align::Start);
-        play.set_valign(gtk::Align::End);
-        play.add_css_class("prominent");
-        play.add_css_class("card-play");
-        play.add_css_class("veil");
-        play.connect_clicked(glib::clone!(
-            #[weak]
-            card,
-            move |_| {
-                if let Some(c) = card.data().as_ref().and_then(actions::collection_of) {
-                    actions::play(c, 0, false);
-                }
-            }
-        ));
-        let more = buttons::row_icon(Circle::Small, "more", || tr("More"));
-        more.set_halign(gtk::Align::End);
-        more.set_valign(gtk::Align::Start);
-        more.add_css_class("prominent");
-        more.add_css_class("card-more");
-        more.add_css_class("veil");
-        more.connect_clicked(glib::clone!(
-            #[weak]
-            card,
-            move |b| {
-                if let Some(data) = card.data() {
-                    actions::popup_menu(b, &data);
-                }
-            }
-        ));
-        let cover = gtk::Overlay::new();
-        cover.add_css_class("card-cover");
-        cover.set_child(Some(&art));
-        cover.add_overlay(&play);
-        cover.add_overlay(&more);
-        card.append(&cover);
-        *imp.art.borrow_mut() = Some(art);
-        *imp.play.borrow_mut() = Some(play);
-        *imp.more.borrow_mut() = Some(more);
-        for (label, class) in [(&imp.title, "card-title"), (&imp.subtitle, "card-subtitle")] {
-            label.set_xalign(0.0);
-            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            label.set_single_line_mode(true);
-            label.add_css_class(class);
-            from_the_start(label);
-            card.append(label);
-        }
-        add_menu_click(&card, Card::data);
-        card
-    }
-
-    pub fn data(&self) -> Option<ItemData> {
-        self.imp().item.borrow().as_ref().and_then(|(i, _)| i.data())
-    }
-
-    /// What it shows, whichever card shows it (`ItemData::key`).
-    pub fn key(&self) -> Option<String> {
-        self.imp().item.borrow().as_ref()?.0.with(|d| d?.key())
-    }
-
-    pub fn mover(&self) -> Mover {
-        self.imp().mover.clone()
-    }
-
-    /// Its cover.
-    pub fn art(&self) -> Option<Art> {
-        self.imp().art.borrow().clone()
-    }
-
-    /// Makes a card outside a grid view open its item when clicked or when
-    /// Enter or Space is pressed on it (it takes the keyboard focus). Its
-    /// play button keeps its own click.
-    pub fn set_open(&self, open: impl Fn(&ItemData) + 'static) {
-        self.set_focusable(true);
-        self.add_css_class("card-button");
-        self.set_cursor_from_name(Some("pointer"));
-        let open = Rc::new(open);
-        let click = gtk::GestureClick::builder().button(1).build();
-        let o = open.clone();
-        click.connect_released(glib::clone!(
-            #[weak(rename_to = card)]
-            self,
-            move |g, _, x, y| {
-                if card.contains(x, y)
-                    && let Some(d) = card.data()
-                {
-                    g.set_state(gtk::EventSequenceState::Claimed);
-                    // Going back focuses the card that opened the page
-                    // (PRI-06).
-                    card.grab_focus();
-                    o(&d);
-                }
-            }
-        ));
-        self.add_controller(click);
-        let keys = gtk::EventControllerKey::new();
-        keys.connect_key_pressed(glib::clone!(
-            #[weak(rename_to = card)]
-            self,
-            #[upgrade_or]
-            glib::Propagation::Proceed,
-            move |_, key, _, _| match key {
-                gtk::gdk::Key::Return | gtk::gdk::Key::KP_Enter | gtk::gdk::Key::space => {
-                    if let Some(d) = card.data() {
-                        open(&d);
-                    }
-                    glib::Propagation::Stop
-                }
-                _ => glib::Propagation::Proceed,
-            }
-        ));
-        self.add_controller(keys);
-    }
-
-    pub fn bind(&self, item: &Item) {
-        self.unbind();
-        let id = item.connect_changed(glib::clone!(
-            #[weak(rename_to = card)]
-            self,
-            move |_| card.update()
-        ));
-        *self.imp().item.borrow_mut() = Some((item.clone(), id));
-        self.update();
-    }
-
-    pub fn unbind(&self) {
-        if let Some((item, id)) = self.imp().item.borrow_mut().take() {
-            item.disconnect(id);
-        }
-    }
-
-    fn update(&self) {
-        let imp = self.imp();
-        let data = self.data();
-        let d = data.as_ref();
-        imp.title.set_label(d.map_or("", |d| d.title.as_str()));
-        imp.subtitle.set_label(d.map_or("", |d| d.subtitle.as_str()));
-        if let Some(art) = imp.art.borrow().as_ref() {
-            art.set_art(d.and_then(|d| d.art.clone()));
-        }
-        if let Some(play) = imp.play.borrow().as_ref() {
-            let playable = d
-                .is_some_and(|d| card_plays(item_kind(d), d.playable) && actions::collection_of(d).is_some());
-            play.set_visible(playable);
-            play.update_property(&[gtk::accessible::Property::Label(&play_label(d))]);
-        }
-        if let Some(more) = imp.more.borrow().as_ref() {
-            let label = trf(
-                "More for {title}",
-                &[("title", d.map_or("", |d| d.title.as_str()))],
-            );
-            more.update_property(&[gtk::accessible::Property::Label(&label)]);
-        }
-        if let Some(d) = d {
-            let name = format::dot_join([Some(d.title.as_str()), Some(d.subtitle.as_str())]);
-            self.update_property(&[gtk::accessible::Property::Label(&name)]);
-            rowmoves::filled();
-        }
-    }
-}
-
-/// "Play {title}", for a cover's play button.
-fn play_label(data: Option<&ItemData>) -> String {
-    trf(
-        "Play {title}",
-        &[("title", data.map_or("", |d| d.title.as_str()))],
-    )
+fn all_rows() -> Vec<ListRow> {
+    ROWS.with(|rows| rows.borrow().iter().filter_map(|row| row.upgrade()).collect())
 }
 
 /// A factory of list rows in `style`.
@@ -1290,37 +1509,6 @@ pub fn row_factory(style: RowStyle, on_remove: Option<Handler>) -> gtk::SignalLi
         };
         if let Some(row) = li.child().and_downcast::<ListRow>() {
             row.unbind();
-        }
-    });
-    factory
-}
-
-/// A factory of grid cards with artwork of natural `size`.
-pub fn card_factory(size: i32) -> gtk::SignalListItemFactory {
-    let factory = gtk::SignalListItemFactory::new();
-    factory.connect_setup(move |_, obj| {
-        let Some(li) = obj.downcast_ref::<gtk::ListItem>() else {
-            return;
-        };
-        li.set_child(Some(&Card::new(size)));
-    });
-    factory.connect_bind(|_, obj| {
-        let Some(li) = obj.downcast_ref::<gtk::ListItem>() else {
-            return;
-        };
-        if let (Some(card), Some(item)) = (
-            li.child().and_downcast::<Card>(),
-            li.item().and_downcast::<Item>(),
-        ) {
-            card.bind(&item);
-        }
-    });
-    factory.connect_unbind(|_, obj| {
-        let Some(li) = obj.downcast_ref::<gtk::ListItem>() else {
-            return;
-        };
-        if let Some(card) = li.child().and_downcast::<Card>() {
-            card.unbind();
         }
     });
     factory
