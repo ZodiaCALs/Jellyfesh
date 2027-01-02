@@ -10,7 +10,7 @@ import XCTest
 final class CoverFlightTests: XCTestCase {
     @MainActor
     @Observable
-    private final class Scene {
+    fileprivate final class Scene {
         /// The player's other shape, which the window's layout begins with before it knows its width.
         var capsule = true
     }
