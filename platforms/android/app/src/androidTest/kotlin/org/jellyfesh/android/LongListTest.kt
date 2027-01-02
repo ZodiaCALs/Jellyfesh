@@ -1,21 +1,15 @@
 package org.jellyfesh.android
 
 import android.content.Intent
-import android.os.Handler
-import android.os.HandlerThread
 import android.os.SystemClock
-import android.util.Log
-import android.view.FrameMetrics
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.Window
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.Collections
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.nav.LibrarySection
 import org.jellyfesh.logic.nav.NavState
@@ -53,28 +47,13 @@ class LongListTest {
         val (width, height) = window.decorView.let { it.width.toFloat() to it.height.toFloat() }
         // The first flings warm the code up, and are not counted.
         repeat(6) { fling(width, height, up = false) }
-        said("down", measured(window) { repeat(12) { fling(width, height, up = false) } })
-        val back = measured(window) { repeat(12) { fling(width, height, up = true) } }
+        said("down", frames(window) { repeat(12) { fling(width, height, up = false) } })
+        val back = frames(window) { repeat(12) { fling(width, height, up = true) } }
         said("back up", back)
         assertTrue("the list moved: ${back.size} frames", back.size > 200)
         assertEquals(SONGS.toLong(), graph.client?.stats()?.tracks)
         instrumentation.runOnMainSync { activity.finish() }
         graph.send(Command.RemoveRoot(music.path))
-    }
-
-    /** What the main thread took for each frame while [run] went on, in ms: what was asked of it, composing, laying out and drawing. */
-    private fun measured(window: Window, run: () -> Unit): List<Float> {
-        val frames = Collections.synchronizedList(ArrayList<Float>())
-        val thread = HandlerThread("frames").apply { start() }
-        val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
-            val parts = intArrayOf(FrameMetrics.INPUT_HANDLING_DURATION, FrameMetrics.ANIMATION_DURATION, FrameMetrics.LAYOUT_MEASURE_DURATION, FrameMetrics.DRAW_DURATION)
-            frames += parts.sumOf { metrics.getMetric(it) } / 1e6f
-        }
-        instrumentation.runOnMainSync { window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
-        run()
-        instrumentation.runOnMainSync { window.removeOnFrameMetricsAvailableListener(listener) }
-        thread.quitSafely()
-        return frames.toList()
     }
 
     private fun said(what: String, frames: List<Float>) {
@@ -122,18 +101,6 @@ class LongListTest {
             put("data".toByteArray()).putInt(data).put(ByteArray(data))
             put("LIST".toByteArray()).putInt(tags.size).put(tags)
         }.array()
-    }
-
-    private fun await(what: String, seconds: Int = 60, done: () -> Boolean) {
-        val end = System.nanoTime() + seconds * 1_000_000_000L
-        while (!done()) {
-            if (System.nanoTime() > end) throw AssertionError("not in $seconds s: $what")
-            Thread.sleep(100)
-        }
-    }
-
-    private fun say(line: String) {
-        Log.i("JfDevice", line)
     }
 
     private companion object {

@@ -50,6 +50,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowChoreographer
 
 /**
  * Screenshots for CI (docs/testing.md, "Screenshots"): the whole app (AppRoot) drawn by Robolectric's
@@ -86,6 +87,7 @@ class ScreenshotTest {
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
         val graph = AppGraph(app)
         val sample = SampleLibrary(File(app.cacheDir, "sample-media"), graph::nowNs)
+        val first = File(app.cacheDir, "first.png")
 
         val library = Screen.Library()
         val album = Screen.Album(1, SampleLibrary.ALBUMS[0].title)
@@ -160,6 +162,10 @@ class ScreenshotTest {
             )
         }
         val options = RoborazziOptions(taskType = RoborazziTaskType.Record)
+        // Frames come as the time passes here. Else each one is there as soon as it is asked for, and a page where something
+        // goes on for ever (the bars of the song that plays) never lets go of the looper.
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(FRAME_MS))
         val watch = Watch(Thread.currentThread())
         var taken = 0
         for (shot in shots) {
@@ -184,6 +190,10 @@ class ScreenshotTest {
                     sample.say(it)
                     settle()
                 }
+                // Nothing is drawn here but for a picture, and a list lays out its rows when it is drawn: the first one lets
+                // them come, with their covers and their bars.
+                captureScreenRoboImage(first, options)
+                settle()
                 captureScreenRoboImage(File(out, "${shot.name}-sample-data.png"), options)
                 controller.pause().stop().destroy()
                 taken++
@@ -248,9 +258,9 @@ class ScreenshotTest {
     /** Lets pictures decode off the main thread, and frames, animations and their results run on it. */
     private fun settle() {
         val looper = shadowOf(Looper.getMainLooper())
-        repeat(30) {
+        repeat(15) {
             Thread.sleep(40)
-            looper.idleFor(Duration.ofMillis(100))
+            repeat(6) { looper.idleFor(Duration.ofMillis(FRAME_MS)) }
         }
     }
 
@@ -285,6 +295,7 @@ class ScreenshotTest {
 
     companion object {
         const val FOLDER_PROPERTY = "jellyfesh.screenshots"
+        private const val FRAME_MS = 17L
         private const val PHONE = "w411dp-h891dp-port"
         private const val WIDE = "w1280dp-h800dp-land"
         private const val TABLET = "w800dp-h1280dp-port"

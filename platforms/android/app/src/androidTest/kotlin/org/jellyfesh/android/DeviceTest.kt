@@ -3,7 +3,6 @@ package org.jellyfesh.android
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
-import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.net.InetAddress
@@ -110,18 +109,5 @@ class DeviceTest {
             }
         }
         say("  https by Android's own client: ${answer.getOrNull() ?: answer.exceptionOrNull()}")
-    }
-
-    private fun await(what: String, seconds: Int = 60, done: () -> Boolean) {
-        val end = System.nanoTime() + seconds * 1_000_000_000L
-        while (!done()) {
-            if (System.nanoTime() > end) throw AssertionError("not in $seconds s: $what")
-            Thread.sleep(50)
-        }
-    }
-
-    /** A line for the log that scripts/device-test.sh prints. */
-    private fun say(line: String) {
-        Log.i("JfDevice", line)
     }
 }

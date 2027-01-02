@@ -358,6 +358,8 @@ private fun MainUi(graph: AppGraph, state: CoreState, overlays: Overlays) {
                                     LocalChromePadding provides PaddingValues(bottom = foot),
                                     LocalWindowWidthDp provides windowWidth,
                                     LocalPlacesAt provides places,
+                                    // The bars of the song that plays stand still where nobody sees them.
+                                    LocalPlaybackRunning provides (LocalPlaybackRunning.current && showsPlayer),
                                     LocalRowWidthDp provides windowWidth - (if (wideLayout) pageInset(windowWidth).value * 2 else 0f) - when (places) {
                                         PlacesAt.Sidebar -> SidebarWidth.value
                                         PlacesAt.Rail -> RailWidth.value

@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -55,22 +56,27 @@ internal class MarkState(private val scope: CoroutineScope) {
     /** Counts what was laid out, which the drawing follows. */
     private var laid by mutableIntStateOf(0)
 
+    // These two are told while the choices are being placed, and read nothing for that: a count that is read there would
+    // have them placed again for its own change, in every frame and for good.
+
     /** What the mark is drawn in. */
     fun track(at: LayoutCoordinates) {
         track = at
-        laid++
+        Snapshot.withoutReadObservation { laid++ }
     }
 
     /** The choice [key] is the one, and is here. */
     fun placed(key: Any?, at: LayoutCoordinates) {
-        if (chosen != null && this.key != key && !last.isEmpty) {
-            from = last
-            way.set(0f)
-            way.go(scope, 1f, pace)
+        Snapshot.withoutReadObservation {
+            if (chosen != null && this.key != key && !last.isEmpty) {
+                from = last
+                way.set(0f)
+                way.go(scope, 1f, pace)
+            }
+            laid++
         }
         this.key = key
         chosen = at
-        laid++
     }
 
     /** None of the choices is the one: the next that is has its mark at once. */
