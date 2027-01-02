@@ -13,7 +13,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Jellyfesh.App.Controls"
     xmlns:shell="using:Jellyfesh.App.Shell"
-    xmlns:th="using:Jellyfesh.App.Theming"
     xmlns:vm="using:Jellyfesh.ViewModels">
 
     <ContentDialog.Resources>
@@ -26,10 +25,10 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <controls:StrokeIcon VerticalAlignment="Center" Data="{StaticResource IconPlugin}" Foreground="{ThemeResource JfInk70}" Size="24" Visibility="{x:Bind shell:Bind.Collapsed(HasIcon), Mode=OneWay}" />
-                <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.DecodeSize="64" controls:Artwork.Uri="{x:Bind IconUri, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon), Mode=OneWay}" />
+                <Image Width="32" Height="32" VerticalAlignment="Center" controls:Artwork.Side="32" controls:Artwork.Uri="{x:Bind IconUri, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind shell:Bind.Visible(HasIcon), Mode=OneWay}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock FontSize="15" FontWeight="SemiBold" Style="{StaticResource JfBodyText}" Text="{x:Bind Name, Mode=OneWay}" />
-                    <TextBlock FontSize="13" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind BadgeLabel, Mode=OneWay}" />
+                    <TextBlock FontSize="{ThemeResource JfType15}" FontWeight="SemiBold" Style="{StaticResource JfBodyText}" Text="{x:Bind Name, Mode=OneWay}" />
+                    <TextBlock FontSize="{ThemeResource JfType13}" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind BadgeLabel, Mode=OneWay}" />
                 </StackPanel>
                 <ToggleSwitch Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="{x:Bind Name, Mode=OneWay}" IsEnabled="{x:Bind CanSwitch, Mode=OneWay}" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
             </Grid>
@@ -39,7 +38,7 @@
         <Style x:Key="GuideCard" TargetType="Border">
             <Setter Property="Padding" Value="16,8" />
             <Setter Property="Background" Value="{ThemeResource JfFill}" />
-            <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Lg, Kind=Corner}" />
+            <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusLg}" />
         </Style>
     </ContentDialog.Resources>
 
@@ -49,7 +48,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource JfInk70}" Text="{x:Bind Guide.Title}" />
+        <TextBlock HorizontalAlignment="Center" FontSize="{ThemeResource JfType13}" FontWeight="SemiBold" Foreground="{ThemeResource JfInk70}" Text="{x:Bind Guide.Title}" />
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollMode="Disabled" IsTabStop="False" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="PagePanel" Padding="0,16,0,16" Spacing="8">
@@ -60,7 +59,7 @@
                     x:Name="PageTitle"
                     HorizontalAlignment="Center"
                     AutomationProperties.HeadingLevel="Level1"
-                    FontSize="22"
+                    FontSize="{ThemeResource JfType22}"
                     FontWeight="Bold"
                     Foreground="{ThemeResource JfInk90}"
                     Text="{x:Bind Guide.PageTitle, Mode=OneWay}"
@@ -111,7 +110,7 @@
                                     Click="OnPresetClick"
                                     Content="{x:Bind}"
                                     ContentTemplate="{StaticResource SourcePresetContent}"
-                                    CornerRadius="{th:Token Key=Radius.Md, Kind=Corner}"
+                                    CornerRadius="{ThemeResource JfRadiusMd}"
                                     Style="{StaticResource JfBareButtonStyle}"
                                     Tag="{x:Bind}" />
                             </DataTemplate>

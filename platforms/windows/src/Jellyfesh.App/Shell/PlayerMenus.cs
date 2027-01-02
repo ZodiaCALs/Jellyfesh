@@ -28,7 +28,7 @@ internal static class PlayerMenus
             return;
         }
 
-        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.Top };
+        var menu = Grow.From(new MenuFlyout { Placement = FlyoutPlacementMode.Top });
         if (quality.FormatLine is { } line)
         {
             menu.Items.Add(new MenuFlyoutItem { Text = line, IsEnabled = false });
@@ -66,7 +66,7 @@ internal static class PlayerMenus
     /// <summary>Opens the output devices or, in a remote session, Devices above <paramref name="target"/>.</summary>
     public static void ShowDevices(FrameworkElement target, PlayerViewModel player, ShellServices s)
     {
-        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.TopEdgeAlignedRight };
+        var menu = Grow.From(new MenuFlyout { Placement = FlyoutPlacementMode.TopEdgeAlignedRight });
         if (player.IsRemote)
         {
             FillRemote(menu, player, s.L);
@@ -106,7 +106,7 @@ internal static class PlayerMenus
     /// </summary>
     public static void ShowMore(FrameworkElement target, PlayerViewModel player, ShellServices s, Action? openMiniPlayer = null)
     {
-        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.TopEdgeAlignedRight };
+        var menu = Grow.From(new MenuFlyout { Placement = FlyoutPlacementMode.TopEdgeAlignedRight });
         if (player.HasPages)
         {
             var album = new MenuFlyoutItem { Text = s.L.Get("Menu_GoToAlbum"), IsEnabled = player.HasAlbumPage };
@@ -232,7 +232,7 @@ internal static class PlayerMenus
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         panel.Children.Add(mute);
         panel.Children.Add(slider);
-        var flyout = new Flyout { Content = panel, Placement = FlyoutPlacementMode.Top };
+        var flyout = Grow.From(new Flyout { Content = panel, Placement = FlyoutPlacementMode.Top });
 
         void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {

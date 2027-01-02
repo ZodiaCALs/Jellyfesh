@@ -17,6 +17,8 @@ public static class FontChoices
     /// <summary>The longest family name a font setting keeps (jf_plugin_model::MAX_FONT_NAME).</summary>
     public const int MaxNameLength = 128;
 
+    private static readonly string[] Signs = ["Webdings", "Wingdings", "Marlett", "MDL2 Assets", "Fluent Icons", "Bookshelf Symbol", "MS Outlook", "MS Reference Specialty", "MT Extra"];
+
     /// <summary>
     /// The families to offer: each once (the first spelling kept), without empty or too long names,
     /// vertical ones ("@…") or the presets' values, sorted, and filtered by <paramref name="query"/>
@@ -82,6 +84,13 @@ public static class FontChoices
 
         var clean = family.Replace(",", " ", StringComparison.Ordinal).Replace("#", " ", StringComparison.Ordinal).Trim();
         return clean.Length is > 0 and <= MaxNameLength ? clean : null;
+    }
+
+    /// <summary>A font of signs and pictures: a name written in it cannot be read.</summary>
+    public static bool HasOnlySymbols(string family)
+    {
+        ArgumentNullException.ThrowIfNull(family);
+        return family.Equals("Symbol", StringComparison.OrdinalIgnoreCase) || Signs.Any(s => family.Contains(s, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Text compared without case or accents.</summary>

@@ -6,6 +6,7 @@ using Jellyfesh.App.Platform;
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
 using Jellyfesh.Appearance;
+using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 using Jellyfesh.Interop;
 using Jellyfesh.Services;
@@ -14,6 +15,7 @@ using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
@@ -49,6 +51,12 @@ public sealed partial class SettingsPage : JfPage
     private readonly Dictionary<SettingsSection, SidebarItem> _sections = [];
     private bool _syncing;
 
+    /// <summary>How far the strip of sections fades at an end, and the settings under it.</summary>
+    private const double EdgeRoom = 40;
+    private const double TopRoom = 20;
+    private EdgeFade? _sectionEdges;
+    private EdgeFade? _topEdge;
+
     /// <summary>The section shown: looks tried in it and not kept go when another is chosen (ADR-0046).</summary>
     private SettingsSection _shown = SettingsSection.Appearance;
 
@@ -60,10 +68,19 @@ public sealed partial class SettingsPage : JfPage
         ViewModel.PropertyChanged += OnViewModelChanged;
         Mini.PropertyChanged += OnMiniChanged;
         ViewModel.Trial.PropertyChanged += OnTrialChanged;
+        ViewModel.Proxy.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ProxyViewModel.ModeIndex))
+            {
+                SyncChoices();
+            }
+        };
         ViewModel.Player.PropertyChanged += OnPlayerChanged;
         ViewModel.SignInRequested += OnSignInRequested;
         ViewModel.ExtensionsRequested += () => ShowSection(SettingsSection.Extensions); // Customize…
         ViewModel.OpeningRequested += AppHost.Window.PlayOpening;
+        LyricsWeightRow.Model = LyricsColourRow.Model = LyricsFonts.Model = ViewModel.LyricsLook;
+        LyricsColourRow.OwnAsked += OnLyricsColourAsked;
         BuildSections();
         ShowSection(SettingsSection.Appearance);
         Loaded += (_, _) =>
@@ -73,6 +90,7 @@ public sealed partial class SettingsPage : JfPage
             OnThemeChanged();
             SyncChoices();
             ViewModel.SystemSolidGlass = AppHost.Window.SystemSolidGlass;
+            ViewModel.SystemStandsStill = AppHost.App.SystemStandsStill;
         };
         Unloaded += (_, _) => AppHost.App.ThemeChanged -= OnThemeChanged;
         LicencesButton.Visibility = Bind.Visible(File.Exists(NoticesPath) || Links is not null);
@@ -202,6 +220,9 @@ public sealed partial class SettingsPage : JfPage
     {
         if (section != _shown)
         {
+            // It comes from the side its tab is on, and the one left goes the other way.
+            var further = section > _shown;
+            Motion.Swap(Panel(_shown), Movement.SectionLeaves(Motion.Moving, further), Panel(section), Movement.SectionComes(Motion.Moving, further));
             ViewModel.Leave();
             _shown = section;
         }
@@ -209,16 +230,63 @@ public sealed partial class SettingsPage : JfPage
         foreach (var (each, item) in _sections)
         {
             item.IsChecked = each == section;
+            Panel(each).Visibility = Bind.Visible(each == section);
         }
 
-        AppearancePanel.Visibility = Bind.Visible(section == SettingsSection.Appearance);
-        PlaybackPanel.Visibility = Bind.Visible(section == SettingsSection.Playback);
-        LibraryPanel.Visibility = Bind.Visible(section == SettingsSection.Library);
-        DownloadsPanel.Visibility = Bind.Visible(section == SettingsSection.Downloads);
-        SourcesPanel.Visibility = Bind.Visible(section == SettingsSection.Sources);
-        ExtensionsPanel.Visibility = Bind.Visible(section == SettingsSection.Extensions);
-        AboutPanel.Visibility = Bind.Visible(section == SettingsSection.About);
+        _sections[section].StartBringIntoView(); // in a strip that scrolls
+
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
+    }
+
+    private FrameworkElement Panel(SettingsSection section) => section switch
+    {
+        SettingsSection.Playback => PlaybackPanel,
+        SettingsSection.Library => LibraryPanel,
+        SettingsSection.Downloads => DownloadsPanel,
+        SettingsSection.Sources => SourcesPanel,
+        SettingsSection.Extensions => ExtensionsPanel,
+        SettingsSection.About => AboutPanel,
+        _ => AppearancePanel,
+    };
+
+    /// <summary>Appearance with its Language in sight: where Restart Now was pressed.</summary>
+    public void ShowLanguage()
+    {
+        ShowSection(SettingsSection.Appearance);
+        if (IsLoaded)
+        {
+            Bring();
+        }
+        else
+        {
+            Loaded += OnceLoaded;
+        }
+
+        void OnceLoaded(object sender, RoutedEventArgs e)
+        {
+            Loaded -= OnceLoaded;
+            Bring();
+        }
+
+        void Bring() => DispatcherQueue.TryEnqueue(
+            Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+            () => LanguageGroup.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false }));
+    }
+
+    /// <summary>The smoke test asks whether the Language group is in sight, and its row with Restart Now.</summary>
+    internal bool LanguageShownForSmokeTest => IsInSight(LanguageGroup);
+
+    internal bool RestartShownForSmokeTest => IsInSight(RestartRow);
+
+    private bool IsInSight(FrameworkElement part)
+    {
+        if (!part.IsLoaded || part.ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        var top = part.TransformToVisual(Scroller).TransformPoint(default).Y;
+        return top >= 0 && top + part.ActualHeight <= Scroller.ActualHeight;
     }
 
     /// <summary>A group of the section shown at the top, for the smoke test's pictures.</summary>
@@ -233,7 +301,39 @@ public sealed partial class SettingsPage : JfPage
     }
 
     /// <summary>The pills fill the track as wide as the reading measure, and scroll sideways when they do not fit.</summary>
-    private void OnSectionScrollerSizeChanged(object sender, SizeChangedEventArgs e) => SectionTrack.MinWidth = e.NewSize.Width;
+    private void OnSectionScrollerSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        SectionTrack.MinWidth = e.NewSize.Width;
+        FadeSections();
+    }
+
+    private void OnSectionsSizeChanged(object sender, SizeChangedEventArgs e) => FadeSections();
+
+    private void OnSectionsScrolled(object? sender, ScrollViewerViewChangedEventArgs e) => FadeSections();
+
+    /// <summary>The strip fades at the end beyond which more sections stand, and only there.</summary>
+    private void FadeSections()
+    {
+        var (from, to) = (SectionScroller.HorizontalOffset, SectionScroller.ScrollableWidth);
+        if (to > 0.5)
+        {
+            _sectionEdges ??= EdgeFade.TryCreate(SectionEdges, AppHost.Window.Ground, sideways: true);
+        }
+
+        _sectionEdges?.Update(new EdgeBand(0, from > 0.5 ? EdgeRoom : 0), new EdgeBand(0, from < to - 0.5 ? EdgeRoom : 0));
+    }
+
+    /// <summary>The settings go out under the strip as a page goes out under the title bar.</summary>
+    private void OnScrolled(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        var scrolled = Scroller.VerticalOffset > 0.5;
+        if (scrolled)
+        {
+            _topEdge ??= EdgeFade.TryCreate(TopEdge, AppHost.Window.Ground);
+        }
+
+        _topEdge?.Update(new EdgeBand(0, scrolled ? TopRoom : 0), default);
+    }
 
     // ---- choices that have no two-way binding of their own (typed selections) ----
 
@@ -253,9 +353,6 @@ public sealed partial class SettingsPage : JfPage
             SystemMode.IsChecked = ViewModel.AppearanceIndex == 0;
             LightMode.IsChecked = ViewModel.AppearanceIndex == 1;
             DarkMode.IsChecked = ViewModel.AppearanceIndex == 2;
-            LyricsSmall.IsChecked = ViewModel.LyricsSizeIndex == 0;
-            LyricsMedium.IsChecked = ViewModel.LyricsSizeIndex == 1;
-            LyricsLarge.IsChecked = ViewModel.LyricsSizeIndex == 2;
             LyricsStart.IsChecked = ViewModel.LyricsAlignIndex == 0;
             LyricsCentre.IsChecked = ViewModel.LyricsAlignIndex == 1;
             NavigationSidebar.IsChecked = ViewModel.Navigation == Core.Navigation.Sidebar;
@@ -283,6 +380,12 @@ public sealed partial class SettingsPage : JfPage
             GainOff.IsChecked = ViewModel.ReplayGainIndex == 0;
             GainTrack.IsChecked = ViewModel.ReplayGainIndex == 1;
             GainAlbum.IsChecked = ViewModel.ReplayGainIndex == 2;
+            AnimationsLively.IsChecked = ViewModel.Animations == global::Jellyfesh.Core.Animations.Lively;
+            AnimationsCalm.IsChecked = ViewModel.Animations == global::Jellyfesh.Core.Animations.Calm;
+            AnimationsOff.IsChecked = ViewModel.Animations == global::Jellyfesh.Core.Animations.Off;
+            ProxySystem.IsChecked = ViewModel.Proxy.ModeIndex == 0;
+            ProxyNone.IsChecked = ViewModel.Proxy.ModeIndex == 1;
+            ProxyCustom.IsChecked = ViewModel.Proxy.ModeIndex == 2;
             foreach (var child in SwatchPanel.Children)
             {
                 if (child is RadioButton { Tag: AccentSwatch swatch } button)
@@ -304,11 +407,12 @@ public sealed partial class SettingsPage : JfPage
     {
         if (e.PropertyName is nameof(SettingsViewModel.StyleIndex) or nameof(SettingsViewModel.SelectedIcon)
             or nameof(SettingsViewModel.AppearanceIndex) or nameof(SettingsViewModel.SwatchIndex)
-            or nameof(SettingsViewModel.LyricsSizeIndex) or nameof(SettingsViewModel.LyricsAlignIndex)
+            or nameof(SettingsViewModel.LyricsAlignIndex)
             or nameof(SettingsViewModel.SelectedPreset) or nameof(SettingsViewModel.PanelMaterial)
             or nameof(SettingsViewModel.RadioExplore) or nameof(SettingsViewModel.ReplayGainIndex)
             or nameof(SettingsViewModel.FluidMotionIndex) or nameof(SettingsViewModel.GlassStyleIndex)
-            or nameof(SettingsViewModel.Navigation) or nameof(SettingsViewModel.HomeLayout))
+            or nameof(SettingsViewModel.Navigation) or nameof(SettingsViewModel.HomeLayout)
+            or nameof(SettingsViewModel.Animations))
         {
             SyncChoices();
         }
@@ -341,7 +445,7 @@ public sealed partial class SettingsPage : JfPage
             return;
         }
 
-        var menu = new MenuFlyout();
+        var menu = Grow.From(new MenuFlyout());
         foreach (var action in plugin.AddAccountActions)
         {
             menu.Items.Add(new MenuFlyoutItem { Text = action.Title, Command = action.Command });
@@ -480,19 +584,70 @@ public sealed partial class SettingsPage : JfPage
         }
     }
 
-    private void OnLyricsSizeChecked(object sender, RoutedEventArgs e)
+    /// <summary>The lyrics' fonts open at the one in use (ADR-0059).</summary>
+    private void OnLyricsFontsOpened(object? sender, object e) => LyricsFonts.Open();
+
+    /// <summary>A colour of one's own for the lyrics: the picker opens at its swatch, and each colour it goes over is tried.</summary>
+    private void OnLyricsColourAsked(object? sender, FrameworkElement swatch)
     {
-        if (!_syncing)
-        {
-            ViewModel.LyricsSizeIndex = ReferenceEquals(sender, LyricsSmall) ? 0 : ReferenceEquals(sender, LyricsLarge) ? 2 : 1;
-        }
+        var picker = new ColorPicker { Color = LyricsColours.Colour(ViewModel.LyricsLook.OwnColour), IsAlphaEnabled = false, IsMoreButtonVisible = false };
+        picker.ColorChanged += (_, args) => ViewModel.LyricsLook.ChooseOwnColour(LyricsColours.Rgb(args.NewColor));
+        Grow.From(new Flyout { Content = picker }).ShowAt(swatch);
     }
+
+    /// <summary>A double click on the Lyrics Size gives the size it comes with.</summary>
+    private void OnLyricsSizeDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => ViewModel.LyricsPercent = 100;
 
     private void OnLyricsAlignChecked(object sender, RoutedEventArgs e)
     {
         if (!_syncing)
         {
             ViewModel.LyricsAlignIndex = ReferenceEquals(sender, LyricsCentre) ? 1 : 0;
+        }
+    }
+
+    private void OnAnimationsChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.Animations = ReferenceEquals(sender, AnimationsOff) ? global::Jellyfesh.Core.Animations.Off
+                : ReferenceEquals(sender, AnimationsCalm) ? global::Jellyfesh.Core.Animations.Calm
+                : global::Jellyfesh.Core.Animations.Lively;
+        }
+    }
+
+    // ---- Sources › Proxy ----
+
+    private void OnProxyModeChecked(object sender, RoutedEventArgs e)
+    {
+        if (!_syncing)
+        {
+            ViewModel.Proxy.ModeIndex = ReferenceEquals(sender, ProxyCustom) ? 2 : ReferenceEquals(sender, ProxyNone) ? 1 : 0;
+        }
+    }
+
+    /// <summary>What a field has goes to the core when the person leaves it or presses Enter, not with each key.</summary>
+    private void OnProxyLostFocus(object sender, RoutedEventArgs e) => ViewModel.Proxy.CommitCommand.Execute(null);
+
+    private void OnProxyKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            ViewModel.Proxy.CommitCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>The field shows a kept password as dots that are no text of its own: Backspace or Delete takes them away, and the password with them.</summary>
+    private void OnProxyPasswordKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key is Windows.System.VirtualKey.Back or Windows.System.VirtualKey.Delete && sender is PasswordBox { Password.Length: 0 })
+        {
+            ViewModel.Proxy.ForgetPasswordCommand.Execute(null);
+        }
+        else
+        {
+            OnProxyKeyDown(sender, e);
         }
     }
 
@@ -512,7 +667,7 @@ public sealed partial class SettingsPage : JfPage
             {
                 Tag = swatch,
                 GroupName = "AccentSwatch",
-                Style = (Style)Resources["SwatchStyle"],
+                Style = (Style)Application.Current.Resources["JfSwatchStyle"],
                 IsChecked = swatch.Index == ViewModel.SwatchIndex,
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, swatch.Name);

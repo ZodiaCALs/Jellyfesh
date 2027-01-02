@@ -71,8 +71,212 @@
   <data name="Accent_Violet" xml:space="preserve">
     <value>紫罗兰色</value>
   </data>
+  <data name="Account_AddCode" xml:space="preserve">
+    <value>添加激活码…</value>
+  </data>
+  <data name="Account_ChangePasswordAction" xml:space="preserve">
+    <value>更改密码</value>
+  </data>
+  <data name="Account_ChangePasswordLabel" xml:space="preserve">
+    <value>更改密码…</value>
+  </data>
+  <data name="Account_Checking" xml:space="preserve">
+    <value>正在检查你的账号…</value>
+  </data>
+  <data name="Account_CodeInstead" xml:space="preserve">
+    <value>改为输入激活码…</value>
+  </data>
+  <data name="Account_CodeJoins" xml:space="preserve">
+    <value>你的 Jellyfesh Pro 激活码此后归此账号所有。已在使用它的设备照常使用。</value>
+  </data>
+  <data name="Account_CodeOptional" xml:space="preserve">
+    <value>激活码（可选）</value>
+  </data>
+  <data name="Account_CodeOptionalNote" xml:space="preserve">
+    <value>没有激活码时，Pro 会在卖家为你的账号开通后开启。</value>
+  </data>
+  <data name="Account_CurrentPassword" xml:space="preserve">
+    <value>当前密码</value>
+  </data>
+  <data name="Account_DeleteAction" xml:space="preserve">
+    <value>删除账号</value>
+  </data>
+  <data name="Account_DeleteBody" xml:space="preserve">
+    <value>它的名称、设备和历史记录会从 Jellyfesh Pro 服务器上删除，Pro 也随之结束。此操作无法撤销。</value>
+  </data>
+  <data name="Account_DeleteLabel" xml:space="preserve">
+    <value>删除账号…</value>
+  </data>
+  <data name="Account_DeleteTitle" xml:space="preserve">
+    <value>要删除账号“{0}”吗？</value>
+  </data>
+  <data name="Account_DeviceUse" xml:space="preserve">
+    <value>Jellyfesh {0} · 上次使用：{1}</value>
+  </data>
+  <data name="Account_Devices" xml:space="preserve">
+    <value>设备（{0}/{1}）</value>
+  </data>
+  <data name="Account_DevicesAny" xml:space="preserve">
+    <value>设备</value>
+  </data>
+  <data name="Account_Ended" xml:space="preserve">
+    <value>已登录为 {0}。此账号的 Pro 已于 {1} 结束。</value>
+  </data>
+  <data name="Account_ErrorBlocked" xml:space="preserve">
+    <value>此账号现在无法登录。请询问卖家。</value>
+  </data>
+  <data name="Account_ErrorClosed" xml:space="preserve">
+    <value>新账号由卖家创建。请向卖家索取。</value>
+  </data>
+  <data name="Account_ErrorCodeInvalid" xml:space="preserve">
+    <value>此激活码不能用于账号。请检查激活码，或询问卖家。</value>
+  </data>
+  <data name="Account_ErrorCodeNeeded" xml:space="preserve">
+    <value>要创建账号，请输入你的 Jellyfesh Pro 激活码。</value>
+  </data>
+  <data name="Account_ErrorFull" xml:space="preserve">
+    <value>目前无法创建新账号。请稍后再试，或输入激活码。</value>
+  </data>
+  <data name="Account_ErrorInvalid" xml:space="preserve">
+    <value>无法登录：无法验证服务器的响应。请更新 Jellyfesh，然后再试一次。</value>
+  </data>
+  <data name="Account_ErrorName" xml:space="preserve">
+    <value>不能使用这个名称。请使用 3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。</value>
+  </data>
+  <data name="Account_ErrorNoServer" xml:space="preserve">
+    <value>账号功能尚未设置。请改为输入激活码。</value>
+  </data>
+  <data name="Account_ErrorOffline" xml:space="preserve">
+    <value>无法登录：请连接互联网后再试。</value>
+  </data>
+  <data name="Account_ErrorPassword" xml:space="preserve">
+    <value>密码至少需要 8 个字符。</value>
+  </data>
+  <data name="Account_ErrorTaken" xml:space="preserve">
+    <value>这个名称已被使用。请换一个，如果是你的账号，请直接登录。</value>
+  </data>
+  <data name="Account_ErrorTries_One" xml:space="preserve">
+    <value>尝试次数过多。请在 1 分钟后再试。</value>
+  </data>
+  <data name="Account_ErrorTries_Other" xml:space="preserve">
+    <value>尝试次数过多。请在 {0} 分钟后再试。</value>
+  </data>
+  <data name="Account_ErrorUnavailable" xml:space="preserve">
+    <value>无法登录：Jellyfesh Pro 服务器没有响应。请稍后再试。</value>
+  </data>
+  <data name="Account_ErrorWrong" xml:space="preserve">
+    <value>账号名或密码不正确。</value>
+  </data>
+  <data name="Account_HidePassword" xml:space="preserve">
+    <value>隐藏密码</value>
+  </data>
+  <data name="Account_Intro" xml:space="preserve">
+    <value>用你拿到的账号登录，或创建自己的账号。</value>
+  </data>
+  <data name="Account_JustNow" xml:space="preserve">
+    <value>刚刚</value>
+  </data>
+  <data name="Account_Limit" xml:space="preserve">
+    <value>此账号登录的设备已达上限（{0} 台）。请选择要退出登录的设备：</value>
+  </data>
+  <data name="Account_Make" xml:space="preserve">
+    <value>创建账号</value>
+  </data>
+  <data name="Account_MakeLabel" xml:space="preserve">
+    <value>创建账号…</value>
+  </data>
+  <data name="Account_Making" xml:space="preserve">
+    <value>正在创建账号…</value>
+  </data>
+  <data name="Account_Name" xml:space="preserve">
+    <value>账号名</value>
+  </data>
+  <data name="Account_NameNote" xml:space="preserve">
+    <value>3 至 64 个字母、文字、数字或 . _ - @ +，不含空格。</value>
+  </data>
+  <data name="Account_NewPassword" xml:space="preserve">
+    <value>新密码</value>
+  </data>
+  <data name="Account_NoPro" xml:space="preserve">
+    <value>已登录为 {0}。此账号还没有 Pro。</value>
+  </data>
+  <data name="Account_On" xml:space="preserve">
+    <value>已登录为 {0} · Pro 已开启 · {1} 已检查</value>
+  </data>
+  <data name="Account_OnToday" xml:space="preserve">
+    <value>已登录为 {0} · Pro 已开启 · 今天已检查</value>
+  </data>
+  <data name="Account_Password" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="Account_PasswordChanged" xml:space="preserve">
+    <value>密码已更改。</value>
+  </data>
+  <data name="Account_PasswordNote" xml:space="preserve">
+    <value>至少 8 个字符。</value>
+  </data>
+  <data name="Account_PausedInvalid" xml:space="preserve">
+    <value>Pro 已暂停：无法验证服务器的响应。请更新 Jellyfesh，然后再试一次。</value>
+  </data>
+  <data name="Account_PausedOffline" xml:space="preserve">
+    <value>Pro 已暂停：请连接互联网，以便 Jellyfesh 检查你的账号。</value>
+  </data>
+  <data name="Account_PausedUnavailable" xml:space="preserve">
+    <value>Pro 已暂停：Jellyfesh Pro 服务器没有响应。请稍后再试。</value>
+  </data>
+  <data name="Account_Sent" xml:space="preserve">
+    <value>登录时，Jellyfesh Pro 服务器会收到此设备的系统和型号以及 Jellyfesh 版本。服务器能看到 IP 地址及其对应的大致位置，并连同首次登录和最后一次检查的时间一起保存。你的密码不会离开此设备：只会发送由它生成的密钥。不会发送任何关于你的音乐的信息。</value>
+  </data>
+  <data name="Account_ShowPassword" xml:space="preserve">
+    <value>显示密码</value>
+  </data>
+  <data name="Account_SignInTitle" xml:space="preserve">
+    <value>登录 Jellyfesh Pro</value>
+  </data>
+  <data name="Account_SignOutAndIn" xml:space="preserve">
+    <value>退出该设备并在此登录</value>
+  </data>
+  <data name="Account_SignOutBody" xml:space="preserve">
+    <value>在你重新登录之前，Pro 功能在此设备上将停止。你的音乐会保留。</value>
+  </data>
+  <data name="Account_SignOutOthers" xml:space="preserve">
+    <value>将其他设备全部退出登录</value>
+  </data>
+  <data name="Account_SignOutTitle" xml:space="preserve">
+    <value>要从“{0}”退出登录吗？</value>
+  </data>
+  <data name="Account_SignedOut" xml:space="preserve">
+    <value>此设备已从 {0} 退出登录，因此 Pro 已关闭。请重新登录以在此使用。</value>
+  </data>
+  <data name="Account_Temporary" xml:space="preserve">
+    <value>你的密码是别人为你创建的。请改成自己的密码。</value>
+  </data>
+  <data name="Account_ThisDevice" xml:space="preserve">
+    <value>此设备</value>
+  </data>
+  <data name="Account_Title" xml:space="preserve">
+    <value>你的账号</value>
+  </data>
+  <data name="Account_Unchecked" xml:space="preserve">
+    <value>无法检查你的账号；Pro 将保持开启至 {0}。</value>
+  </data>
+  <data name="Account_WorksUntil" xml:space="preserve">
+    <value>此账号的 Pro 可使用至 {0}。</value>
+  </data>
   <data name="Action_Cancel" xml:space="preserve">
     <value>取消</value>
+  </data>
+  <data name="Account_ChangePassword.Content" xml:space="preserve">
+    <value>更改密码…</value>
+  </data>
+  <data name="Account_Open.Content" xml:space="preserve">
+    <value>你的账号…</value>
+  </data>
+  <data name="Account_SignOut.Content" xml:space="preserve">
+    <value>退出登录…</value>
+  </data>
+  <data name="Account_TemporaryNote.Text" xml:space="preserve">
+    <value>你的密码是别人为你创建的。请改成自己的密码。</value>
   </data>
   <data name="Action_CancelButton.Content" xml:space="preserve">
     <value>取消</value>
@@ -101,6 +305,33 @@
   <data name="Action_Uninstall" xml:space="preserve">
     <value>卸载</value>
   </data>
+  <data name="Appearance_AnimationsHint" xml:space="preserve">
+    <value>“活泼”富有弹性，“平静”轻柔短促，“关”则立即切换。</value>
+  </data>
+  <data name="Appearance_AnimationsReduced" xml:space="preserve">
+    <value>“减少动态效果和透明度”已打开，因此 Jellyfesh 只使用淡入淡出。</value>
+  </data>
+  <data name="Appearance_AnimationsSystemOff" xml:space="preserve">
+    <value>Windows 的动画效果已关闭，因此一切都会立即切换。</value>
+  </data>
+  <data name="Code_Taken" xml:space="preserve">
+    <value>此激活码属于另一个账号。请登录那个账号。</value>
+  </data>
+  <data name="Font_Monospaced" xml:space="preserve">
+    <value>等宽</value>
+  </data>
+  <data name="Font_OnThisDevice" xml:space="preserve">
+    <value>此设备上的字体</value>
+  </data>
+  <data name="Font_Rounded" xml:space="preserve">
+    <value>圆体</value>
+  </data>
+  <data name="Font_Serif" xml:space="preserve">
+    <value>衬线</value>
+  </data>
+  <data name="Font_System" xml:space="preserve">
+    <value>系统</value>
+  </data>
   <data name="Gather_Busy" xml:space="preserve">
     <value>{0} 当前繁忙，Jellyfesh 会自动继续加载。</value>
   </data>
@@ -121,6 +352,39 @@
   </data>
   <data name="Key_Space" xml:space="preserve">
     <value>空格</value>
+  </data>
+  <data name="Language_System" xml:space="preserve">
+    <value>系统</value>
+  </data>
+  <data name="LyricsLook_Accent" xml:space="preserve">
+    <value>强调色</value>
+  </data>
+  <data name="LyricsLook_Artwork" xml:space="preserve">
+    <value>封面</value>
+  </data>
+  <data name="LyricsLook_Colour" xml:space="preserve">
+    <value>颜色</value>
+  </data>
+  <data name="LyricsLook_Font" xml:space="preserve">
+    <value>字体</value>
+  </data>
+  <data name="LyricsLook_OwnColour" xml:space="preserve">
+    <value>自定颜色…</value>
+  </data>
+  <data name="LyricsLook_SameFont" xml:space="preserve">
+    <value>与应用相同</value>
+  </data>
+  <data name="LyricsLook_Title" xml:space="preserve">
+    <value>歌词外观</value>
+  </data>
+  <data name="LyricsLook_Weight" xml:space="preserve">
+    <value>粗细</value>
+  </data>
+  <data name="LyricsLook_White" xml:space="preserve">
+    <value>白色</value>
+  </data>
+  <data name="LyricsLook_Yellow" xml:space="preserve">
+    <value>黄色</value>
   </data>
   <data name="MiniPlayer_Bar" xml:space="preserve">
     <value>横条</value>
@@ -181,6 +445,69 @@
   </data>
   <data name="MiniPlayer_Title" xml:space="preserve">
     <value>迷你播放器</value>
+  </data>
+  <data name="Models_AskBody" xml:space="preserve">
+    <value>{0}。在它就绪之前使用 {1}。</value>
+  </data>
+  <data name="Models_AskBodyFirst" xml:space="preserve">
+    <value>{0}，只需下载一次。</value>
+  </data>
+  <data name="Models_AskTitle" xml:space="preserve">
+    <value>要下载 {0} 模型吗？</value>
+  </data>
+  <data name="Models_HintSpeech" xml:space="preserve">
+    <value>模型越大，识别歌声越准确，耗时也越长。</value>
+  </data>
+  <data name="Models_HintText" xml:space="preserve">
+    <value>文本模型读取标题和歌词，用于情绪分组和推测风格。</value>
+  </data>
+  <data name="Models_Languages" xml:space="preserve">
+    <value>{0} 种语言 · 需要 {1} 内存</value>
+  </data>
+  <data name="Models_Note_Balanced" xml:space="preserve">
+    <value>速度与准确度兼顾。</value>
+  </data>
+  <data name="Models_Note_Exact" xml:space="preserve">
+    <value>比 Small 更准确，也更慢。</value>
+  </data>
+  <data name="Models_Note_ExactFull" xml:space="preserve">
+    <value>Large Turbo Compact 的完整精度版，内存占用为两倍。</value>
+  </data>
+  <data name="Models_Note_ExactQuick" xml:space="preserve">
+    <value>准确度接近 Large，速度更快。</value>
+  </data>
+  <data name="Models_Note_Light" xml:space="preserve">
+    <value>比 Base 更准确，体积小，手机也能用。</value>
+  </data>
+  <data name="Models_Note_MostExact" xml:space="preserve">
+    <value>最准确，也最慢。</value>
+  </data>
+  <data name="Models_Note_MostExactLight" xml:space="preserve">
+    <value>准确度接近 Large，内存减半。速度慢。</value>
+  </data>
+  <data name="Models_Note_Quick" xml:space="preserve">
+    <value>速度快，适合手机或较旧的电脑。</value>
+  </data>
+  <data name="Models_Note_QuickEnglish" xml:space="preserve">
+    <value>与 Base 一样快，对英语歌曲更准确。</value>
+  </data>
+  <data name="Models_Note_Quickest" xml:space="preserve">
+    <value>速度最快，但会漏掉很多词。</value>
+  </data>
+  <data name="Models_Note_Texts" xml:space="preserve">
+    <value>小而快，用于情绪分组和推测风格。</value>
+  </data>
+  <data name="Models_OneLanguage" xml:space="preserve">
+    <value>仅{0} · 需要 {1} 内存</value>
+  </data>
+  <data name="Models_RecommendedLabel" xml:space="preserve">
+    <value>推荐用于此设备</value>
+  </data>
+  <data name="Models_Stopped" xml:space="preserve">
+    <value>已停在 {0}%</value>
+  </data>
+  <data name="Models_UsedWhenReady" xml:space="preserve">
+    <value>就绪后使用</value>
   </data>
   <data name="Notice_Dismiss" xml:space="preserve">
     <value>关闭</value>
@@ -290,6 +617,21 @@
   <data name="Albums_Title.Text" xml:space="preserve">
     <value>专辑</value>
   </data>
+  <data name="Appearance_Animations.Text" xml:space="preserve">
+    <value>动画</value>
+  </data>
+  <data name="Appearance_AnimationsCalm.Content" xml:space="preserve">
+    <value>平静</value>
+  </data>
+  <data name="Appearance_AnimationsChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>动画</value>
+  </data>
+  <data name="Appearance_AnimationsLively.Content" xml:space="preserve">
+    <value>活泼</value>
+  </data>
+  <data name="Appearance_AnimationsOff.Content" xml:space="preserve">
+    <value>关</value>
+  </data>
   <data name="Appearance_Colour.Text" xml:space="preserve">
     <value>强调色</value>
   </data>
@@ -316,6 +658,12 @@
   </data>
   <data name="Appearance_DesktopLyrics.Hint" xml:space="preserve">
     <value>在一个始终位于其他应用上方的窗口中，显示正在唱的一行和下一行。</value>
+  </data>
+  <data name="Appearance_EstimateWords.Hint" xml:space="preserve">
+    <value>用于只有逐行时间的歌词。字词可能与演唱不完全对应。</value>
+  </data>
+  <data name="Appearance_EstimateWords.Label" xml:space="preserve">
+    <value>估算逐字时间</value>
   </data>
   <data name="Appearance_FluidCalm.Content" xml:space="preserve">
     <value>平静</value>
@@ -380,6 +728,18 @@
   <data name="Appearance_IconLimits.Text" xml:space="preserve">
     <value>“自动”在浅色外观下使用“冰”，在深色外观下使用“钢”。固定到任务栏的图标可能要等资源管理器刷新后才会更新。</value>
   </data>
+  <data name="Appearance_Language.Text" xml:space="preserve">
+    <value>语言 · Language</value>
+  </data>
+  <data name="Appearance_LanguageChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Appearance_LanguageHint.Text" xml:space="preserve">
+    <value>Jellyfesh 显示所用的语言。</value>
+  </data>
+  <data name="Appearance_LanguageRestart.Text" xml:space="preserve">
+    <value>重新启动 Jellyfesh 后，语言才会更改。</value>
+  </data>
   <data name="Appearance_Layout.Text" xml:space="preserve">
     <value>布局</value>
   </data>
@@ -388,6 +748,12 @@
   </data>
   <data name="Appearance_LightLabel.Text" xml:space="preserve">
     <value>浅色</value>
+  </data>
+  <data name="Appearance_LineTimesOnly.Text" xml:space="preserve">
+    <value>这首歌的歌词只有逐行时间。</value>
+  </data>
+  <data name="Appearance_LongNotesGrow.Label" xml:space="preserve">
+    <value>长音放大</value>
   </data>
   <data name="Appearance_Lyrics.Text" xml:space="preserve">
     <value>歌词</value>
@@ -407,6 +773,12 @@
   <data name="Appearance_LyricsCentre.Content" xml:space="preserve">
     <value>居中</value>
   </data>
+  <data name="Appearance_LyricsColour.Text" xml:space="preserve">
+    <value>颜色</value>
+  </data>
+  <data name="Appearance_LyricsFont.Text" xml:space="preserve">
+    <value>字体</value>
+  </data>
   <data name="Appearance_LyricsGradual.Hint" xml:space="preserve">
     <value>歌词行逐渐变亮和变暗，逐字填充的边缘柔和，上下两端的歌词逐渐淡出。</value>
   </data>
@@ -416,23 +788,17 @@
   <data name="Appearance_LyricsHint.Text" xml:space="preserve">
     <value>歌词来自歌曲的标签，以及歌曲旁边的 .lrc、.ttml 和 .vtt 文件。歌词附有翻译和罗马字时才会显示。</value>
   </data>
-  <data name="Appearance_LyricsLarge.Content" xml:space="preserve">
-    <value>大</value>
-  </data>
-  <data name="Appearance_LyricsMedium.Content" xml:space="preserve">
-    <value>中</value>
-  </data>
   <data name="Appearance_LyricsSize.Text" xml:space="preserve">
     <value>歌词大小</value>
   </data>
-  <data name="Appearance_LyricsSizeChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+  <data name="Appearance_LyricsSizeSlider.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>歌词大小</value>
-  </data>
-  <data name="Appearance_LyricsSmall.Content" xml:space="preserve">
-    <value>小</value>
   </data>
   <data name="Appearance_LyricsStart.Content" xml:space="preserve">
     <value>靠左</value>
+  </data>
+  <data name="Appearance_LyricsWeight.Text" xml:space="preserve">
+    <value>粗细</value>
   </data>
   <data name="Appearance_MiniLyrics.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>显示歌词行</value>
@@ -491,14 +857,11 @@
   <data name="Appearance_NavigationTopBar.Label" xml:space="preserve">
     <value>顶栏</value>
   </data>
-  <data name="Appearance_Opening.Text" xml:space="preserve">
+  <data name="Appearance_OpeningAnimation.Label" xml:space="preserve">
     <value>开场动画</value>
   </data>
-  <data name="Appearance_OpeningHint.Text" xml:space="preserve">
+  <data name="Appearance_OpeningAnimation.Hint" xml:space="preserve">
     <value>打开应用时，Jellyfesh 的图标会自己画出来。</value>
-  </data>
-  <data name="Appearance_OpeningSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>开场动画</value>
   </data>
   <data name="Appearance_PanelMaterial.Text" xml:space="preserve">
     <value>面板材质</value>
@@ -523,6 +886,9 @@
   </data>
   <data name="Appearance_ReduceEffects.Hint" xml:space="preserve">
     <value>用纯色表面代替玻璃效果，用短暂的淡入淡出代替移动。</value>
+  </data>
+  <data name="Appearance_RestartNow.Content" xml:space="preserve">
+    <value>立即重新启动</value>
   </data>
   <data name="Appearance_Romanization.Label" xml:space="preserve">
     <value>显示罗马字</value>
@@ -595,6 +961,15 @@
   </data>
   <data name="Appearance_TransparencyValue" xml:space="preserve">
     <value>{0}%</value>
+  </data>
+  <data name="Appearance_WordByWord.Hint" xml:space="preserve">
+    <value>歌词带有逐字时间时，唱到的字词会逐个亮起。</value>
+  </data>
+  <data name="Appearance_WordByWord.Label" xml:space="preserve">
+    <value>逐字</value>
+  </data>
+  <data name="Appearance_WordsRise.Label" xml:space="preserve">
+    <value>字词上浮</value>
   </data>
   <data name="Artist_AlbumList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>专辑</value>
@@ -844,7 +1219,7 @@
   <data name="Downloads_AtOnce.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>同时下载数</value>
   </data>
-  <data name="Downloads_AtOnce.Header" xml:space="preserve">
+  <data name="Downloads_AtOnceTitle.Text" xml:space="preserve">
     <value>同时下载数</value>
   </data>
   <data name="Downloads_Cancel.Content" xml:space="preserve">
@@ -1211,7 +1586,7 @@
     <value>AI 歌词和自定义随 Jellyfesh 提供；其他扩展可从 .jfpkg 文件安装。</value>
   </data>
   <data name="Extensions_Reset.Content" xml:space="preserve">
-    <value>恢复默认值</value>
+    <value>恢复默认设置</value>
   </data>
   <data name="Fact_Arranger" xml:space="preserve">
     <value>编曲</value>
@@ -1287,6 +1662,9 @@
   </data>
   <data name="ForYou_BecauseYouPlayed" xml:space="preserve">
     <value>因为你听过 {0}</value>
+  </data>
+  <data name="Font_NoneFound.Text" xml:space="preserve">
+    <value>未找到字体</value>
   </data>
   <data name="ForYou_Empty.Text" xml:space="preserve">
     <value>播放一些音乐，或登录一个来源，即可在这里看到推荐。</value>
@@ -1513,6 +1891,12 @@
   <data name="About_WelcomeGuide.Content" xml:space="preserve">
     <value>欢迎指南…</value>
   </data>
+  <data name="LyricsLook_Gradual.Label" xml:space="preserve">
+    <value>渐变</value>
+  </data>
+  <data name="LyricsLook_Reset.Content" xml:space="preserve">
+    <value>恢复默认设置</value>
+  </data>
   <data name="Mini_Bar.Label" xml:space="preserve">
     <value>横条</value>
   </data>
@@ -1588,6 +1972,18 @@
   <data name="Mini_Window.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>迷你播放器</value>
   </data>
+  <data name="Models_Recommended.Text" xml:space="preserve">
+    <value>推荐用于此设备</value>
+  </data>
+  <data name="Models_UsedWhenReadyNote.Text" xml:space="preserve">
+    <value>就绪后使用</value>
+  </data>
+  <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>歌词外观</value>
+  </data>
+  <data name="NowPlaying_LyricsLook.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>歌词外观</value>
+  </data>
   <data name="PluginGuide_Open.Content" xml:space="preserve">
     <value>插件指南…</value>
   </data>
@@ -1600,8 +1996,44 @@
   <data name="PluginGuide_WhereHint.Text" xml:space="preserve">
     <value>这些都在“设置 › 来源”和“设置 › 扩展”中。</value>
   </data>
+  <data name="Pro_SignIn.Content" xml:space="preserve">
+    <value>登录…</value>
+  </data>
   <data name="Pro_SignInDevice.Content" xml:space="preserve">
     <value>在此设备上登录…</value>
+  </data>
+  <data name="Proxy_Address.Header" xml:space="preserve">
+    <value>地址</value>
+  </data>
+  <data name="Proxy_AddressWrong.Text" xml:space="preserve">
+    <value>这不是代理地址。请输入类似 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080 的地址。</value>
+  </data>
+  <data name="Proxy_Choice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>代理</value>
+  </data>
+  <data name="Proxy_Custom.Content" xml:space="preserve">
+    <value>自定义</value>
+  </data>
+  <data name="Proxy_Heading.Text" xml:space="preserve">
+    <value>代理</value>
+  </data>
+  <data name="Proxy_Hint.Text" xml:space="preserve">
+    <value>Jellyfesh 连接互联网的方式。本地网络中的服务器始终直接连接。</value>
+  </data>
+  <data name="Proxy_Name.Header" xml:space="preserve">
+    <value>用户名</value>
+  </data>
+  <data name="Proxy_Name.PlaceholderText" xml:space="preserve">
+    <value>可选</value>
+  </data>
+  <data name="Proxy_None.Content" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="Proxy_Password.Header" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="Proxy_System.Content" xml:space="preserve">
+    <value>系统</value>
   </data>
   <data name="Shortcut_Cancel.Content" xml:space="preserve">
     <value>取消</value>
@@ -1698,6 +2130,12 @@
   </data>
   <data name="Pro_SignInDeviceLabel" xml:space="preserve">
     <value>在此设备上登录…</value>
+  </data>
+  <data name="Pro_SignInLabel" xml:space="preserve">
+    <value>登录…</value>
+  </data>
+  <data name="Proxy_Optional" xml:space="preserve">
+    <value>可选</value>
   </data>
   <data name="Shortcut_Albums" xml:space="preserve">
     <value>专辑</value>
@@ -1822,6 +2260,21 @@
   <data name="Trial_Undo.Content" xml:space="preserve">
     <value>撤销</value>
   </data>
+  <data name="Weight_Bold" xml:space="preserve">
+    <value>粗体</value>
+  </data>
+  <data name="Weight_Heavy" xml:space="preserve">
+    <value>特粗</value>
+  </data>
+  <data name="Weight_Medium" xml:space="preserve">
+    <value>中等</value>
+  </data>
+  <data name="Weight_Regular" xml:space="preserve">
+    <value>常规</value>
+  </data>
+  <data name="Weight_Semibold" xml:space="preserve">
+    <value>半粗</value>
+  </data>
   <data name="Welcome_Title" xml:space="preserve">
     <value>欢迎使用 Jellyfesh</value>
   </data>
@@ -1844,7 +2297,7 @@
     <value>除 Jellyfesh Pro 外的一切：你的资料库和来源、歌词、电台、下载、均衡器以及所有设置。</value>
   </data>
   <data name="Welcome_ProCode" xml:space="preserve">
-    <value>可使用激活码解锁：设置 › 扩展 › Jellyfesh Pro › 输入激活码…</value>
+    <value>可使用账号或激活码解锁：设置 › 扩展 › Jellyfesh Pro。</value>
   </data>
   <data name="Welcome_ProStore" xml:space="preserve">
     <value>可在“设置 › 扩展 › Jellyfesh Pro”中购买。</value>
@@ -1856,13 +2309,13 @@
     <value>隐私</value>
   </data>
   <data name="Welcome_Privacy" xml:space="preserve">
-    <value>无需账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。</value>
+    <value>不需要账号，没有统计分析，也没有追踪：你的资料库、设置和登录信息都保存在此设备上。</value>
   </data>
   <data name="Welcome_PrivacyCode" xml:space="preserve">
     <value>Pro 激活码会与 GitHub 上的公开列表核对。检查时不会发送激活码，也不会发送任何能识别你的信息；没有激活码时，不会下载任何内容。如果激活码需要在设备上登录，Jellyfesh 会先询问你。</value>
   </data>
   <data name="Welcome_PrivacyServer" xml:space="preserve">
-    <value>如果你输入 Jellyfesh Pro 激活码，此设备会登录 Jellyfesh Pro 服务器，服务器会保存设备信息和你的 IP 地址，以执行激活码的设备上限。没有激活码时，不会下载任何内容。</value>
+    <value>如果你登录 Jellyfesh Pro 或输入激活码，Jellyfesh Pro 服务器会保存此设备的信息和你的 IP 地址，以执行设备上限。若都不使用，则不会向它发送任何内容。</value>
   </data>
   <data name="Welcome_Continue" xml:space="preserve">
     <value>继续</value>
@@ -2287,7 +2740,10 @@
   <data name="Playback_CrossfadeHint.Text" xml:space="preserve">
     <value>让一首歌的结尾渐渐融入下一首。</value>
   </data>
-  <data name="Playback_CrossfadeLength.Header" xml:space="preserve">
+  <data name="Playback_CrossfadeLengthTitle.Text" xml:space="preserve">
+    <value>时长</value>
+  </data>
+  <data name="Playback_CrossfadeLength.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>时长</value>
   </data>
   <data name="Playback_CrossfadeOn.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
@@ -2302,10 +2758,13 @@
   <data name="Playback_EqOn.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>均衡器</value>
   </data>
-  <data name="Playback_EqPreamp.Header" xml:space="preserve">
+  <data name="Playback_EqPreampTitle.Text" xml:space="preserve">
     <value>前置增益</value>
   </data>
-  <data name="Playback_EqPreset.Header" xml:space="preserve">
+  <data name="Playback_EqPreamp.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>前置增益</value>
+  </data>
+  <data name="Playback_EqPresetTitle.Text" xml:space="preserve">
     <value>预设</value>
   </data>
   <data name="Playback_EqPreset.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
@@ -2317,7 +2776,7 @@
   <data name="Playback_Output.Text" xml:space="preserve">
     <value>输出</value>
   </data>
-  <data name="Playback_OutputChoice.Header" xml:space="preserve">
+  <data name="Playback_OutputDevice.Text" xml:space="preserve">
     <value>输出设备</value>
   </data>
   <data name="Playback_OutputChoice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
@@ -2326,7 +2785,10 @@
   <data name="Playback_OutputHint.Text" xml:space="preserve">
     <value>声音从哪里播放。</value>
   </data>
-  <data name="Playback_Preamp.Header" xml:space="preserve">
+  <data name="Playback_PreampTitle.Text" xml:space="preserve">
+    <value>前置增益</value>
+  </data>
+  <data name="Playback_Preamp.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>前置增益</value>
   </data>
   <data name="Playback_ReplayGain.Text" xml:space="preserve">
@@ -3385,9 +3847,6 @@
   <data name="Track_Downloaded" xml:space="preserve">
     <value>已下载</value>
   </data>
-  <data name="Track_DownloadedMark.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>已下载</value>
-  </data>
   <data name="Track_Unplayable" xml:space="preserve">
     <value>在此无法播放</value>
   </data>
@@ -3405,5 +3864,17 @@
   </data>
   <data name="Update_ViewRelease.Content" xml:space="preserve">
     <value>查看版本</value>
+  </data>
+  <data name="Window_Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Window_Maximise" xml:space="preserve">
+    <value>最大化</value>
+  </data>
+  <data name="Window_Minimise" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="Window_Restore" xml:space="preserve">
+    <value>向下还原</value>
   </data>
 </root>

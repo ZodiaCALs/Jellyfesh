@@ -288,7 +288,9 @@ public sealed partial class SeekBar : RangeBase
         if (_thumb is not null)
         {
             var show = SeekGeometry.ShowsThumb(_state, _touch) && Maximum > Minimum;
-            Motion.FadeScale(_thumb, show ? 1 : 0, show ? 1 : 0.6f, duration, TokenValues.Fluid);
+            var pace = animate ? Pace.In(Movement.Dur1) : Pace.AtOnce;
+            Motion.Fade(_thumb, show ? 1 : 0, pace);
+            Motion.Scale(_thumb, show ? 1 : 0.6, pace);
         }
     }
 

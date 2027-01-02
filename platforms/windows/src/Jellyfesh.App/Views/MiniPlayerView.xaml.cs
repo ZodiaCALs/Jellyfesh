@@ -56,6 +56,8 @@ public sealed partial class MiniPlayerView : UserControl
         SungLine.Highlight = LyricsLook.BarHighlight(Shell.Look);
         SungLine.LineHeight = MiniPlaces.LineHeight;
         Lines.Spacing = MiniPlaces.LineSpacing;
+        SongMoves.Follow(Player, this, Picture, CoverButton, Lines);
+        Presses.Follow(this);
         GotFocus += (_, _) => FollowFocus();
         LostFocus += (_, _) => FollowFocus();
 
@@ -154,6 +156,7 @@ public sealed partial class MiniPlayerView : UserControl
         CoverButton.Visibility = Bind.Visible(!cover);
         CoverButton.CornerRadius = new CornerRadius(w.CoverCorner);
         Put(CoverButton, places.Cover);
+        Artwork.SetSide(cover ? Picture : Cover, cover ? w.Width : places.Cover.Width);
 
         // The lines from the top of their room in a card, to its bottom over a cover, in the middle of a bar.
         Put(LinesRoom, places.Lines);
@@ -311,12 +314,12 @@ public sealed partial class MiniPlayerView : UserControl
     private void ShowControls(bool animate)
     {
         var shown = _pointed || _focused;
-        var duration = !animate ? TimeSpan.Zero : Shell.ReduceMotion ? TokenValues.Duration(1) : TimeSpan.FromMilliseconds(TokenValues.Number("MiniWindow.ControlsMs"));
-        Motion.Fade(CloseButton, shown ? 1 : 0, duration, TokenValues.Fluid);
+        var pace = animate ? Movement.Pointed(Motion.Moving).Fade : Pace.AtOnce;
+        Motion.Fade(CloseButton, shown ? 1 : 0, pace);
         var over = _window.Layout == MiniPlayerLayout.Cover;
         foreach (var part in new UIElement[] { Veil, LinesRoom, Buttons, Line })
         {
-            Motion.Fade(part, shown || !over ? 1 : 0, duration, TokenValues.Fluid);
+            Motion.Fade(part, shown || !over ? 1 : 0, pace);
         }
 
         if (over)
@@ -354,7 +357,7 @@ public sealed partial class MiniPlayerView : UserControl
     {
         if (_press is not { } press)
         {
-            ProtectedCursor = Cursor(EdgeAt(e.GetCurrentPoint(Ground).Position));
+            ProtectedCursor = EdgeCursor.Of(EdgeAt(e.GetCurrentPoint(Ground).Position));
             return;
         }
 
@@ -394,14 +397,6 @@ public sealed partial class MiniPlayerView : UserControl
     }
 
     private MiniEdge? EdgeAt(Point at) => MiniEdge.At(at.X, at.Y, _window.Width, _window.Height, _window.Corner);
-
-    private static InputCursor? Cursor(MiniEdge? edge) => edge switch
-    {
-        null => null,
-        { Horizontal: 0 } => InputSystemCursor.Create(InputSystemCursorShape.SizeNorthSouth),
-        { Vertical: 0 } => InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast),
-        { } corner => InputSystemCursor.Create(corner.Horizontal == corner.Vertical ? InputSystemCursorShape.SizeNorthwestSoutheast : InputSystemCursorShape.SizeNortheastSouthwest),
-    };
 
     // ---- what it asks for ----
 

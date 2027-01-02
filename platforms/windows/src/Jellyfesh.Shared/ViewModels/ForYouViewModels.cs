@@ -192,6 +192,11 @@ public sealed partial class ForYouViewModel(ShellServices services) : PageViewMo
     /// <summary>Refresh (ADR-0044): every shelf and Because You Played, however new.</summary>
     protected override RefreshPage? RefreshTarget => new RefreshPage.ForYou();
 
+    /// <summary>It is asked for when the page shows, and is not to change under somebody's eyes because a song was played.</summary>
+    protected override LibraryParts Shows => LibraryParts.None;
+
+    protected override IEnumerable<TrackItem> Hearted => ForYou.Shelves.SelectMany(shelf => shelf.Shelf.Items).OfType<TrackItem>();
+
     protected override void OnActivated() => ForYou.Activate();
 
     protected override void OnNotification(CoreEvent e) => ForYou.OnNotification(e);

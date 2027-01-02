@@ -1,9 +1,8 @@
 using System.ComponentModel;
-using System.Numerics;
 using Jellyfesh.App.Controls;
 using Jellyfesh.App.Platform;
 using Jellyfesh.App.Shell;
-using Jellyfesh.App.Theming;
+using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Text;
@@ -31,6 +30,9 @@ public sealed partial class PluginGuideDialog : ContentDialog
     /// <summary>Below this the foot has the dots over its buttons.</summary>
     private const double Narrow = 430;
 
+    /// <summary>The page shown last: a later one comes from the right, an earlier one from the left.</summary>
+    private int _page;
+
     public PluginGuideDialog(PluginGuideViewModel guide)
     {
         Guide = guide;
@@ -50,8 +52,9 @@ public sealed partial class PluginGuideDialog : ContentDialog
         guide.PropertyChanged += OnGuideChanged;
         guide.Finished += Hide;
         Plugins.SignInRequested += SourceDialogs.ShowSignIn;
-        Opened += OnOpened;
+        Opened += (_, _) => Announce();
         DialogParts.BeginAt(this, () => NextButton);
+        DialogParts.FollowWindow(this, Body, FitWindow);
         ShowPage();
     }
 
@@ -62,7 +65,6 @@ public sealed partial class PluginGuideDialog : ContentDialog
     internal static async Task ShowAsync(ShellPlatform platform, PluginGuideViewModel guide)
     {
         var dialog = new PluginGuideDialog(guide);
-        dialog.FitWindow(AppHost.Window.Content.XamlRoot);
         Current = dialog;
         try
         {
@@ -87,47 +89,17 @@ public sealed partial class PluginGuideDialog : ContentDialog
         Guide.PropertyChanged -= OnGuideChanged;
         Guide.Finished -= Hide;
         Plugins.SignInRequested -= SourceDialogs.ShowSignIn;
-        if (XamlRoot is { } root)
-        {
-            root.Changed -= OnRootChanged;
-        }
     }
 
     /// <summary>Whether a page's own part shows.</summary>
     private Visibility On(PluginGuidePage page, string name) => Bind.Visible(page.ToString() == name);
 
-    private void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
-    {
-        XamlRoot.Changed -= OnRootChanged;
-        XamlRoot.Changed += OnRootChanged;
-        Announce();
-    }
-
-    private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => FitWindow(sender);
-
     /// <summary>As high on every page, so the buttons stay where they are, and inside the window (the dialog keeps 16 around it).</summary>
-    internal void FitWindow(XamlRoot root)
+    private void FitWindow(Windows.Foundation.Size window)
     {
-        FillWindow(root.Size);
-        Body.Width = Math.Clamp(root.Size.Width - 82, 270, PageWidth);
-        Body.Height = Math.Clamp(root.Size.Height - 76, 300, PageHeight);
+        Body.Width = DialogParts.WidthIn(window, PageWidth);
+        Body.Height = Math.Clamp(window.Height - 76, 300, PageHeight);
         Grid.SetRow(Dots, Body.Width < Narrow ? 0 : 1);
-    }
-
-    /// <summary>
-    /// WinUI makes the dialog, or the root of its template, as large as the window, with the sheet in its middle, and
-    /// follows the window's size only while the dialog is shown the first time: once a question had taken its place,
-    /// the guide was left beside a window that got smaller.
-    /// </summary>
-    private void FillWindow(Windows.Foundation.Size window)
-    {
-        for (DependencyObject? around = Body; around is not null; around = VisualTreeHelper.GetParent(around))
-        {
-            if (around is FrameworkElement part && (part.Name == "LayoutRoot" || ReferenceEquals(part, this)) && !double.IsNaN(part.Width))
-            {
-                (part.Width, part.Height) = (window.Width, window.Height);
-            }
-        }
     }
 
     private void OnGuideChanged(object? sender, PropertyChangedEventArgs e)
@@ -155,14 +127,8 @@ public sealed partial class PluginGuideDialog : ContentDialog
         }
 
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
-        if (AppHost.App.ReduceMotion)
-        {
-            Motion.Enter(PagePanel, Vector3.Zero, TokenValues.Duration(1), TokenValues.Fluid);
-        }
-        else
-        {
-            Motion.Enter(PagePanel, new Vector3(0, 8, 0), TokenValues.Duration(2), TokenValues.Fluid);
-        }
+        Motion.Come(PagePanel, Movement.SectionComes(Motion.Moving, further: Guide.Index >= _page));
+        _page = Guide.Index;
 
         // Skip and Back come and go with the pages: a focus that went with one of them goes on from Continue.
         if (XamlRoot is { } root && FocusManager.GetFocusedElement(root) is not (Button { Visibility: Visibility.Visible } or ToggleSwitch))

@@ -1,5 +1,6 @@
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
+using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -27,8 +28,7 @@ public sealed partial class RowPlayGlyph : Grid
         var resources = Application.Current.Resources;
         IsHitTestVisible = false;
         Opacity = 0;
-        Background = (Brush)resources["JfScrim"];
-        CornerRadius = new CornerRadius(TokenValues.Number("Artwork.RadiusList"));
+        Style = (Style)resources["JfRowShadeStyle"];
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
         Children.Add(new StrokeIcon
         {
@@ -42,6 +42,13 @@ public sealed partial class RowPlayGlyph : Grid
         _row = new RowHover(this, Update);
     }
 
+    /// <summary>Made while the pointer is already over its row: shown once loaded, until the pointer leaves.</summary>
+    public bool PointedAtFirst
+    {
+        get => _row.PointedAtFirst;
+        set => _row.PointedAtFirst = value;
+    }
+
     /// <summary>Choosing the row plays it here (a song that only opens its link shows no play button).</summary>
     public bool IsPlayable
     {
@@ -49,7 +56,7 @@ public sealed partial class RowPlayGlyph : Grid
         set => SetValue(IsPlayableProperty, value);
     }
 
-    /// <summary>Fades in or out over dur-1 Fluid (at once with reduced motion) when the row's state changes.</summary>
+    /// <summary>Fades in or out when the row's state changes.</summary>
     private void Update()
     {
         var shown = _row is not null && _row.IsActive && IsPlayable;
@@ -59,6 +66,6 @@ public sealed partial class RowPlayGlyph : Grid
         }
 
         _shown = shown;
-        Motion.Fade(this, shown ? 1 : 0, AppHost.App.ReduceMotion ? TimeSpan.Zero : TokenValues.Duration(1), TokenValues.Fluid);
+        Motion.Show(this, shown, Movement.Pointed(Motion.Moving));
     }
 }

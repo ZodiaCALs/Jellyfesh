@@ -26,15 +26,16 @@ public readonly record struct CoverGrid(int Columns, double Cover, double Spacin
     /// <summary>space.s1: the gap between columns on phones.</summary>
     public const double PhoneGap = 4;
 
-    /// <summary>The grid for <paramref name="width"/> epx of content.</summary>
-    public static CoverGrid For(double width, bool phone)
+    /// <summary>The grid for <paramref name="width"/> epx of content, its covers <paramref name="density"/> times as far apart (the look's).</summary>
+    public static CoverGrid For(double width, bool phone, double density = 1)
     {
-        var min = phone ? MinPhoneColumn : MinColumn;
-        var gap = phone ? PhoneGap : Gap;
-        var span = Math.Max(0, width) + (2 * CardPadding);
+        var card = 2 * CardPadding * density;
+        var min = (phone ? MinPhoneColumn : MinColumn) - (2 * CardPadding) + card;
+        var gap = (phone ? PhoneGap : Gap) * density;
+        var span = Math.Max(0, width) + card;
         var columns = Math.Max(1, (int)Math.Floor((span + gap) / (min + gap)));
         var column = (span - ((columns - 1) * gap)) / columns;
-        return new CoverGrid(columns, Math.Max(1, Math.Floor(column - (2 * CardPadding))), gap + (2 * CardPadding));
+        return new CoverGrid(columns, Math.Max(1, Math.Floor(column - card)), gap + card);
     }
 
     /// <summary>

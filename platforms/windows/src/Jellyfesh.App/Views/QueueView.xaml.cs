@@ -1,3 +1,4 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
@@ -28,6 +29,7 @@ public sealed partial class QueueView : UserControl
         menu.Flyout.Items.Insert(0, playNext);
         menu.Flyout.Opening += (_, _) => _menuItem = Lists.ItemOf<QueueEntryItem>(menu.Flyout);
         Lists.Attach(List, 40, realize: Queue.LoadMoreIfNeeded, menu: menu.Flyout);
+        RowGlide.Follow(List);
     }
 
     public QueueViewModel Queue { get; }

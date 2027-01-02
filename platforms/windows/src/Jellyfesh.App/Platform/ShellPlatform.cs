@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
 using Jellyfesh.Formatting;
 using Jellyfesh.Services;
@@ -125,6 +126,8 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         }
     }
 
+    public void Restart() => AppHost.Window.Restart();
+
     public void CopyText(string text)
     {
         var package = new DataPackage();
@@ -206,9 +209,15 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
         Follow(page, page);
         page.ActualThemeChanged += Follow;
         _open = dialog;
+        Presses.Follow(dialog);
         try
         {
-            return await OverAsync(dialog.ShowAsync().AsTask);
+            return await OverAsync(() =>
+            {
+                var shown = dialog.ShowAsync().AsTask();
+                Sheets.Follow(dialog);
+                return shown;
+            });
         }
         finally
         {
@@ -218,11 +227,12 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
     }
 
     /// <summary>
-    /// Shows a dialog that others are opened from (the plugin guide: a sign-in, a warning). It steps aside
-    /// while one of them shows, as WinUI has one dialog at a time, and comes back as it was; it is over once
-    /// the person closes it.
+    /// Shows a dialog that others are opened from (the plugin guide: a sign-in, a warning; Your Account: the
+    /// question before Delete Account). It steps aside while one of them shows, as WinUI has one dialog at a
+    /// time, and comes back as it was; it is over once the person closes it, or <paramref name="isOver"/> says
+    /// so while another has its place.
     /// </summary>
-    public Task ShowGuideAsync(ContentDialog guide) => OverAsync(async () =>
+    public Task ShowGuideAsync(ContentDialog guide, Func<bool>? isOver = null) => OverAsync(async () =>
     {
         _guide = guide;
         try
@@ -240,7 +250,7 @@ internal sealed class ShellPlatform(Window window, ILocalizer l) : IShellPlatfor
                     }
                 }
             }
-            while (_steppedAside);
+            while (_steppedAside && isOver?.Invoke() != true);
         }
         finally
         {

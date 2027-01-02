@@ -11,7 +11,10 @@ namespace Jellyfesh.ViewModels;
 public abstract partial class PageViewModel : ObservableObject
 {
     private readonly SemaphoreSlim _loading = new(1, 1);
-    private ulong _revision;
+
+    /// <summary>The library's revisions when the page was read, and when its hearts were last asked about.</summary>
+    private ulong _read;
+    private ulong _hearts;
     private bool _active;
     private ulong _refreshRequest;
 
@@ -43,16 +46,50 @@ public abstract partial class PageViewModel : ObservableObject
         _active = true;
         S.Hub.Changed += OnChanged;
         S.Hub.Notification += Notified;
-        var revision = S.Hub.State.LibraryRevision;
-        if (!Loaded || revision != _revision)
-        {
-            _revision = revision;
-            _ = LoadAsync();
-        }
-        else
+        if (!Follow(read: !Loaded))
         {
             OnActivated();
         }
+    }
+
+    /// <summary>
+    /// What of the library the page shows (docs/core-api.md, "Long lists"). A song played and a heart change the library too, and
+    /// thousands of rows are not read again for what they do not show.
+    /// </summary>
+    protected virtual LibraryParts Shows => LibraryParts.All;
+
+    /// <summary>The page's songs whose hearts it does not read itself: they are asked about again when a heart was given or taken.</summary>
+    protected virtual IEnumerable<TrackItem> Hearted => [];
+
+    /// <summary>Loads the page again if the library has changed in what it shows, or anyway; true when it does.</summary>
+    private bool Follow(bool read = false)
+    {
+        LibraryRevisions now;
+        try
+        {
+            now = S.Core.LibraryRevisions(); // answered at once (docs/core-api.md)
+        }
+        catch (CoreQueryException)
+        {
+            var all = S.Hub.State.LibraryRevision;
+            now = new(all, all, all, all, all);
+        }
+
+        var hearts = now.Favorites != _hearts;
+        _hearts = now.Favorites;
+        if (read || now.Of(Shows) != _read)
+        {
+            _read = now.Of(Shows);
+            _ = LoadAsync();
+            return true;
+        }
+
+        if (hearts)
+        {
+            S.Hearts.AskAgain(Hearted);
+        }
+
+        return false;
     }
 
     /// <summary>Shown again with nothing to reload: a page catches up on what it missed while hidden.</summary>
@@ -196,12 +233,10 @@ public abstract partial class PageViewModel : ObservableObject
 
     private void OnChanged(SliceChange changes)
     {
-        var state = S.Hub.State;
-        OnSlices(changes, state);
-        if (changes.HasFlag(SliceChange.Library) && state.LibraryRevision != _revision)
+        OnSlices(changes, S.Hub.State);
+        if (changes.HasFlag(SliceChange.Library))
         {
-            _revision = state.LibraryRevision;
-            _ = LoadAsync();
+            Follow();
         }
     }
 }

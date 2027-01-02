@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
@@ -59,6 +60,11 @@ internal static partial class AppXaml
         return null;
     }
 
+    /// <summary>The type sizes that are resources of the look, by their keys (Theming/LookResources): JfType13 is 13 at the standard Text Size.</summary>
+    public static Dictionary<string, double> TypeSizes() =>
+        SizeList().Match(File.ReadAllText(Path.Combine(Folder, "Theming", "LookResources.cs"))).Groups[1].Value
+            .Split(',', StringSplitOptions.TrimEntries).ToDictionary(size => "JfType" + size, size => double.Parse(size, CultureInfo.InvariantCulture), StringComparer.Ordinal);
+
     public static string? Key(XElement element) => (string?)element.Attribute(XName.Get("Key", XamlNamespace));
 
     /// <summary>The key of the style a style is based on.</summary>
@@ -83,4 +89,7 @@ internal static partial class AppXaml
 
     [GeneratedRegex(@"(\w+)\}?$")]
     private static partial Regex ReferencedKey();
+
+    [GeneratedRegex(@"double\[\] Sizes = \[([\d., ]+)\]")]
+    private static partial Regex SizeList();
 }

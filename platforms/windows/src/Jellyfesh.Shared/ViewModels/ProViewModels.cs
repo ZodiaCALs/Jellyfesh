@@ -43,7 +43,7 @@ public interface IProStore
 /// Code refused a code. "Today" is the calendar day of <c>now</c> in <c>zone</c>; dates are the
 /// localizer's culture's short date.
 /// </summary>
-public static class ProWords
+public static partial class ProWords
 {
     public static string Status(ProState state, ILocalizer l, DateTimeOffset now, TimeZoneInfo zone)
     {
@@ -60,9 +60,16 @@ public static class ProWords
             return l.Get("Pro_Preview");
         }
 
+        // Who is signed in comes first (ADR-0057); a code beside the account has its own line (CodeLine).
+        return state.Account is { } account ? AccountLine(account, l, now, zone) : CodeLine(state, l, now, zone) ?? l.Get("Pro_Inactive");
+    }
+
+    /// <summary>What the checks said of the code that is kept; null without one.</summary>
+    public static string? CodeLine(ProState state, ILocalizer l, DateTimeOffset now, TimeZoneInfo zone)
+    {
         if (state.Code is not { } code)
         {
-            return l.Get("Pro_Inactive");
+            return null;
         }
 
         // Whatever the last check said: signing in is what turns Pro on again (ADR-0054).
@@ -122,7 +129,8 @@ public static class ProWords
     public static string? CodeErrorText(CodeError? error, ILocalizer l, uint? devices = null) => error switch
     {
         CodeError.Malformed => l.Get("Code_Malformed"),
-        CodeError.NotListed or CodeError.Taken => l.Get("Code_NotListed"),
+        CodeError.NotListed => l.Get("Code_NotListed"),
+        CodeError.Taken => l.Get("Code_Taken"),
         CodeError.Offline => l.Get("Code_Offline"),
         CodeError.Unavailable => l.Get("Code_Unavailable"),
         CodeError.Invalid => l.Get("Code_Invalid"),
@@ -143,10 +151,11 @@ public static class ProWords
 }
 
 /// <summary>
-/// Jellyfesh Pro as the Pro slice says (docs/ui.md, "AI Lyrics, Customize and Pro"; ADR-0032): the
-/// status line, Check Again and Remove Code… (asks first) for a code, Buy and Restore Purchases where
-/// this build's store sells it, Enter Code… where codes are taken, and the legal links. One per
-/// window: Settings › Extensions and the Pro sheet show the same.
+/// Jellyfesh Pro as the Pro slice says (docs/ui.md, "AI Lyrics, Customize and Pro"; ADR-0032, ADR-0057):
+/// the status line, Sign In… and what an account has (Your Account…, Sign Out…), Check Again and Remove
+/// Code… (asks first) for a code, Enter Code… where codes are taken, Buy and Restore Purchases where this
+/// build's store sells it, and the legal links. One per window: Settings › Extensions and the Pro sheet
+/// show the same.
 /// </summary>
 public sealed partial class ProViewModel : ObservableObject
 {
@@ -184,6 +193,12 @@ public sealed partial class ProViewModel : ObservableObject
     /// <summary>Raised when Sign In This Device should open, with its dialog's model (ADR-0054).</summary>
     public event Action<SignInDeviceViewModel>? SignInRequested;
 
+    /// <summary>Raised when Sign In to Jellyfesh Pro should open, with its dialog's model (ADR-0057).</summary>
+    public event Action<AccountSignInViewModel>? AccountSignInRequested;
+
+    /// <summary>Raised when Your Account should open, with its dialog's model (ADR-0057).</summary>
+    public event Action<AccountViewModel>? AccountRequested;
+
     public bool IsActive => State.Active;
 
     /// <summary>The status line (ProWords.Status), for today in this PC's time zone.</summary>
@@ -205,21 +220,50 @@ public sealed partial class ProViewModel : ObservableObject
 
     public bool HasSignInBy => SignInByText.Length > 0;
 
-    /// <summary>What entering a code sends, or empty (ADR-0043).</summary>
-    public string SentText => ProWords.Sent(State, _s.L) ?? string.Empty;
+    /// <summary>Sign In…: this build has accounts, and nobody is signed in, or was signed out from elsewhere (ADR-0057).</summary>
+    public bool CanSignInAccount => State is { Accounts: true, Preview: false, Source: not ProSource.Purchased }
+        && (State.Account is { } account ? account.State == AccountState.SignedOut : !State.Active);
+
+    /// <summary>An account is kept here: Sign Out….</summary>
+    public bool HasAccount => State.Account is not null;
+
+    /// <summary>Your Account…, while this PC is signed in to one.</summary>
+    public bool CanOpenAccount => State.Account is { State: not AccountState.SignedOut };
+
+    /// <summary>"Pro of this account works until {date}.", or why Check Again brought nothing for an account without Pro; empty otherwise.</summary>
+    public string AccountText => State.Account is { } account
+        ? ProWords.AccountEnd(account, _s.L, TimeZoneInfo.Local) ?? ProWords.AccountProblem(account, _s.L) ?? string.Empty
+        : string.Empty;
+
+    public bool HasAccountText => AccountText.Length > 0;
+
+    /// <summary>"Your password was made for you. Choose your own.", with Change Password….</summary>
+    public bool HasTemporaryPassword => State.Account is { TemporaryPassword: true, State: not AccountState.SignedOut };
+
+    /// <summary>The line of a code that is kept beside an account, or empty.</summary>
+    public string CodeText => HasAccount ? ProWords.CodeLine(State, _s.L, DateTimeOffset.Now, TimeZoneInfo.Local) ?? string.Empty : string.Empty;
+
+    public bool HasCodeText => CodeText.Length > 0;
+
+    /// <summary>What entering a code sends, where one can be entered or is kept; else empty (ADR-0043).</summary>
+    public string SentText => CanEnterCode || State.Code is not null ? ProWords.Sent(State, _s.L) ?? string.Empty : string.Empty;
 
     public bool HasSentText => SentText.Length > 0;
 
     /// <summary>Remove Code…, while a code is kept.</summary>
     public bool CanRemoveCode => State.Codes && State.Code is not null;
 
-    /// <summary>Check Again: the status line is about a code whose last check failed, or that expired (an extension brings it back).</summary>
+    /// <summary>
+    /// Check Again: the last check of the account or the code failed, or it expired (an extension brings it back),
+    /// or the account has no Pro yet, which it may have got meanwhile.
+    /// </summary>
     public bool CanCheckAgain =>
-        State.Codes && !State.Preview && State.Source is not ProSource.Purchased
-        && State.Code?.State is CodeState.Unchecked or CodeState.Paused or CodeState.Checking or CodeState.Expired;
+        (State.Codes || State.Accounts) && !State.Preview && State.Source is not ProSource.Purchased
+        && (State.Account is { State: not (AccountState.On or AccountState.SignedOut) }
+            || State.Code?.State is CodeState.Unchecked or CodeState.Paused or CodeState.Checking or CodeState.Expired);
 
     /// <summary>A check is running: Check Again reads "Checking…" and is dimmed.</summary>
-    public bool IsChecking => CanCheckAgain && State.Code?.State == CodeState.Checking;
+    public bool IsChecking => CanCheckAgain && (State.Account?.State == AccountState.Checking || State.Code?.State == CodeState.Checking);
 
     /// <summary>"Check Again", or "Checking…" while one runs.</summary>
     public string CheckAgainLabel => IsChecking ? _s.L.Get("Pro_Checking") : _s.L.Get("Pro_CheckAgain");
@@ -285,6 +329,44 @@ public sealed partial class ProViewModel : ObservableObject
 
     [RelayCommand]
     private void EnterCode() => CodeEntryRequested?.Invoke(new CodeEntryViewModel(_s));
+
+    /// <summary>Sign In…, with an account (ADR-0057).</summary>
+    [RelayCommand]
+    private void SignInAccount()
+    {
+        var sheet = new AccountSignInViewModel(_s);
+        sheet.Look();
+        AccountSignInRequested?.Invoke(sheet);
+    }
+
+    /// <summary>Your Account….</summary>
+    [RelayCommand]
+    private void OpenAccount() => ShowAccount(newPassword: false);
+
+    /// <summary>Change Password…, while the password is one that was made for the person: Your Account opens at it.</summary>
+    [RelayCommand]
+    private void ChangePassword() => ShowAccount(newPassword: true);
+
+    /// <summary>Sign Out… asks first. It works without the internet too.</summary>
+    [RelayCommand]
+    private async Task SignOutAccount()
+    {
+        if (State.Account is { } account
+            && await _s.Platform.ConfirmAsync(_s.L.Format("Account_SignOutTitle", account.Name), _s.L.Get("Account_SignOutBody"), _s.L.Get("Menu_SignOut"), _s.L.Get("Action_Cancel")))
+        {
+            _s.Send(new CoreCommand.LeaveAccount());
+        }
+    }
+
+    private void ShowAccount(bool newPassword)
+    {
+        if (CanOpenAccount)
+        {
+            var account = new AccountViewModel(_s, newPassword);
+            account.Load();
+            AccountRequested?.Invoke(account);
+        }
+    }
 
     /// <summary>Sign In This Device…, in Settings and the Pro sheet.</summary>
     [RelayCommand]

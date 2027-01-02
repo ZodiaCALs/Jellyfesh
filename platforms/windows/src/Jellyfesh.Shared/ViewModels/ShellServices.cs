@@ -26,6 +26,7 @@ public sealed class ShellServices
         Time = time;
         Ticker = ticker;
         Thumbnails = new ThumbnailService(hub.Core);
+        Hearts = new Hearts(this);
         Notifications = new NotificationsViewModel(localizer);
         hub.Notification += e =>
         {
@@ -52,13 +53,25 @@ public sealed class ShellServices
 
     public ThumbnailService Thumbnails { get; }
 
+    /// <summary>Which songs are favourites, for the lists that do not say.</summary>
+    public Hearts Hearts { get; }
+
     public NotificationsViewModel Notifications { get; }
 
     /// <summary>Choices kept on this device beside the core's settings (the Panel Material, v0.0.10); in memory unless the app gives a file.</summary>
     public DevicePreferences Device { get; init; } = new(null);
 
+    /// <summary>The language chosen on this device when Jellyfesh started (ADR-0055); null for the system's.</summary>
+    public string? LanguageAtStart { get; init; }
+
     /// <summary>The row of Customize's Shortcut Keys that listens for a key, if one does (ADR-0052).</summary>
     public ShortcutRecorder Recorder { get; } = new();
+
+    /// <summary>
+    /// Where queries run: the thread pool. The portable tests, which have no UI thread for an answer to come back
+    /// to, ask on their own thread, so that nothing of a view model runs beside the test (AppHarness).
+    /// </summary>
+    internal TaskScheduler Background { get; set; } = TaskScheduler.Default;
 
     private const int MaxFailureHandlers = 64;
     private readonly HashSet<ulong> _handled = [];
@@ -117,7 +130,7 @@ public sealed class ShellServices
     {
         try
         {
-            var value = await Task.Run(() => query(Core));
+            var value = await Task.Factory.StartNew(() => query(Core), CancellationToken.None, TaskCreationOptions.DenyChildAttach, Background);
             return QueryResult<T>.Ok(value);
         }
         catch (CoreQueryException e) when (e.IsNotYetAvailable)

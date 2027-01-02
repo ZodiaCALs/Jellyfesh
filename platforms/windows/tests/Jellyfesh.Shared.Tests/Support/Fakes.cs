@@ -169,6 +169,29 @@ internal sealed class FakeCore : ICoreClient
         return FavoriteRows.Any(r => r.Track == track);
     }
 
+    /// <summary>How many songs each FavoritesAmong asked about, in order.</summary>
+    public List<int> FavoriteQuestions { get; } = [];
+
+    public IReadOnlyList<bool> FavoritesAmong(IReadOnlyList<TrackRef> tracks)
+    {
+        Count();
+        lock (FavoriteQuestions)
+        {
+            FavoriteQuestions.Add(tracks.Count);
+        }
+
+        return [.. tracks.Select(t => FavoriteRows.Any(r => r.Track == t))];
+    }
+
+    /// <summary>What LibraryRevisions answers: a test sets another when it changes the library's rows.</summary>
+    public LibraryRevisions Revisions { get; set; } = new(0, 0, 0, 0, 0);
+
+    public LibraryRevisions LibraryRevisions()
+    {
+        Count();
+        return Revisions;
+    }
+
     public string? ArtworkThumbnail(string hash, uint sizePx)
     {
         Count();
@@ -283,6 +306,28 @@ internal sealed class FakeCore : ICoreClient
         ArtworkRequests.Add((url, sizePx));
         return SourceArtworkPath(url, sizePx);
     }
+
+    /// <summary>Every ForgetSourceArtwork call, in order.</summary>
+    public List<(string Url, uint SizePx)> ForgottenArtwork { get; } = [];
+
+    public bool ForgetSourceArtwork(string url, uint sizePx)
+    {
+        Count();
+        ForgottenArtwork.Add((url, sizePx));
+        return true;
+    }
+
+    /// <summary>The languages SetLanguage told the core, in order.</summary>
+    public List<string> Languages { get; } = [];
+
+    public void SetLanguage(string language) => Languages.Add(language);
+
+    /// <summary>What SetSystemProxies registered.</summary>
+    public Func<string, IReadOnlyList<string>>? SystemProxies { get; private set; }
+
+    public void SetSystemProxies(Func<string, IReadOnlyList<string>> proxiesFor) => SystemProxies = proxiesFor;
+
+    public bool ProxyAddressOk(string address) => address.Contains("://", StringComparison.Ordinal);
 
     public string? LocalizedSettingsSchema(string plugin, string language)
     {

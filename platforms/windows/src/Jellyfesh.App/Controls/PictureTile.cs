@@ -1,4 +1,3 @@
-using Jellyfesh.App.Theming;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -24,7 +23,7 @@ public sealed partial class PictureTile : RadioButton
     {
         Style = (Style)Application.Current.Resources["JfChoiceTileStyle"];
         var ring = new ChoiceRing();
-        ring.Children.Add(new Border { CornerRadius = new CornerRadius(TokenValues.Number("Radius.Md")), Child = _picture });
+        ring.Children.Add(new Border { Style = (Style)Application.Current.Resources["JfChoicePictureStyle"], Child = _picture });
         var tile = new StackPanel { Spacing = 4 };
         tile.Children.Add(ring);
         tile.Children.Add(_name);

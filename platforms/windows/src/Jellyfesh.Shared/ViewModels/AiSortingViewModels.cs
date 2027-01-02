@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Jellyfesh.Core;
 using Jellyfesh.Formatting;
@@ -49,15 +48,8 @@ public static class GroupWords
                 return l.Get("Sorting_UnknownLanguage");
         }
 
-        try
-        {
-            var name = CultureInfo.GetCultureInfo(group.Key).DisplayName;
-            return string.IsNullOrWhiteSpace(name) || name == group.Key ? group.Name ?? group.Key : name;
-        }
-        catch (CultureNotFoundException)
-        {
-            return group.Name ?? group.Key;
-        }
+        var name = LanguageNames.Of(group.Key);
+        return string.IsNullOrWhiteSpace(name) || name == group.Key ? group.Name ?? group.Key : name;
     }
 
     private static string Style(SongGroup group, ILocalizer l) => group.Key switch

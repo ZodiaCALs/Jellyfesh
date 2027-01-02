@@ -39,7 +39,7 @@
                 HorizontalAlignment="Center"
                 AutomationProperties.Name="{x:Bind Flow.CodeSpoken, Mode=OneWay}"
                 CharacterSpacing="300"
-                FontSize="40"
+                FontSize="{ThemeResource JfType40}"
                 FontWeight="Bold"
                 Foreground="{ThemeResource JfInk90}"
                 IsTextSelectionEnabled="True"

@@ -2,7 +2,8 @@
 <!--
     The places in the top bar and in the icon rail (ADR-0050; docs/ui.md, "Navigation layouts"). As the
     sidebar's rows (Styles/Controls.xaml, JfSidebarItemStyle): ink-70 at rest, the hover fill and ink-90
-    under the pointer, and the place shown on accent-soft in the accent's text, semibold. A capsule has
+    under the pointer, and the place shown on accent-soft in the accent's text, semibold; that mark glides in
+    from the place before (Controls/Glide), so nothing in the templates clips it. A capsule has
     icon and name, 36 high; a circle has the icon alone, its name in the tooltip: 36 in the bar (32 in the
     narrowest windows) and 44 in the rail (lower in a low window), sizes the bar and the rail set.
       JfPlacePillStyle      a place with its name
@@ -22,9 +23,10 @@
         <Setter Property="Height" Value="36" />
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType13}" />
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="controls:Glide.Mark" Value="Place" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -32,10 +34,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SidebarItem">
-                    <Grid x:Name="Root" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root" Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -51,8 +50,6 @@
                                         <Setter Target="Press.Opacity" Value="1" />
                                         <Setter Target="RestIcon.Foreground" Value="{ThemeResource JfInk90}" />
                                         <Setter Target="RestText.Foreground" Value="{ThemeResource JfInk90}" />
-                                        <Setter Target="Scale.ScaleX" Value="0.96" />
-                                        <Setter Target="Scale.ScaleY" Value="0.96" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -75,10 +72,10 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <Grid x:Name="Fills">
-                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" Opacity="0" />
-                            <Border x:Name="Press" Background="{ThemeResource JfFillPress}" Opacity="0" />
+                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                            <Border x:Name="Press" Background="{ThemeResource JfFillPress}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         </Grid>
-                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" Opacity="0" />
+                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         <!-- Both are laid out, so the capsule keeps the room of the heavier name and choosing a place moves nothing beside it. -->
                         <StackPanel x:Name="RestContent" Padding="{TemplateBinding Padding}" Orientation="Horizontal" Spacing="6">
                             <controls:StrokeIcon x:Name="RestIcon" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfInk70}" Size="16" />
@@ -104,6 +101,7 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="controls:Glide.Mark" Value="Place" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -111,10 +109,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SidebarItem">
-                    <Grid x:Name="Root" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root" Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -128,8 +123,6 @@
                                     <VisualState.Setters>
                                         <Setter Target="Press.Opacity" Value="1" />
                                         <Setter Target="RestIcon.Foreground" Value="{ThemeResource JfInk90}" />
-                                        <Setter Target="Scale.ScaleX" Value="0.92" />
-                                        <Setter Target="Scale.ScaleY" Value="0.92" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -152,10 +145,10 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <Grid x:Name="Fills">
-                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" Opacity="0" />
-                            <Border x:Name="Press" Background="{ThemeResource JfFillPress}" Opacity="0" />
+                            <Border x:Name="Hover" Background="{ThemeResource JfFillHover}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                            <Border x:Name="Press" Background="{ThemeResource JfFillPress}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         </Grid>
-                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" Opacity="0" />
+                        <Border x:Name="Current" Background="{ThemeResource JfAccentSoft}" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         <controls:StrokeIcon x:Name="RestIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfInk70}" Size="20" />
                         <controls:StrokeIcon x:Name="CurrentIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Data="{TemplateBinding Glyph}" Foreground="{ThemeResource JfAccentText}" Opacity="0" Size="20" />
                     </Grid>
