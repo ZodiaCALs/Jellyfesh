@@ -1208,17 +1208,15 @@ pub fn css(m: Movement, slow: f64) -> String {
     };
     let buttons = |state: &str| PRESSED.map(|b| format!("{b}{state}")).join(",\n");
     let covers = |state: &str, part: &str| COVERS.map(|c| format!("{c}{state} {part}")).join(",\n");
-    let pointed = |part: &str| format!("{},\n{}", covers(":hover", part), covers(":focus-visible", part));
     let mut css = format!(
         "{} {{ transition: {colours}, opacity {}, transform {back}; }}\n\
          {} {{ transform: scale({press}); transition: {colours}, transform {quick}; }}\n\
          .card-cover {{ transition: transform {rise}; }}\n\
-         {} {{ transform: translateY(-{lift}px) scale({grow}); }}\n\
+         .card-cover.pointed {{ transform: translateY(-{lift}px) scale({grow}); }}\n\
          {} {{ transform: scale({press}); transition: transform {quick}; }}\n",
         buttons(""),
         fluid(motion::DUR_1_MS),
         buttons(":active"),
-        pointed(".card-cover"),
         covers(":active", ".card-cover"),
     );
     for (button, part) in PRESSED_PARTS {
@@ -1231,10 +1229,9 @@ pub fn css(m: Movement, slow: f64) -> String {
         // Its play button springs in with it.
         css.push_str(&format!(
             "button.card-play {{ transform: scale({}); }}\n\
-             {},\nbutton.card-play:focus-visible {{ transform: none; }}\n\
+             button.card-play.pointed,\nbutton.card-play:focus-visible {{ transform: none; }}\n\
              button.card-play:active {{ transform: scale({press}); }}\n",
             crate::logic::tokens_css::num(TAKEN_SCALE),
-            pointed("button.card-play"),
         ));
     }
     css.push_str(&marks(&fluid(motion::DUR_1_MS), &back));

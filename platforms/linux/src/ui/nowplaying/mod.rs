@@ -1604,7 +1604,7 @@ impl Backdrop {
         };
         let pictures = self.pictures.clone();
         let wanted = path.clone();
-        app().thumbs.load(ArtKey::File(path), 256, move |texture| {
+        let ticket = app().thumbs.load(ArtKey::File(path), 256, move |texture| {
             let Some(shell) = window::shell() else { return };
             let backdrop = &shell.now_playing.0.backdrop;
             if backdrop.path.borrow().as_ref() != Some(&wanted) {
@@ -1613,6 +1613,9 @@ impl Backdrop {
             let _ = &pictures;
             backdrop.fade_to(texture.cloned());
         });
+        if let Some(ticket) = ticket {
+            ticket.keep();
+        }
     }
 
     /// Crossfades to `texture` (or to the field) on dur-4 with Fluid.

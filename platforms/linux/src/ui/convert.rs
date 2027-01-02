@@ -117,12 +117,19 @@ pub fn track(t: &Track) -> ItemData {
     }
 }
 
-/// A library track with its favourite state (asked on the query thread).
-pub fn track_with_favorite(core: &jf_core::Core, t: &Track) -> ItemData {
-    ItemData {
-        favorite: core.is_favorite(&TrackRef::Library(t.id)).unwrap_or(false),
-        ..track(t)
-    }
+/// Whether each of these library tracks is a favourite, in one question (on the query
+/// thread).
+pub fn hearts_of(core: &jf_core::Core, tracks: &[Track]) -> Vec<bool> {
+    let asked: Vec<TrackRef> = tracks.iter().map(|t| TrackRef::Library(t.id)).collect();
+    core.favorites_among(&asked)
+        .unwrap_or_else(|_| vec![false; tracks.len()])
+}
+
+/// Library tracks with their hearts ([`hearts_of`]).
+pub fn with_hearts(core: &jf_core::Core, tracks: &[Track]) -> Vec<ItemData> {
+    let hearts = hearts_of(core, tracks);
+    let row = |(t, favorite): (&Track, bool)| ItemData { favorite, ..track(t) };
+    tracks.iter().zip(hearts).map(row).collect()
 }
 
 pub fn track_row(r: &TrackRow) -> ItemData {

@@ -151,6 +151,16 @@ fn problem_label() -> gtk::Label {
     problem
 }
 
+/// What was done, where there is nothing else to see of it; hidden until then.
+fn done_label() -> gtk::Label {
+    gtk::Label::builder()
+        .xalign(0.0)
+        .wrap(true)
+        .visible(false)
+        .accessible_role(gtk::AccessibleRole::Status)
+        .build()
+}
+
 fn say(label: &gtk::Label, text: Option<String>) {
     label.set_visible(text.is_some());
     label.set_label(&text.unwrap_or_default());
@@ -496,14 +506,11 @@ impl SignIn {
             button.set_sensitive(!busy);
         }
         self.others.queue_resize();
-        // In the list what went wrong stands over it, as what there is to do.
-        let error = state.account_error.filter(|_| !busy && self.tried.get());
-        say(
-            &self.problem,
-            error
-                .filter(|e| fields || *e != AccountError::Limit)
-                .map(|e| error_text(e, &state)),
-        );
+        // Too many devices: what there is to do stands over their list, and only there.
+        let error = state
+            .account_error
+            .filter(|e| !busy && self.tried.get() && *e != AccountError::Limit);
+        say(&self.problem, error.map(|e| error_text(e, &state)));
         if !fields {
             self.list_devices(&state, busy);
         }
@@ -661,6 +668,7 @@ struct Yours {
     new: adw::PasswordEntryRow,
     change: gtk::Button,
     password_problem: gtk::Label,
+    password_done: gtk::Label,
     add_code: gtk::Button,
     delete: gtk::Button,
     delete_problem: gtk::Label,
@@ -727,6 +735,8 @@ impl Yours {
         passwords.add(&current);
         passwords.add(&new);
         let password_problem = problem_label();
+        // Here, not in a notice: the sheet would be over it.
+        let password_done = done_label();
         let change = gtk::Button::with_label(&tr("Change Password"));
         change.set_halign(gtk::Align::End);
         let under = gtk::Box::new(gtk::Orientation::Vertical, 10);
@@ -739,6 +749,7 @@ impl Yours {
             set(&under, 12);
         }
         under.append(&password_problem);
+        under.append(&password_done);
         under.append(&change);
         passwords.add(&under);
         let add_code = gtk::Button::with_label(&tr("Add a Code…"));
@@ -773,6 +784,7 @@ impl Yours {
             new,
             change,
             password_problem,
+            password_done,
             add_code,
             delete,
             delete_problem,
@@ -800,6 +812,7 @@ impl Yours {
         for field in [&self.current, &self.new] {
             let typed = with(|sheet| {
                 say(&sheet.password_problem, None);
+                say(&sheet.password_done, None);
                 sheet.show();
             });
             field.connect_changed(move |_| typed());
@@ -834,6 +847,7 @@ impl Yours {
         for problem in [
             &self.devices_problem,
             &self.password_problem,
+            &self.password_done,
             &self.delete_problem,
         ] {
             say(problem, None);
@@ -941,7 +955,7 @@ impl Yours {
                     if asked == Asked::Password {
                         self.current.set_text("");
                         self.new.set_text("");
-                        app().toast(&tr("Your password is changed."));
+                        say(&self.password_done, Some(tr("Your password is changed.")));
                     }
                 }
             }
