@@ -41,7 +41,7 @@
                 <Button x:Name="CoverButton" x:Uid="Mini_OpenApp" AutomationProperties.Name="Open Jellyfesh" Click="OnOpenClick" Style="{StaticResource JfBareButtonStyle}" ToolTipService.ToolTip="Open Jellyfesh">
                     <Grid Background="{ThemeResource JfFill}">
                         <controls:StrokeIcon HorizontalAlignment="Center" VerticalAlignment="Center" Data="{StaticResource IconNote}" Foreground="{ThemeResource JfInk30}" Size="24" />
-                        <Image x:Name="Cover" controls:Artwork.Arrives="True" controls:Artwork.Side="96" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" Stretch="UniformToFill" />
+                        <Image x:Name="Cover" controls:Artwork.Arrives="True" controls:Artwork.Side="96" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" controls:Artwork.Next="{x:Bind Player.NextArtworkUri, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" Stretch="UniformToFill" />
                     </Grid>
                 </Button>
                 <!-- Over a cover: its dark, at its full strength under the lines, which are read on it, and fading above them. -->

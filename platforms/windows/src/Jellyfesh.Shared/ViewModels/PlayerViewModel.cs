@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Jellyfesh.Collections;
 using Jellyfesh.Core;
 using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
@@ -103,6 +104,21 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private ArtworkRef? _artworkShown;
     private CancellationTokenSource? _artworkRequest;
+
+    /// <summary>
+    /// The picture of the song that comes next, for the views to have decoded by then: a cover as large as its file is takes
+    /// a moment to read, and the song would come in with an empty frame.
+    /// </summary>
+    [ObservableProperty]
+    private string? _nextArtworkUri;
+
+    /// <summary>The pictures the last songs were shown with and the next one will be, by song: one that comes again has the same.</summary>
+    private readonly Recent<TrackRef, string> _pictures = new(16);
+    private TrackRef? _next;
+    private CancellationTokenSource? _nextRequest;
+
+    /// <summary>How long after a change of the queue the next song's picture is asked for: what plays now comes first, and somebody may be skipping through.</summary>
+    internal TimeSpan NextAfter { get; set; } = TimeSpan.FromMilliseconds(800);
 
     [ObservableProperty]
     private string? _artworkPath;
@@ -481,6 +497,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             CanGoPrevious = q.Length > 0;
             QueuePositionText = q.Position is { } pos ? _s.L.Format("Queue_PositionOf", pos + 1, q.Length) : string.Empty;
             OnPropertyChanged(nameof(QueuePositionText));
+            _ = FetchNextAsync(q.Repeat == RepeatMode.One ? null : q.UpNext.FirstOrDefault()?.Track);
         }
     }
 
@@ -512,7 +529,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             : item.Album is null ? Artist
             : _s.L.Format("Player_ArtistAlbum", Artist, item.Album);
         ShowNames(r.Artists, item is null ? null : Artist, item?.Album, r.AlbumPage);
-        ShowArtwork(item?.Artwork);
+        ShowArtwork(item?.Artwork, null);
         FormatText = string.Empty;
         QualityText = string.Empty;
         FilePath = string.Empty;
@@ -815,7 +832,7 @@ public sealed partial class PlayerViewModel : ObservableObject
             : np.Album is null ? Artist
             : _s.L.Format("Player_ArtistAlbum", Artist, np.Album);
         ShowNames(np?.Artists, np is null ? null : Artist, np?.Album, np?.AlbumPage);
-        ShowArtwork(np?.Artwork);
+        ShowArtwork(np?.Artwork, np?.Track);
         // What is decoded (the core's AudioFormat) once the engine opened the track, else the stream's facts.
         FormatText = np?.Quality is { } decoded && DetailsRows.FormatLine(decoded, _s.L) is { } line
             ? decoded.BitrateKbps is > 0 and { } kbps ? $"{line} · {_s.L.Format("Info_Kbps", kbps)}" : line
@@ -891,9 +908,10 @@ public sealed partial class PlayerViewModel : ObservableObject
     /// <summary>
     /// The picture of what plays: a file as it is; a source picture once the core has it in its
     /// cache (docs/core-api.md, "Covers"), at the size Now Playing draws, with no picture meanwhile.
-    /// The same picture again (a NowPlaying event for the same song) changes nothing.
+    /// The same picture again (a NowPlaying event for the same song) changes nothing. A song whose picture was fetched ahead
+    /// (<see cref="NextArtworkUri"/>), or that played a moment ago, has that one.
     /// </summary>
-    private void ShowArtwork(ArtworkRef? artwork)
+    private void ShowArtwork(ArtworkRef? artwork, TrackRef? song)
     {
         if (artwork == _artworkShown)
         {
@@ -904,10 +922,66 @@ public sealed partial class PlayerViewModel : ObservableObject
         _artworkRequest?.Cancel();
         _artworkRequest = null;
         ArtworkPath = artwork is ArtworkRef.File f ? f.Path : null;
-        ArtworkUri = ArtworkPath is { } path ? FileUris.From(path) : null;
+        if (song is not null && artwork is not null && _pictures.TryGet(song, out var known))
+        {
+            ArtworkUri = known;
+        }
+        else
+        {
+            ArtworkUri = ArtworkPath is { } path ? FileUris.From(path) : null;
+            if (song is not null && ArtworkUri is { } uri)
+            {
+                _pictures.Keep(song, uri);
+            }
+        }
+
         if (artwork is ArtworkRef.Url url)
         {
             _ = LoadSourceArtworkAsync(artwork, url.Address);
+        }
+    }
+
+    /// <summary>Has the picture of the song that comes next fetched: a library song's from the covers its rows have, a source's from the core's cache.</summary>
+    private async Task FetchNextAsync(TrackRef? next)
+    {
+        if (next == _next)
+        {
+            return;
+        }
+
+        _next = next;
+        _nextRequest?.Cancel();
+        _nextRequest = null;
+        if (next is null)
+        {
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _nextRequest = cts;
+        try
+        {
+            await Task.Delay(NextAfter, cts.Token);
+            if (!_pictures.TryGet(next, out var uri))
+            {
+                var path = next switch
+                {
+                    TrackRef.Library song => await _s.Thumbnails.GetAsync((await _s.QueryAsync(c => c.Track(song.Id)?.ArtworkHash)).Value, PlayerArtworkPixels, cts.Token),
+                    TrackRef.Source { Track.ArtworkUrl: { } url } => await _s.Thumbnails.GetSourceAsync(url, PlayerArtworkPixels, cts.Token),
+                    _ => null,
+                };
+                uri = path is null ? null : FileUris.From(path);
+            }
+
+            if (uri is not null && !cts.IsCancellationRequested)
+            {
+                _pictures.Keep(next, uri);
+                NextArtworkUri = uri;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Another song comes next now.
         }
     }
 
@@ -922,6 +996,10 @@ public sealed partial class PlayerViewModel : ObservableObject
             {
                 ArtworkPath = path;
                 ArtworkUri = FileUris.From(path);
+                if (NowPlaying is { } now && now.Artwork == artwork && ArtworkUri is { } uri)
+                {
+                    _pictures.Keep(now.Track, uri);
+                }
             }
         }
         catch (OperationCanceledException)

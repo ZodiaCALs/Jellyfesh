@@ -172,9 +172,9 @@
                                 <Border x:Name="ArtBorder" th:Corners.Fit="True" CornerRadius="{ThemeResource JfRadiusHero}" Background="{ThemeResource JfFill}">
                                     <Grid>
                                         <controls:StrokeIcon x:Name="ArtPlaceholder" Data="{StaticResource IconNote}" Size="64" Foreground="{ThemeResource JfInk30}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <Image x:Name="Art" controls:Artwork.Arrives="True" controls:Artwork.Side="380" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" Stretch="UniformToFill" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" />
+                                        <Image x:Name="Art" controls:Artwork.Arrives="True" controls:Artwork.Side="380" controls:Artwork.Uri="{x:Bind Player.ArtworkUri, Mode=OneWay}" controls:Artwork.Next="{x:Bind Player.NextArtworkUri, Mode=OneWay}" Stretch="UniformToFill" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" />
                                         <!-- Vinyl (ADR-0038 §4): the record in the artwork's place, its label turning while music plays. -->
-                                        <controls:VinylRecord x:Name="Record" ArtworkUri="{x:Bind Player.ArtworkUri, Mode=OneWay}" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" Visibility="Collapsed" />
+                                        <controls:VinylRecord x:Name="Record" AutomationProperties.Name="{x:Bind Player.Album, Mode=OneWay}" Visibility="Collapsed" />
                                     </Grid>
                                 </Border>
                             </Border>

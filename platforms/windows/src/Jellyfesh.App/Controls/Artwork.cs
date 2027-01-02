@@ -35,6 +35,10 @@ public static class Artwork
     public static readonly DependencyProperty ArrivesProperty =
         DependencyProperty.RegisterAttached("Arrives", typeof(bool), typeof(Artwork), new PropertyMetadata(false));
 
+    /// <summary>The picture it is to show next, by its URI: it is decoded by then, and comes at once (the cover of the song after the one that plays).</summary>
+    public static readonly DependencyProperty NextProperty =
+        DependencyProperty.RegisterAttached("Next", typeof(string), typeof(Artwork), new PropertyMetadata(null, OnNextChanged));
+
     /// <summary>On a picture: it has been decoded.</summary>
     private static readonly DependencyProperty IsDecodedProperty =
         DependencyProperty.RegisterAttached("IsDecoded", typeof(bool), typeof(Artwork), new PropertyMetadata(false));
@@ -49,8 +53,8 @@ public static class Artwork
     /// <summary>What the smallest counts for: its Image, and what WinUI keeps with a picture.</summary>
     private const long LeastWeight = 64L << 10;
 
-    /// <summary>The largest that is kept, in pixels across: a page's own cover, not Now Playing's.</summary>
-    private const int LargestKept = 512;
+    /// <summary>The largest that is kept, in pixels across: Now Playing's on a screen of twice the pixels.</summary>
+    private const int LargestKept = 1088;
 
     /// <summary>A picture decoded within this (ms) was there already: kept by WinUI, or a small file on this computer.</summary>
     private const int AtOnce = 50;
@@ -85,11 +89,23 @@ public static class Artwork
 
     public static void SetArrives(DependencyObject d, bool value) => d.SetValue(ArrivesProperty, value);
 
+    public static string? GetNext(DependencyObject d) => (string?)d.GetValue(NextProperty);
+
+    public static void SetNext(DependencyObject d, string? value) => d.SetValue(NextProperty, value);
+
     /// <summary>The picture can be seen: it has been decoded.</summary>
     internal static bool IsDecoded(BitmapImage picture) => (bool)picture.GetValue(IsDecodedProperty);
 
     /// <summary>Whether every picture asked for after the <paramref name="mark"/>th has been decoded, failed, or been replaced.</summary>
     internal static bool SettledSince(int mark) => !Pending.Values.Any(n => n > mark);
+
+    private static void OnNextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is Image image && e.NewValue is string uri && Of(uri, Pixels(image)) is { } picture)
+        {
+            Hold(picture);
+        }
+    }
 
     private static void OnSideChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {

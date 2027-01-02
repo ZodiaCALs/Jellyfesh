@@ -615,6 +615,7 @@ public sealed partial class NowPlayingView : UserControl
             ApplyFrame();
         }
 
+        Record.ArtworkUri = vinyl ? Player.ArtworkUri : null; // not decoded for nobody to see
         Record.SetTurning(VinylMotion.Turns(vinyl, Player.IsPlaying, _open, Shell.ReduceMotion));
     }
 
@@ -697,6 +698,9 @@ public sealed partial class NowPlayingView : UserControl
         {
             case nameof(PlayerViewModel.IsPlaying):
                 ScaleArtwork(animate: true);
+                ApplyVinyl();
+                break;
+            case nameof(PlayerViewModel.ArtworkUri):
                 ApplyVinyl();
                 break;
             case nameof(PlayerViewModel.ArtistParts) or nameof(PlayerViewModel.AlbumPart):

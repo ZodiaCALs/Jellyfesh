@@ -95,6 +95,7 @@ internal sealed class AppHarness : IDisposable
     {
         App = new AppViewModel(Core, Ui, localizer ?? KeyLocalizer.Instance, Platform, PortDrawingTime.Instance, Clock, Timer, device: device);
         App.Services.Background = new HereScheduler();
+        App.Player.NextAfter = Timeout.InfiniteTimeSpan; // nothing of a test goes on by itself
     }
 
     public FakeCore Core { get; } = new();
