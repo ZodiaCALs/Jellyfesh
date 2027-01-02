@@ -12,11 +12,131 @@ Design steps before the first code release are tagged `step-0.x`
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-02
+
+The fourth full release, "Movement": the whole app moves, lyrics light up word
+by word and have a menu of their own, the language is a choice in Settings,
+people sign in to Jellyfesh Pro with an account, its server runs on a NAS too,
+sources can be signed in to from behind a proxy or a VPN, AI Lyrics has ten
+speech models, and the Windows app is tidy inside and out
+([release notes](docs/releases/v0.2.0.md); ADR-0055 to ADR-0059, and changes to
+ADR-0019 and ADR-0030).
+
+### Added
+
+- **Movement** (ADR-0056), in all five apps: pages come from where they are,
+  an album's cover grows into its page and goes back, the mark on a choice
+  glides, panels slide a little to the side chosen, rows glide to their new
+  places, and sheets, menus and Now Playing grow out of what opened them.
+  Settings › Appearance › **Animations** has Lively (the default), Calm and
+  Off. A new page takes clicks from its first frame, and nothing moves in a
+  list while it scrolls. One table (`tests/contract/movement.json`) holds the
+  springs and lengths of every app.
+- **Lyrics word by word** (ADR-0059): a word fills as it is sung and rises, a
+  long note swells letter by letter, and the lines follow one after another.
+  Words Rise, Long Notes Grow and **Estimate the Words** (for lyrics with times
+  for their lines only) are switches of their own.
+- **Lyrics Look** (ADR-0059), the button Aa on the lyrics page: size from 60 %
+  to 200 %, font (any on the device), weight and colour (both Jellyfesh Pro),
+  the words, alignment, translations and romanization, in a menu over the
+  lyrics it changes.
+- **Language** (ADR-0055): Settings › Appearance › Language has System,
+  English, 简体中文, 繁體中文 and 日本語. Sources and the core's messages
+  follow it.
+- **Accounts for Jellyfesh Pro** (ADR-0057): Sign In… with a name and a
+  password, Make an Account…, and Your Account… with its devices, Sign Out,
+  Change Password and Delete Account. The password never leaves the device:
+  a key made from it (PBKDF2-HMAC-SHA-256, 600,000 rounds) does. Codes go on
+  working, and one can be given to an account.
+- **The control panel's Accounts page**: who has an account, with devices and
+  last use; make one, give or take Pro, set a new password, block, delete; and
+  who may make accounts.
+- **The Pro server on a NAS** (ADR-0058), or any computer with Docker:
+  `ghcr.io/zodiacals/jellyfesh-pro-server` for x64 and Arm64, with all records
+  in one folder, reached by Tailscale Funnel, by a Cloudflare Tunnel or at an
+  https address of your own. The control panel's Server page leads through it
+  ([`docs/pro-server.md`](docs/pro-server.md)).
+- **Proxy**: Settings › Sources › Proxy has System, None and Custom (http,
+  https or socks5, with a name and a password, which is kept in the system's
+  keystore) ([`docs/proxy.md`](docs/proxy.md)).
+- **A second way to sign in** for both unofficial plugins: Paste Cookies in
+  NetEase Cloud Music (Unofficial) 0.1.8, a QQ account in QQ Music
+  (Unofficial) 0.1.5.
+- **Plugin API 1.8**: a plugin is told the language, and sends its words in it
+  ([`docs/plugins/authoring.md`](docs/plugins/authoring.md)). Every official and unofficial
+  plugin has English, Japanese, Simplified and Traditional Chinese.
+- **Ten speech models** for AI Lyrics instead of four, chosen in the list in
+  Settings › Extensions, with what each is good at and needs
+  ([`docs/models.md`](docs/models.md)).
+
+### Changed
+
+- **Windows: the app's folder** holds `Jellyfesh.exe`, `App`, `Licences`,
+  `Plugins` and `Uninstall` instead of 445 files and folders. The x64 app takes
+  226 MB instead of 305, Setup 110 MB instead of 158.
+- **Windows: the window's corners** share their centre with the panels in it,
+  and its shadow follows them.
+- **Windows: Customize's Corners, Text Size and Density** shape the whole app;
+  they changed only the mini player.
+- **Customize's lyric settings** (font, size, weight, colour) moved to Lyrics
+  Look and Settings › Appearance › Lyrics; what was chosen moves along.
+- **Jellyfin and Subsonic 0.0.10**: a server's address may be typed without
+  `http://`.
+- **QQ Music 0.0.8**: a network that QQ Music doesn't serve is no longer called
+  a wrong key.
+- **Errors say what is in the way** in your language: a proxy that doesn't
+  answer or wants a password, a network that blocks a service, a wrong clock, a
+  certificate nobody trusts.
+- **The legal texts** name accounts and a server on a NAS.
+
+### Performance
+
+- **Next** in a library of 50,000 songs kept the Linux app busy for 1.8 s after
+  a tour of its pages; now 0.03 s.
+- **A cover is read once** for its colours and backdrops instead of five times,
+  and not again for the next song of its album.
+- **The queue** is written to the disk as what changed, not whole at every
+  song, and **Home** no longer reads every song at each visit.
+- **Linux**: Favourites and an artist's songs make only the rows in sight.
+- **Jellyfesh Web** loads a large library in small steps.
+- **Long lists** in every app read, make and draw only the rows near the screen,
+  are as long as they are from the start, and read again only what changed: a
+  heart or the next song made a page read its whole list again. In a quick scroll
+  on computers without a graphics card: Jellyfesh Web 25 of 178 frames late
+  before, 3 now; Windows 95 % of the frames within 46 ms before, 35 now; Linux
+  28 to 34 ms of work a frame before, 3 to 4 now; macOS no longer freezes on a
+  source's 2,000 liked songs.
+- **Windows:** lists, sheets and menus are made when they are seen, and a song's
+  row has 16 parts instead of 59.
+- **Linux:** the app takes 429 MB of memory after a visit to every page instead of
+  529.
+
 ### Fixed
 
+- **Every proxy was ignored**: sources, covers, downloads and the update check
+  failed where a browser worked.
+- **VPN programs that answer names with addresses of their own** (Clash,
+  sing-box, Surge) shut every source out: the plugin host took them for
+  addresses on the local network.
+- **Android:** the core found no certificates to trust, so https could fail for
+  sources. It reads Android's own now, and those the person added.
+- **Windows:** the taskbar preview's Previous, Play and Next never showed, since
+  v0.0.4, and a button pinned to the taskbar kept the old icon.
+- **Linux, Flatpak:** the bundle left the translations out, so the app was in
+  English whatever the desktop's language.
+- **macOS:** the third-party notices were missing from the app.
 - **Jellyfesh Web:** switching a source's account while its plugin was still
   starting left the source's lists on "loading" for half a minute, and an answer
   for the account before could show as the new one's.
+- **Linux:** a cover whose request was dropped in a fast scroll was never asked
+  for again.
+- **Jellyfesh Web:** the mini player's and Desktop Lyrics' windows stood without
+  styles for a frame whenever a song's colours changed.
+
+### Security
+
+- **zbus 5.19.3 and 6.12.0**, which connect Jellyfesh to the desktop on Linux:
+  RUSTSEC-2026-0752, a deadlock in D-Bus services.
 
 ## [0.1.2] - 2026-12-30
 
@@ -1394,7 +1514,8 @@ First code release: the Rust core and `jf`, a command-line player
   online sources report, risk register, milestone plan, repository layout,
   lyrics model, proposed design tokens on Misty 1.1 and five icon concepts.
 
-[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/ZodiaCALs/Jellyfesh/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.2.0
 [0.1.2]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.1.2
 [0.1.1]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.1.1
 [0.1.0]: https://github.com/ZodiaCALs/Jellyfesh/releases/tag/v0.1.0

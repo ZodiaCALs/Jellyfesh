@@ -1,6 +1,6 @@
 # Changelog: QQ Music (Unofficial) plugin
 
-## 0.1.5 (Jellyfesh v0.2.0)
+## 0.1.5 (Jellyfesh v0.2.0, 2027-01-02)
 
 * **Sign in with a QQ account.** The QR code was WeChat's alone. Choose **QQ**
   under **Sign In with** in the source's settings, and Sign In with QR Code

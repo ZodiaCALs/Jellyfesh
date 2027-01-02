@@ -1,6 +1,6 @@
 # Changelog: Spotify plugin
 
-## 0.0.10 (Jellyfesh v0.2.0)
+## 0.0.10 (Jellyfesh v0.2.0, 2027-01-02)
 
 * **In your language.** Plugin API 1.8 (the package needs Jellyfesh v0.2.0):
   the steps of the sign-in, what the plugin says when something fails, why a

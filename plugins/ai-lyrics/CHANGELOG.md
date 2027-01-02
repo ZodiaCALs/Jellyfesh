@@ -1,6 +1,6 @@
 # Changelog: AI Lyrics plugin
 
-## 0.0.8 (Jellyfesh v0.2.0)
+## 0.0.8 (Jellyfesh v0.2.0, 2027-01-02)
 
 * **Ten speech models to choose from**, from Tiny (78 MB) to Large (3.1 GB),
   where there were four. The list of on-device models is where one is chosen

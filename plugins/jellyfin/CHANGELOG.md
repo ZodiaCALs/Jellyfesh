@@ -1,6 +1,6 @@
 # Changelog: Jellyfin plugin
 
-## 0.0.10 (Jellyfesh v0.2.0)
+## 0.0.10 (Jellyfesh v0.2.0, 2027-01-02)
 
 * **The server address as you type it.** Without `http://` or `https://`
   Jellyfesh v0.2.0 completes it: http on your local network (`192.168.1.20:8096`,

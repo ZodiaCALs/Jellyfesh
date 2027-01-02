@@ -1,6 +1,6 @@
 # Changelog: NetEase Cloud Music (Unofficial) plugin
 
-## 0.1.8 (Jellyfesh v0.2.0)
+## 0.1.8 (Jellyfesh v0.2.0, 2027-01-02)
 
 * **A second way to sign in: Paste Cookies.** NetEase turns the QR code away on
   some networks and for some accounts (code 8821), more often outside mainland
