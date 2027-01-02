@@ -313,7 +313,7 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
     /// <summary>Waits for a dialog, looks at its shapes and pictures it.</summary>
     private async Task LookAsync(Func<ContentDialog?> dialog, string name)
     {
-        await SmokeTest.UntilAsync(() => dialog() is not null, $"a dialog opens ({name})");
+        await SmokeTest.UntilAsync(() => dialog() is { IsLoaded: true }, $"a dialog opens ({name})"); // not only asked for: one may have to go first
         SmokeShapes.Collect();
         await SmokeTest.FramesAsync(3);
         await shapes.CheckAsync(window, name);
