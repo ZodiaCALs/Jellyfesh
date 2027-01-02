@@ -221,6 +221,35 @@ public sealed record SearchResults(IReadOnlyList<Track> Tracks, IReadOnlyList<Al
     public bool IsEmpty => Tracks.Count == 0 && Albums.Count == 0 && Artists.Count == 0;
 }
 
+/// <summary>
+/// When each part of the library last changed, as the library revision that change made (ICoreClient.LibraryRevisions): a
+/// song played changes <paramref name="Plays"/> alone, a heart <paramref name="Favorites"/> alone, and
+/// <paramref name="All"/> goes up with every change.
+/// </summary>
+public sealed record LibraryRevisions(ulong All, ulong Songs, ulong Playlists, ulong Favorites, ulong Plays)
+{
+    /// <summary>The newest change of these parts: another one than before means that what shows them has changed.</summary>
+    public ulong Of(LibraryParts parts) => parts == LibraryParts.All ? All : Math.Max(
+        Math.Max(parts.HasFlag(LibraryParts.Songs) ? Songs : 0, parts.HasFlag(LibraryParts.Playlists) ? Playlists : 0),
+        Math.Max(parts.HasFlag(LibraryParts.Favorites) ? Favorites : 0, parts.HasFlag(LibraryParts.Plays) ? Plays : 0));
+}
+
+/// <summary>What of the library a page shows: it is read again when one of them has changed, and not for the others.</summary>
+[Flags]
+public enum LibraryParts
+{
+    None = 0,
+
+    /// <summary>Songs, albums, artists, covers and the folders they are in.</summary>
+    Songs = 1,
+    Playlists = 2,
+    Favorites = 4,
+
+    /// <summary>How often each song was played.</summary>
+    Plays = 8,
+    All = Songs | Playlists | Favorites | Plays,
+}
+
 public sealed record LibraryStats(
     ulong Roots,
     ulong Tracks,

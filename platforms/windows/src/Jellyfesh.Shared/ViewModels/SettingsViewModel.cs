@@ -130,13 +130,6 @@ public sealed partial class SettingsViewModel : PageViewModel
     private static readonly TimeSpan EchoGuard = TimeSpan.FromMilliseconds(700);
 
     private bool _syncing;
-
-    /// <summary>
-    /// The Preset menu is changing its own selection (<see cref="UpdatePresetChoice"/>), so the
-    /// change applies no preset. Its own flag: the menu is refreshed after the presets load, which
-    /// without a UI thread (tests) can run beside other edits that <see cref="_syncing"/> would drop.
-    /// </summary>
-    private bool _choosingPreset;
     private long _lastAudioEditMs = long.MinValue / 2;
     private long _lastLookEditMs = long.MinValue / 2;
     private IReadOnlyList<EqPreset> _eqPresets = [];
@@ -168,10 +161,29 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PanelMaterialSolidOnly))]
+    [NotifyPropertyChangedFor(nameof(AnimationsNote))]
     private bool _reduceEffects;
 
     [ObservableProperty]
     private bool _openingAnimation = true;
+
+    /// <summary>Settings › Appearance › Animations (ADR-0056): Lively, Calm, Off. Applied at once, as no look is tried with it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OpeningAnimationPlays))]
+    private Animations _animations;
+
+    /// <summary>Windows' Animation Effects are off, so nothing moves whatever is chosen: the window says.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AnimationsNote))]
+    [NotifyPropertyChangedFor(nameof(OpeningAnimationPlays))]
+    private bool _systemStandsStill;
+
+    /// <summary>What Animations does, or why it does less now.</summary>
+    public string AnimationsNote => S.L.Get(
+        SystemStandsStill ? "Appearance_AnimationsSystemOff" : ReduceEffects ? "Appearance_AnimationsReduced" : "Appearance_AnimationsHint");
+
+    /// <summary>With Animations off the icon does not draw itself either: its switch is greyed.</summary>
+    public bool OpeningAnimationPlays => Animations != Animations.Off && !SystemStandsStill;
 
     /// <summary>Settings › Appearance › Transparency › Panel Material (v0.0.10): Solid (the default) or Frosted.</summary>
     [ObservableProperty]
@@ -203,8 +215,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     public bool PanelMaterialSolidOnly => ReduceEffects || SystemSolidGlass;
 
     // Appearance › Lyrics: the only place the lyrics settings live.
+    /// <summary>The Lyrics Size (ADR-0059) in per cent, 60 to 200: Now Playing's line, translation and romanization.</summary>
     [ObservableProperty]
-    private int _lyricsSizeIndex = 1;
+    private double _lyricsPercent = 100;
 
     /// <summary>Playback › Radio › Explore (ADR-0040): how far Radio reaches; the core applies it from the next refill.</summary>
     [ObservableProperty]
@@ -322,6 +335,9 @@ public sealed partial class SettingsViewModel : PageViewModel
         };
         Updates = new UpdatesViewModel(services);
         Downloads = new DownloadSettingsViewModel(services);
+        Language = new LanguageViewModel(services);
+        LyricsLook = new LyricsLookViewModel(services, Pro, tries: true);
+        Proxy = new ProxyViewModel(services);
         SignIns = new SourceSignIns(services);
         SignIns.Requested += flow => SignInRequested?.Invoke(flow);
         Icons.Add(new AppIconChoice(AppIcons.Automatic, services.L.Get("Icon_Automatic"), iconPreview(AppIcons.Automatic), true));
@@ -353,6 +369,9 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>"50 %": the transparency slider's value for Narrator and the label beside it.</summary>
     public string TransparencyText => S.L.Format("Appearance_TransparencyValue", (int)Math.Round(Transparency));
+
+    /// <summary>"100 %", beside the Lyrics Size.</summary>
+    public string LyricsPercentText => S.L.Format("Appearance_TransparencyValue", (int)Math.Round(LyricsPercent));
 
     /// <summary>"Hue 212": the custom hue slider's value.</summary>
     public string HueText => S.L.Format("Appearance_SwatchName", (int)Math.Round(FixedHue));
@@ -399,6 +418,15 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Settings › Downloads (ADR-0025 §2).</summary>
     public DownloadSettingsViewModel Downloads { get; }
 
+    /// <summary>Settings › Appearance › Language (ADR-0055).</summary>
+    public LanguageViewModel Language { get; }
+
+    /// <summary>Settings › Appearance › Lyrics: the lyrics' font, weight and colour, and words one by one (ADR-0059), tried as every look here.</summary>
+    public LyricsLookViewModel LyricsLook { get; }
+
+    /// <summary>Settings › Sources › Proxy (docs/proxy.md).</summary>
+    public ProxyViewModel Proxy { get; }
+
     /// <summary>The Customize… row's Pro badge: Customize is part of Pro.</summary>
     public bool CustomizeNeedsPro => !Pro.IsActive;
 
@@ -427,6 +455,9 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Raised when a source's sign-in should open (the app shows it in a dialog).</summary>
     public event Action<SignInViewModel>? SignInRequested;
 
+    /// <summary>The library's folders and how much is in them.</summary>
+    protected override LibraryParts Shows => LibraryParts.Songs;
+
     protected override async Task LoadCoreAsync()
     {
         // Shown again after the library changed (a load instead of OnActivated): catch up first.
@@ -436,16 +467,13 @@ public sealed partial class SettingsViewModel : PageViewModel
             var presets = await S.QueryAsync(c => c.EqPresets());
             if (presets.IsOk && presets.Value!.Count > 0)
             {
-                // The menu first, then the presets UpdatePresetChoice waits for: without a UI thread
-                // (in tests) a slice change can run it meanwhile, and it must not read a menu still
-                // being filled.
+                _eqPresets = presets.Value!;
                 Presets.Clear();
-                foreach (var preset in presets.Value!)
+                foreach (var preset in _eqPresets)
                 {
                     Presets.Add(EqPresetChoice.For(preset, S.L));
                 }
 
-                Volatile.Write(ref _eqPresets, presets.Value!);
                 UpdatePresetChoice();
             }
         }
@@ -511,6 +539,11 @@ public sealed partial class SettingsViewModel : PageViewModel
             {
                 extension.Plugin.TrialChanged(state.Trial);
             }
+        }
+
+        if ((changes & (SliceChange.Look | SliceChange.Lyrics | SliceChange.Pro)) != 0)
+        {
+            LyricsLook.Follow(state);
         }
 
         if (changes.HasFlag(SliceChange.Look))
@@ -629,6 +662,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     partial void OnReduceEffectsChanged(bool value) => Change(s => s with { ReduceEffects = value });
 
     /// <summary>Opening Animation (ADR-0047): applied at once; turned on, it plays, so the person sees what they turned on.</summary>
+    partial void OnAnimationsChanged(Animations value) => Change(s => s with { Animations = value });
+
     partial void OnOpeningAnimationChanged(bool value)
     {
         Change(s => s with { OpeningAnimation = value });
@@ -644,15 +679,15 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     partial void OnHomeLayoutChanged(HomeLayout value) => TryLooks(s => s with { HomeLayout = value });
 
-    partial void OnLyricsSizeIndexChanged(int value) => TryLooks(s => s with
+    partial void OnLyricsPercentChanged(double value)
     {
-        LyricsSize = value switch
+        OnPropertyChanged(nameof(LyricsPercentText));
+        if (!_syncing)
         {
-            0 => LyricsSize.Small,
-            2 => LyricsSize.Large,
-            _ => LyricsSize.Medium,
-        },
-    });
+            _lastLookEditMs = Environment.TickCount64;
+            TryLooks(s => s with { LyricsScale = LyricsSizes.Scale(value) });
+        }
+    }
 
     partial void OnLyricsAlignIndexChanged(int value) => TryLooks(s => s with { LyricsAlign = value == 1 ? LyricsAlign.Center : LyricsAlign.Start });
 
@@ -689,7 +724,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// </summary>
     partial void OnSelectedPresetChanged(EqPresetChoice? value)
     {
-        if (!_syncing && !_choosingPreset && value?.Settings is { } preset)
+        if (!_syncing && value?.Settings is { } preset)
         {
             ApplyEq(preset);
         }
@@ -940,7 +975,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>
     /// The Preset menu follows the bands: the core's preset whose gains they have, else Custom, which
-    /// is listed only then. Never called while the menu changes its own selection.
+    /// is listed only then. The menu's own selection, changed here, applies no preset.
     /// </summary>
     private void UpdatePresetChoice()
     {
@@ -951,7 +986,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
         var current = CurrentEq();
         var match = Presets.FirstOrDefault(p => p.Settings is { } s && current.SameGains(s));
-        _choosingPreset = true;
+        var syncing = _syncing;
+        _syncing = true;
         try
         {
             if (match is not null)
@@ -975,7 +1011,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
         finally
         {
-            _choosingPreset = false;
+            _syncing = syncing;
         }
     }
 
@@ -1035,6 +1071,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         _applied = state;
         var s = state.Settings;
         Trial.Update(state.Trial);
+        LyricsLook.Follow(state);
         OnPropertyChanged(nameof(ShowFluidMotion));
         _syncing = true;
         try
@@ -1072,12 +1109,12 @@ public sealed partial class SettingsViewModel : PageViewModel
 
             ReduceEffects = s.ReduceEffects;
             OpeningAnimation = s.OpeningAnimation;
-            LyricsSizeIndex = s.LyricsSize switch
+            Animations = s.Animations;
+            if (!lookEchoes)
             {
-                LyricsSize.Small => 0,
-                LyricsSize.Large => 2,
-                _ => 1,
-            };
+                LyricsPercent = LyricsSizes.Percent(s.LyricsScale);
+            }
+
             LyricsAlignIndex = s.LyricsAlign == LyricsAlign.Center ? 1 : 0;
             SelectedIcon = Icons.FirstOrDefault(i => i.Id == s.AppIcon) ?? Icons[0];
             ShowTranslation = s.ShowTranslation;
@@ -1117,6 +1154,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             SourceSignIns.Sync(SourcePresets, state.Sources, S.L);
             Updates.Update(state.Update, s);
             Downloads.Apply(s, state.Downloads);
+            Proxy.Apply(s.Proxy);
         }
         finally
         {

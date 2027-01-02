@@ -1,3 +1,4 @@
+using Jellyfesh.App.Controls;
 using Jellyfesh.Core;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
@@ -45,7 +46,7 @@ internal sealed class TrackMenu
         _options = options ?? SongMenuOptions.Default;
         _songOf = songOf;
         var l = services.L;
-        Flyout = new MenuFlyout();
+        Flyout = Grow.From(new MenuFlyout());
         _playNext = Item(l.Get("Menu_PlayNext"), () => TrackActions.PlayNext(_s, Items()));
         _playLast = Item(l.Get("Menu_PlayLast"), () => TrackActions.PlayLast(_s, Items()));
         _playlists = new MenuFlyoutSubItem { Text = l.Get("Menu_AddToPlaylist") };

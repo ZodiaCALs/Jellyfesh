@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Windows.Foundation;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace Jellyfesh.App.Controls;
@@ -24,9 +25,15 @@ namespace Jellyfesh.App.Controls;
 /// (v0.1.1: the player bar's transport and Open Files…). Once loaded it follows the nearest
 /// ancestor that sets one (the button template's ContentPresenter, or the control itself) and
 /// redraws when that changes (hover, press, checked, disabled).
+///
+/// A panel with its one path, drawn larger or smaller than the grid by a transform: there are two or three in every
+/// row of a list, and a control with a Viewbox around the path was six elements each.
 /// </remarks>
-public sealed partial class StrokeIcon : ContentControl
+public sealed partial class StrokeIcon : Panel
 {
+    public static readonly DependencyProperty ForegroundProperty =
+        DependencyProperty.Register(nameof(Foreground), typeof(Brush), typeof(StrokeIcon), new PropertyMetadata(null, (d, _) => ((StrokeIcon)d).UpdateBrush()));
+
     public static readonly DependencyProperty DataProperty =
         DependencyProperty.Register(nameof(Data), typeof(string), typeof(StrokeIcon), new PropertyMetadata(string.Empty, (d, _) => ((StrokeIcon)d).UpdateGeometry()));
 
@@ -59,9 +66,10 @@ public sealed partial class StrokeIcon : ContentControl
         StrokeLineJoin = PenLineJoin.Round,
     };
 
-    private readonly Viewbox _box = new() { Stretch = Stretch.Uniform };
+    private readonly CompositeTransform _scale = new();
 
-    private readonly Canvas _canvas = new() { Width = Grid, Height = Grid };
+    /// <summary>The icon's own size.</summary>
+    private Size _box;
 
     /// <summary>The ancestor whose Foreground the glyph takes while it has none of its own, and the callback on it.</summary>
     private (DependencyObject Element, DependencyProperty Property, long Token)? _source;
@@ -71,14 +79,9 @@ public sealed partial class StrokeIcon : ContentControl
 
     public StrokeIcon()
     {
-        IsTabStop = false;
-        HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        VerticalContentAlignment = VerticalAlignment.Stretch;
-        _canvas.Children.Add(_path);
-        _box.Child = _canvas;
-        Content = _box;
+        _path.RenderTransform = _scale;
+        Children.Add(_path);
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
-        RegisterPropertyChangedCallback(ForegroundProperty, (_, _) => UpdateBrush());
         Loaded += (_, _) =>
         {
             FollowSource();
@@ -87,6 +90,13 @@ public sealed partial class StrokeIcon : ContentControl
         };
         Unloaded += (_, _) => StopFollowing();
         UpdateSize();
+    }
+
+    /// <summary>The colour it is drawn in; without one, that of its button's words.</summary>
+    public Brush? Foreground
+    {
+        get => (Brush?)GetValue(ForegroundProperty);
+        set => SetValue(ForegroundProperty, value);
     }
 
     /// <summary>Path markup on the 24-unit grid.</summary>
@@ -149,11 +159,22 @@ public sealed partial class StrokeIcon : ContentControl
         }
     }
 
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        _path.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return _box;
+    }
+
+    /// <summary>In the middle of a room that is larger than the icon; the path has all the room its strokes want, so nothing is cut.</summary>
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var at = new Point((finalSize.Width - _box.Width) / 2, (finalSize.Height - _box.Height) / 2);
+        _path.Arrange(new Rect(at, new Size(Math.Max(Grid, _path.DesiredSize.Width), Math.Max(Grid, _path.DesiredSize.Height))));
+        return finalSize;
+    }
+
     /// <summary>The colour to draw in: its own Foreground, else the one its source gives.</summary>
-    private Brush? Ink =>
-        _source is { } source && ReadLocalValue(ForegroundProperty) == DependencyProperty.UnsetValue
-            ? source.Element.GetValue(source.Property) as Brush ?? Foreground
-            : Foreground;
+    private Brush? Ink => Foreground ?? _source?.Element.GetValue(_source.Value.Property) as Brush;
 
     private void UpdateBrush()
     {
@@ -211,9 +232,13 @@ public sealed partial class StrokeIcon : ContentControl
             }
         }
 
-        Canvas.SetLeft(_path, -left);
-        _canvas.Width = width;
-        _box.Width = box * width / Grid;
-        _box.Height = box;
+        _scale.ScaleX = _scale.ScaleY = box / Grid;
+        _scale.TranslateX = -left * box / Grid;
+        var size = new Size(box * width / Grid, box);
+        if (size != _box)
+        {
+            _box = size;
+            InvalidateMeasure();
+        }
     }
 }

@@ -61,6 +61,10 @@ public static class FfiMapping
             F.TrialChange.LyricsGradual => M.TrialChange.LyricsGradual,
             F.TrialChange.Navigation => M.TrialChange.Navigation,
             F.TrialChange.HomeLayout => M.TrialChange.HomeLayout,
+            F.TrialChange.LyricsFont => M.TrialChange.LyricsFont,
+            F.TrialChange.LyricsWeight => M.TrialChange.LyricsWeight,
+            F.TrialChange.LyricsColour => M.TrialChange.LyricsColour,
+            F.TrialChange.WordByWord => M.TrialChange.WordByWord,
             _ => M.TrialChange.Plugin,
         }),
         t.Plugin,
@@ -293,7 +297,8 @@ public static class FfiMapping
             F.LyricsSource.Plugin p => new M.LyricsOrigin.Plugin(p.Id),
             F.LyricsSource.Made m => new M.LyricsOrigin.Made(m.PluginId, m.Engine),
             _ => null,
-        });
+        },
+        l.Estimated);
 
     public static M.LyricDocument ToModel(F.LyricDoc d) => new(
         d.Language,
@@ -338,6 +343,7 @@ public static class FfiMapping
         PlaceStarts = t.PlaceStarts.ToArray(),
         PlaceLines = t.PlaceLines.ToArray(),
         PlaceCurrent = t.PlaceCurrent.ToArray(),
+        WordHeld = t.WordHeld?.ToArray() ?? [],
     };
 
     public static M.ThemeState ToModel(F.ThemeSnapshot t) => new(
@@ -367,12 +373,7 @@ public static class FfiMapping
         s.HueSource is F.HueSource.Fixed f ? new M.HueSource.Fixed(f.Hue) : new M.HueSource.Artwork(),
         s.ReduceEffects,
         s.Transparency,
-        s.LyricsSize switch
-        {
-            F.LyricsSize.Small => M.LyricsSize.Small,
-            F.LyricsSize.Large => M.LyricsSize.Large,
-            _ => M.LyricsSize.Medium,
-        },
+        s.LyricsScale,
         s.LyricsAlign == F.LyricsAlign.Center ? M.LyricsAlign.Center : M.LyricsAlign.Start,
         s.ShowTranslation,
         s.ShowRomanization,
@@ -412,6 +413,19 @@ public static class FfiMapping
         },
         s.HomeLayout == F.HomeLayout.Compact ? M.HomeLayout.Compact : M.HomeLayout.Shelves,
         s.LyricsGradual,
+        s.LyricsFont,
+        s.LyricsWeight is { } weight ? ToModel(weight) : null,
+        s.LyricsColour is { } colour ? ToModel(colour) : null,
+        s.WordByWord,
+        s.WordRise,
+        s.WordGrow,
+        s.WordEstimate,
+        s.Animations switch
+        {
+            F.Animations.Calm => M.Animations.Calm,
+            F.Animations.Off => M.Animations.Off,
+            _ => M.Animations.Lively,
+        },
         s.Proxy is { } proxy ? ToModel(proxy) : null);
 
     public static M.ProxySettings ToModel(F.ProxySettings p) => new(
@@ -674,13 +688,7 @@ public static class FfiMapping
         l.CornerScale,
         l.Glass,
         l.Aurora,
-        l.Typeface switch
-        {
-            F.Typeface.Rounded => M.Typeface.Rounded,
-            F.Typeface.Serif => M.Typeface.Serif,
-            F.Typeface.Mono => M.Typeface.Mono,
-            _ => M.Typeface.System,
-        },
+        ToModel(l.Typeface),
         l.TextScale,
         l.Density switch
         {
@@ -688,20 +696,8 @@ public static class FfiMapping
             F.Density.Roomy => M.Density.Roomy,
             _ => M.Density.Standard,
         },
-        l.LyricsWeight switch
-        {
-            F.LyricsWeight.Regular => M.LyricsWeight.Regular,
-            F.LyricsWeight.Medium => M.LyricsWeight.Medium,
-            F.LyricsWeight.Semibold => M.LyricsWeight.Semibold,
-            F.LyricsWeight.Heavy => M.LyricsWeight.Heavy,
-            _ => M.LyricsWeight.Bold,
-        },
-        l.LyricsHighlight switch
-        {
-            F.LyricsHighlight.Accent => new M.LyricsHighlight.Accent(),
-            F.LyricsHighlight.Custom c => new M.LyricsHighlight.Custom(c.Rgb & 0xFF_FFFF),
-            _ => new M.LyricsHighlight.Artwork(),
-        },
+        ToModel(l.LyricsWeight),
+        ToModel(l.LyricsHighlight),
         List(l.Sidebar, p => p switch
         {
             F.Place.Albums => M.Place.Albums,
@@ -742,7 +738,51 @@ public static class FfiMapping
         l.Fluid is null ? null : ToModel(l.Fluid),
         l.Vinyl,
         l.MiniWindow is null ? M.MiniWindow.Default : ToModel(l.MiniWindow),
-        List(l.Shortcuts, ToModel));
+        List(l.Shortcuts, ToModel),
+        ToModel(l.LyricsTypeface),
+        l.LyricsFontFamily);
+
+    public static M.Typeface ToModel(F.Typeface t) => t switch
+    {
+        F.Typeface.Rounded => M.Typeface.Rounded,
+        F.Typeface.Serif => M.Typeface.Serif,
+        F.Typeface.Mono => M.Typeface.Mono,
+        _ => M.Typeface.System,
+    };
+
+    public static M.LyricsWeight ToModel(F.LyricsWeight w) => w switch
+    {
+        F.LyricsWeight.Regular => M.LyricsWeight.Regular,
+        F.LyricsWeight.Medium => M.LyricsWeight.Medium,
+        F.LyricsWeight.Semibold => M.LyricsWeight.Semibold,
+        F.LyricsWeight.Heavy => M.LyricsWeight.Heavy,
+        _ => M.LyricsWeight.Bold,
+    };
+
+    public static F.LyricsWeight ToFfi(M.LyricsWeight w) => w switch
+    {
+        M.LyricsWeight.Regular => F.LyricsWeight.Regular,
+        M.LyricsWeight.Medium => F.LyricsWeight.Medium,
+        M.LyricsWeight.Semibold => F.LyricsWeight.Semibold,
+        M.LyricsWeight.Heavy => F.LyricsWeight.Heavy,
+        _ => F.LyricsWeight.Bold,
+    };
+
+    public static M.LyricsHighlight ToModel(F.LyricsHighlight h) => h switch
+    {
+        F.LyricsHighlight.Accent => new M.LyricsHighlight.Accent(),
+        F.LyricsHighlight.Custom c => new M.LyricsHighlight.Custom(c.Rgb & 0xFF_FFFF),
+        _ => new M.LyricsHighlight.Artwork(),
+    };
+
+    public static F.LyricsHighlight ToFfi(M.LyricsHighlight h) => h switch
+    {
+        M.LyricsHighlight.Accent => new F.LyricsHighlight.Accent(),
+        M.LyricsHighlight.Custom c => new F.LyricsHighlight.Custom(c.Rgb & 0xFF_FFFF),
+        _ => new F.LyricsHighlight.Artwork(),
+    };
+
+    public static M.LibraryRevisions ToModel(F.LibraryRevisions r) => new(r.All, r.Songs, r.Playlists, r.Favorites, r.Plays);
 
     // ---- shortcut keys (ADR-0052): the commands, groups and reasons have the same names in both ----
 
@@ -1638,12 +1678,7 @@ public static class FfiMapping
         s.HueSource is M.HueSource.Fixed f ? new F.HueSource.Fixed(f.Hue) : new F.HueSource.Artwork(),
         s.ReduceEffects,
         s.Transparency,
-        s.LyricsSize switch
-        {
-            M.LyricsSize.Small => F.LyricsSize.Small,
-            M.LyricsSize.Large => F.LyricsSize.Large,
-            _ => F.LyricsSize.Medium,
-        },
+        s.LyricsScale,
         s.LyricsAlign == M.LyricsAlign.Center ? F.LyricsAlign.Center : F.LyricsAlign.Start,
         s.ShowTranslation,
         s.ShowRomanization,
@@ -1703,6 +1738,19 @@ public static class FfiMapping
         },
         HomeLayout: s.HomeLayout == M.HomeLayout.Compact ? F.HomeLayout.Compact : F.HomeLayout.Shelves,
         LyricsGradual: s.LyricsGradual,
+        LyricsFont: s.LyricsFont,
+        LyricsWeight: s.LyricsWeight is { } weight ? ToFfi(weight) : null,
+        LyricsColour: s.LyricsColour is { } colour ? ToFfi(colour) : null,
+        WordByWord: s.WordByWord,
+        WordRise: s.WordRise,
+        WordGrow: s.WordGrow,
+        WordEstimate: s.WordEstimate,
+        Animations: s.Animations switch
+        {
+            M.Animations.Calm => F.Animations.Calm,
+            M.Animations.Off => F.Animations.Off,
+            _ => F.Animations.Lively,
+        },
         Proxy: s.Proxy is { } proxy ? ToFfi(proxy) : null);
 
     public static F.ProxySettings ToFfi(M.ProxySettings p) => new(
@@ -1768,7 +1816,8 @@ public static class FfiMapping
             }),
             t.PlaceStarts,
             t.PlaceLines,
-            t.PlaceCurrent);
+            t.PlaceCurrent,
+            t.WordHeld.Length == 0 ? null : t.WordHeld);
 
     private static TOut[] List<TIn, TOut>(IReadOnlyList<TIn>? items, Func<TIn, TOut> map)
     {

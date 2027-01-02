@@ -40,6 +40,9 @@ internal static class Startup
     /// <summary>What Main returns once the app has ended normally.</summary>
     public static int ExitCode { get; set; } = ExitCodes.Ok;
 
+    /// <summary>Restart Now was pressed: how Main starts Jellyfesh again once the window has closed.</summary>
+    public static StartupOptions? RestartWith { get; set; }
+
     /// <summary>The step being run, for the log and for the error message ("While opening the main window: …").</summary>
     public static string Stage { get; private set; } = "starting";
 

@@ -1,5 +1,4 @@
 using Jellyfesh.App.Shell;
-using Jellyfesh.App.Theming;
 using Jellyfesh.Drawing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -23,11 +22,9 @@ public sealed partial class CompactRow : Grid
 
     public CompactRow()
     {
-        Height = CompactGrid.RowHeight;
         Margin = new Thickness(0, 0, CompactGrid.Gap, 0);
         Padding = new Thickness(6, 0, 8, 0);
         ColumnSpacing = 12;
-        CornerRadius = new CornerRadius(TokenValues.Number("Radius.2xl") - 8);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
         ColumnDefinitions.Add(new ColumnDefinition());
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 28 });

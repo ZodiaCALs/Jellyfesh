@@ -1,5 +1,6 @@
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
+using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
@@ -50,7 +51,7 @@ public sealed partial class CardPlayButton : Button
         }
     }
 
-    /// <summary>Fades in or out over dur-1 Fluid (at once with reduced motion) when the card's state changes.</summary>
+    /// <summary>Springs in, or fades, when the card's state changes (Movement.PlayComes).</summary>
     private void Update()
     {
         var shown = _card is not null && _card.IsActive;
@@ -60,6 +61,6 @@ public sealed partial class CardPlayButton : Button
         }
 
         _shown = shown;
-        Motion.Fade(this, shown ? 1 : 0, AppHost.App.ReduceMotion ? TimeSpan.Zero : TokenValues.Duration(1), TokenValues.Fluid);
+        Motion.Show(this, shown, Movement.PlayComes(Motion.Moving));
     }
 }

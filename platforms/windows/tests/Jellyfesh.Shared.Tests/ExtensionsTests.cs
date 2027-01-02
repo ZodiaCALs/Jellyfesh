@@ -304,7 +304,7 @@ public class ExtensionsTests
     {
         using var h = new AppHarness().Started();
         var item = new SpeechModelItem(h.S);
-        item.Update(new SpeechModel("base", "Base", 147_951_465, new SpeechModelStatus.Ready()));
+        item.Update(new SpeechModel("base", "Base", 147_951_465, new SpeechModelStatus.Ready()), used: null);
         await item.DeleteCommand.ExecuteAsync(null);
         Assert.Equal(("Models_DeleteTitle", "Models_DeleteBody", "Action_Delete"), h.Platform.Asked[^1]);
         Assert.Equal(new CoreCommand.DeleteSpeechModel("base"), h.Core.Sent[^1]);

@@ -28,13 +28,6 @@ public static class NowPlayingMotion
     /// <summary>player.artwork-paused-scale.</summary>
     public const double ArtworkPausedScale = 0.88;
 
-
-    /// <summary>lyrics.scale-small.</summary>
-    public const double SmallLyrics = 0.8;
-
-    /// <summary>lyrics.scale-large.</summary>
-    public const double LargeLyrics = 1.2;
-
     /// <summary>lyrics.stagger (Luminous: 40 ms): each following line starts this much after the one above.</summary>
     public static readonly TimeSpan Stagger = TimeSpan.FromMilliseconds(40);
 
@@ -44,6 +37,16 @@ public static class NowPlayingMotion
     /// <summary>The artwork's scale: 1 while playing, 0.88 when paused; always 1 with reduced motion.</summary>
     public static double ArtworkScale(bool playing, bool reduceMotion) =>
         playing || reduceMotion ? 1 : ArtworkPausedScale;
+
+    /// <summary>
+    /// Whether the queue went back to the song before (Previous): the song that played until now, <paramref name="before"/>, is
+    /// the next one. A queue of one or two songs that repeats goes round, which is on.
+    /// </summary>
+    public static bool WentBack(ulong? before, QueueState queue)
+    {
+        ArgumentNullException.ThrowIfNull(queue);
+        return before is { } uid && queue.Length > 2 && queue.UpNext is [var next, ..] && next.Uid == uid;
+    }
 
     /// <summary>The pane width at and above which lyric lines take their full token size (Luminous: 40).</summary>
     public const double FullLyricsWidth = 640;
@@ -55,14 +58,6 @@ public static class NowPlayingMotion
     /// </summary>
     public static double LyricLineSize(double paneWidth, double min, double max) =>
         double.IsFinite(paneWidth) && paneWidth > 0 ? Math.Clamp(max * paneWidth / FullLyricsWidth, min, max) : min;
-
-    /// <summary>The Lyrics size setting as a factor of the token sizes (line, translation, romanization).</summary>
-    public static double LyricsScale(LyricsSize size) => size switch
-    {
-        LyricsSize.Small => SmallLyrics,
-        LyricsSize.Large => LargeLyrics,
-        _ => 1,
-    };
 
     /// <summary>The role of line <paramref name="index"/> when <paramref name="activeIndex"/> is sung (-1: none yet).</summary>
     public static LyricLineRole Role(int index, int activeIndex) =>
@@ -95,10 +90,13 @@ public static class NowPlayingMotion
     /// How much later than the scroll line <paramref name="index"/> starts moving: nothing for the
     /// active line and those above it, then <see cref="Stagger"/> more for each line below it.
     /// </summary>
-    public static TimeSpan CascadeDelay(int index, int activeIndex) =>
+    public static TimeSpan CascadeDelay(int index, int activeIndex) => CascadeDelay(index, activeIndex, Stagger);
+
+    /// <summary>The same with another time between two lines: none has them all start together.</summary>
+    public static TimeSpan CascadeDelay(int index, int activeIndex, TimeSpan stagger) =>
         index <= activeIndex || activeIndex < 0
             ? TimeSpan.Zero
-            : Stagger * Math.Min(index - activeIndex, MaxStaggeredLines);
+            : stagger * Math.Min(index - activeIndex, MaxStaggeredLines);
 
     /// <summary>
     /// The extra offset that makes a line start <paramref name="delay"/> after a scroll of
@@ -111,13 +109,22 @@ public static class NowPlayingMotion
     {
         ArgumentNullException.ThrowIfNull(curve);
         var d = Math.Max(1, duration.TotalMilliseconds);
+        return CascadeLag(distance, delay, d, t => curve.Ease(t / d), samples);
+    }
+
+    /// <summary>The same for a scroll on a pace, a spring's or a curve's.</summary>
+    public static IReadOnlyList<CascadeKeyframe> CascadeLag(double distance, TimeSpan delay, Pace pace, int samples = 24) =>
+        CascadeLag(distance, delay, Math.Max(1, pace.Ends), pace.At, samples);
+
+    private static List<CascadeKeyframe> CascadeLag(double distance, TimeSpan delay, double ends, Func<double, double> at, int samples)
+    {
         var lag = Math.Max(0, delay.TotalMilliseconds);
-        var total = d + lag;
+        var total = ends + lag;
         var frames = new List<CascadeKeyframe>(samples + 1);
         for (var i = 0; i <= samples; i++)
         {
             var t = total * i / samples;
-            var offset = distance * (curve.Ease(t / d) - curve.Ease((t - lag) / d));
+            var offset = distance * (at(t) - at(t - lag));
             frames.Add(new CascadeKeyframe((double)i / samples, i == samples ? 0 : offset));
         }
 

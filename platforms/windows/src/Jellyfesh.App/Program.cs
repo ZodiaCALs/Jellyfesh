@@ -49,7 +49,7 @@ public static class Program
             Startup.EnterStage("loading the Windows App SDK runtime");
             LoadWindowsAppRuntime();
             WinRT.ComWrappersSupport.InitializeComWrappers();
-            SmokeScreenshots.UseLanguage();
+            ShownLanguage.Use(AppHost.Device);
 
             Startup.EnterStage("looking for a Jellyfesh that is already running");
             switch (RedirectToRunningInstance(Startup.SmokeTest ? SmokeTestInstanceKey : InstanceKey))
@@ -84,6 +84,10 @@ public static class Program
                 }
             });
             AppLog.Write($"ended (code {Startup.ExitCode})");
+            if (Startup.RestartWith is { } next)
+            {
+                StartAgain(next.ToString());
+            }
         }
         catch (Exception e)
         {
@@ -107,6 +111,28 @@ public static class Program
         catch (Exception e)
         {
             AppLog.Write("the single-instance key could not be released", e);
+        }
+    }
+
+    /// <summary>
+    /// Restart Now: the window has closed as ever, with the session saved, and another Jellyfesh starts. The Windows App
+    /// SDK's restart ends this process and starts the same executable; it comes back only when it could not.
+    /// </summary>
+    private static void StartAgain(string arguments)
+    {
+        AppLog.Write($"starting again: {arguments}");
+        try
+        {
+            AppLog.Write($"the Windows App SDK could not restart Jellyfesh ({AppInstance.Restart(arguments)})");
+        }
+        catch (Exception e)
+        {
+            AppLog.Write("the Windows App SDK could not restart Jellyfesh", e);
+        }
+
+        if (Environment.ProcessPath is { } path)
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path, arguments) { UseShellExecute = false });
         }
     }
 

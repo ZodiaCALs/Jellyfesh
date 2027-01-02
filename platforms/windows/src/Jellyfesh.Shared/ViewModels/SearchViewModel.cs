@@ -277,6 +277,12 @@ public sealed partial class SearchViewModel(ShellServices services) : PageViewMo
         UpdateTabs();
     }
 
+    /// <summary>What the library finds; the sources are asked once.</summary>
+    protected override LibraryParts Shows => LibraryParts.Songs;
+
+    protected override IEnumerable<TrackItem> Hearted =>
+        Tracks.Concat(OnlineGroups.SelectMany(source => source.Tracks.Concat(source.Kinds.SelectMany(kind => kind.Tracks))));
+
     protected override Task LoadCoreAsync() =>
         string.IsNullOrWhiteSpace(Query) ? Task.CompletedTask : RunAsync(Query, sources: false);
 

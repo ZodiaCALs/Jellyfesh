@@ -43,7 +43,7 @@ public sealed partial class ThemePreview : Grid
     {
         Width = PictureWidth;
         Height = PictureHeight;
-        CornerRadius = new CornerRadius(TokenValues.Number("Radius.Md"));
+        Style = (Style)Application.Current.Resources["JfThemePictureStyle"];
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
         IsHitTestVisible = false;
         Loaded += (_, _) =>

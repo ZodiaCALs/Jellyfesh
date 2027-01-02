@@ -30,14 +30,12 @@ public sealed partial class NowPlayingView : UserControl
     private double _width = 1200;
     private bool _widePane;
     private bool _sungShown;
-    private Storyboard? _transition;
     private Storyboard? _backdropFade;
-    private bool _artworkFromSource;
     private bool _fluidActive;
     private bool _vinyl;
 
-    /// <summary>The key of the artwork's connected animation (mini player or player bar to here).</summary>
-    private const string ArtworkAnimation = "jf-artwork";
+    /// <summary>The look's corners and text size as they show here.</summary>
+    private (double Corners, double TextSize) _measures = (1, 1);
 
     public NowPlayingView()
     {
@@ -91,12 +89,29 @@ public sealed partial class NowPlayingView : UserControl
                 UpdatePanels();
                 ShowFluid();
                 ApplyVinyl();
+                FollowLook();
             }
             else if (e.PropertyName == nameof(AppViewModel.ReduceMotion))
             {
                 ApplyVinyl();
             }
         };
+        Shell.Lyrics.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LyricsPresenter.HasLyrics))
+            {
+                OfferLyricsLook();
+            }
+        };
+        Player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlayerViewModel.IsRemote))
+            {
+                OfferLyricsLook();
+            }
+        };
+        Player.SongChanging += OnSongChanging;
+        Player.HeartPressed += given => Pop.Play(Heart, given);
         ShowNames();
         ApplyVinyl();
     }
@@ -130,7 +145,6 @@ public sealed partial class NowPlayingView : UserControl
         SyncSeek();
         ScaleArtwork(animate: false);
         Animate(opening: true, animate);
-        StartArtworkAnimation(animate);
         PlayButton.Focus(FocusState.Programmatic);
         LyricsPanel.Refresh();
     }
@@ -155,63 +169,49 @@ public sealed partial class NowPlayingView : UserControl
     /// <summary>The artwork and the song, a view of its own on a phone's width.</summary>
     internal void ShowPlayerForSmokeTest() => PlayerTab.IsChecked = true;
 
-    /// <summary>
-    /// The artwork will grow from <paramref name="source"/> when Now Playing opens, where the toolkit
-    /// allows, over switching.morph: as long as Now Playing's own rise (ADR-0045).
-    /// </summary>
-    public void PrepareArtworkFrom(UIElement source)
-    {
-        try
-        {
-            var service = ConnectedAnimationService.GetForCurrentView();
-            service.DefaultDuration = TimeSpan.FromMilliseconds(SwitchMotion.MorphMs);
-            service.PrepareToAnimate(ArtworkAnimation, source);
-            _artworkFromSource = true;
-        }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
-        {
-            _artworkFromSource = false; // the slide and fade alone
-        }
-    }
+    /// <summary>A picture of the artwork sets off for the player, which the window shows again (<see cref="PlayerCover"/>). False when none flies.</summary>
+    public bool SendArtworkBack() => PlayerScroller.Visibility == Visibility.Visible && PlayerCover.Leave(ArtFrame);
 
-    private void StartArtworkAnimation(bool animate)
+    /// <summary>The artwork rests at 88 % while paused and springs back when playing (Movement.Paused); at full size where nothing may move.</summary>
+    private void ScaleArtwork(bool animate) =>
+        Motion.Scale(ArtFrame, NowPlayingMotion.ArtworkScale(Player.IsPlaying, Shell.ReduceMotion), animate && _open ? Movement.Paused(Motion.Moving) : Pace.AtOnce);
+
+    /// <summary>
+    /// Another song: its artwork comes from the side of the queue it is on and the one before leaves the other way, its names
+    /// a moment later (ADR-0056). Called before anything of it shows, so the picture that leaves is still the one there.
+    /// </summary>
+    private void OnSongChanging(bool forward)
     {
-        if (!_artworkFromSource)
+        var moving = Motion.Moving;
+        if (!_open || moving is Moving.Nothing || PlayerScroller.Visibility != Visibility.Visible)
         {
             return;
         }
 
-        _artworkFromSource = false;
-        try
+        if (!_vinyl && Art.Source is { } before)
         {
-            var animation = ConnectedAnimationService.GetForCurrentView().GetAnimation(ArtworkAnimation);
-            if (animation is null)
+            FindName(nameof(GoneFrame));
+            GoneArt.Source = before;
+            (GoneFrame.Width, GoneFrame.Height) = (ArtBorder.ActualWidth, ArtBorder.ActualHeight);
+            GoneFrame.CornerRadius = ArtBorder.CornerRadius;
+            GoneFrame.Visibility = Visibility.Visible;
+            GoneFrame.Opacity = 1;
+            GoneFrame.Translation = default;
+            GoneFrame.Scale = ArtFrame.Scale;
+            GoneFrame.CenterPoint = new((float)(ArtBorder.ActualWidth / 2), (float)(ArtBorder.ActualHeight / 2), 0);
+            Motion.Go(GoneFrame, Movement.SongLeaves(moving, forward), () =>
             {
-                return;
-            }
-
-            if (animate && PlayerScroller.Visibility == Visibility.Visible)
-            {
-                animation.Configuration = new BasicConnectedAnimationConfiguration();
-                animation.TryStart(ArtFrame);
-            }
-            else
-            {
-                animation.Cancel();
-            }
+                GoneFrame.Visibility = Visibility.Collapsed;
+                GoneArt.Source = null; // frees the decoded picture
+            });
         }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+
+        // The artwork's size says whether music plays: it comes to that one.
+        Motion.Come(ArtFrame, Movement.SongComes(moving, forward), size: NowPlayingMotion.ArtworkScale(Player.IsPlaying, Shell.ReduceMotion));
+        foreach (var part in new FrameworkElement[] { TitleRow, SungLine })
         {
-            // Not available here: the slide and fade alone.
+            Motion.Come(part, Movement.NamesCome(moving, forward));
         }
-    }
-
-    /// <summary>The artwork rests at 88 % while paused and springs back when playing (dur-3 Spring); full size with reduced motion.</summary>
-    private void ScaleArtwork(bool animate)
-    {
-        var scale = (float)NowPlayingMotion.ArtworkScale(Player.IsPlaying, Shell.ReduceMotion);
-        var duration = animate && _open && !Shell.ReduceMotion ? TokenValues.Duration(3) : TimeSpan.Zero;
-        Motion.Scale(ArtFrame, scale, duration, TokenValues.Spring);
     }
 
     private void OnArtSizeChanged(object sender, SizeChangedEventArgs e) =>
@@ -220,6 +220,7 @@ public sealed partial class NowPlayingView : UserControl
     public void Close(bool animate)
     {
         _open = false;
+        _lyricsLook?.Hide();
         ApplyVinyl();
         Animate(opening: false, animate);
     }
@@ -255,7 +256,7 @@ public sealed partial class NowPlayingView : UserControl
         if (path != _backdropPath)
         {
             _backdropPath = path;
-            ShowBackdrop(path, animate: _open && !Shell.ReduceMotion);
+            ShowBackdrop(path, animate: _open);
         }
     }
 
@@ -284,8 +285,9 @@ public sealed partial class NowPlayingView : UserControl
         (_front, _back) = (_back, _front);
         _front.Source = path is null ? null : new BitmapImage(new Uri(FileUris.From(path)!));
         var storyboard = new Storyboard();
-        storyboard.Children.Add(Fade(_front, path is null ? 0 : 1, animate ? TokenValues.Duration(4) : TimeSpan.Zero, TokenValues.Fluid));
-        storyboard.Children.Add(Fade(_back, 0, animate ? TokenValues.Duration(4) : TimeSpan.Zero, TokenValues.Fluid));
+        var length = animate ? TimeSpan.FromMilliseconds(Movement.Colours(Motion.Moving).Ms) : TimeSpan.Zero;
+        storyboard.Children.Add(Fade(_front, path is null ? 0 : 1, length, TokenValues.Fluid));
+        storyboard.Children.Add(Fade(_back, 0, length, TokenValues.Fluid));
         var old = _back;
         storyboard.Completed += (_, _) =>
         {
@@ -301,68 +303,43 @@ public sealed partial class NowPlayingView : UserControl
     private static DoubleAnimationUsingKeyFrames Fade(DependencyObject target, double to, TimeSpan duration, CubicBezierCurve curve)
     {
         var animation = new DoubleAnimationUsingKeyFrames();
-        animation.KeyFrames.Add(Key(to, duration, curve));
+        animation.KeyFrames.Add(Motion.Key(to, duration, curve));
         Storyboard.SetTarget(animation, target);
         Storyboard.SetTargetProperty(animation, "Opacity");
         return animation;
     }
 
-    private static SplineDoubleKeyFrame Key(double value, TimeSpan at, CubicBezierCurve curve) => new()
-    {
-        KeyTime = KeyTime.FromTimeSpan(at),
-        Value = value,
-        KeySpline = new KeySpline { ControlPoint1 = new Point(curve.X1, curve.Y1), ControlPoint2 = new Point(curve.X2, curve.Y2) },
-    };
-
     /// <summary>
-    /// Opens with Misty's Deeper motion and closes with Back, at the switching tokens' lengths
-    /// (ADR-0045: 240 and 200 ms); opacity and the slide's translation only, which the compositor
-    /// runs. Reduced motion fades without moving (MOT-12).
+    /// Opens out of the player and goes back into it (ADR-0056). With Lively the backdrop fades in, the artwork flies, and the
+    /// names, the controls, the pane and what is at the top rise after one another; with Calm all of it rises and sinks. The
+    /// stage takes clicks from its first frame, and what is under it from the moment it closes.
     /// </summary>
     private void Animate(bool opening, bool animate)
     {
-        _transition?.Stop();
-        if (!animate)
-        {
-            Surface.Opacity = 1;
-            Slide.Y = 0;
-            Visibility = opening ? Visibility.Visible : Visibility.Collapsed;
-            ViewsChanged?.Invoke(this, EventArgs.Empty);
-            return;
-        }
-
-        // Under reduced motion only a short fade: nothing slides.
-        var reduce = Shell.ReduceMotion;
-        var (duration, distance) = SwitchMotion.NowPlaying(opening, reduce);
+        var moving = animate ? Motion.Moving : Moving.Nothing;
+        Surface.IsHitTestVisible = opening;
         if (opening)
         {
-            Surface.Opacity = 0;
-            Slide.Y = distance;
-        }
-
-        var curve = opening || reduce ? TokenValues.Fluid : TokenValues.Exit;
-        var storyboard = new Storyboard();
-        storyboard.Children.Add(Fade(Surface, opening ? 1 : 0, duration, curve));
-        if (!reduce)
-        {
-            var slide = new DoubleAnimationUsingKeyFrames();
-            slide.KeyFrames.Add(Key(opening ? 0 : distance, duration, curve));
-            Storyboard.SetTarget(slide, Slide);
-            Storyboard.SetTargetProperty(slide, "Y");
-            storyboard.Children.Add(slide);
-        }
-        storyboard.Completed += (_, _) =>
-        {
-            if (!_open)
+            Visibility = Visibility.Visible;
+            Motion.Come(Surface, Movement.NowPlayingComes(moving));
+            var flies = PlayerScroller.Visibility == Visibility.Visible && PlayerCover.Arrive(ArtFrame);
+            if (!flies)
             {
-                Visibility = Visibility.Collapsed;
+                PlayerCover.Forget();
             }
 
-            Surface.Opacity = 1;
-            Slide.Y = 0;
-        };
-        _transition = storyboard;
-        storyboard.Begin();
+            var parts = new FrameworkElement[] { ArtFrame, TitleRow, Dock, SidePanel, TopBar };
+            for (var i = flies ? 1 : 0; i < parts.Length; i++)
+            {
+                Motion.Come(
+                    parts[i], Movement.StageComes(moving, Math.Min(i, 3)), size: i == 0 ? NowPlayingMotion.ArtworkScale(Player.IsPlaying, Shell.ReduceMotion) : 1);
+            }
+        }
+        else
+        {
+            Motion.Go(Surface, Movement.NowPlayingLeaves(moving), () => Visibility = Visibility.Collapsed);
+        }
+
         ViewsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -467,7 +444,7 @@ public sealed partial class NowPlayingView : UserControl
         Transport.Spacing = narrow ? NowPlayingStage.TransportGap(_width) : 8;
         // Narrow: a card with Jellyfesh Web's, Android's and Linux's 32 px corners (off the radius
         // scale, as there); wide: the capsule.
-        Dock.CornerRadius = new CornerRadius(narrow ? 32 : TokenValues.Number("Radius.Full"));
+        Dock.CornerRadius = new CornerRadius(narrow ? 32 * Shell.Look.Corners : TokenValues.Number("Radius.Full"));
         Dock.Margin = narrow ? new Thickness(NowPlayingStage.DockMargin, 0, NowPlayingStage.DockMargin, 12) : medium ? new Thickness(32, 0, 32, 20) : new Thickness(64, 0, 64, 24);
         Dock.Padding = narrow ? new Thickness(NowPlayingStage.DockPadding, 8, NowPlayingStage.DockPadding, 8) : new Thickness(20, 8, 24, 8);
     }
@@ -498,18 +475,33 @@ public sealed partial class NowPlayingView : UserControl
         ArrangePlayer(cover, widePane);
 
         var lyricsWereShown = LyricsPanel.Visibility == Visibility.Visible && SidePanel.Visibility == Visibility.Visible;
-        LyricsPanel.Visibility = LyricsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        QueuePanel.Visibility = QueueTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        InfoPanel.Visibility = InfoTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        CommentsPanel.Visibility = CommentsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ShowPane();
         if (CommentsTab.IsChecked == true)
         {
             Comments.Open();
         }
+        OfferLyricsLook();
         ViewsChanged?.Invoke(this, EventArgs.Empty);
         if (ShowsLyrics && !lyricsWereShown)
         {
             LyricsPanel.Refresh();
+        }
+    }
+
+    /// <summary>The pane its segment has chosen, from the side the segment is on.</summary>
+    private void ShowPane()
+    {
+        var panes = new (RadioButton Tab, FrameworkElement Pane)[] { (LyricsTab, LyricsPanel), (QueueTab, QueuePanel), (InfoTab, InfoPanel), (CommentsTab, CommentsPanel) };
+        var shown = Array.FindIndex(panes, p => p.Pane.Visibility == Visibility.Visible);
+        var chosen = Array.FindIndex(panes, p => p.Tab.IsChecked == true);
+        if (_open && SidePanel.Visibility == Visibility.Visible && shown >= 0 && chosen >= 0 && shown != chosen)
+        {
+            Motion.Swap(panes[shown].Pane, Movement.SectionLeaves(Motion.Moving, chosen > shown), panes[chosen].Pane, Movement.SectionComes(Motion.Moving, chosen > shown));
+        }
+
+        for (var i = 0; i < panes.Length; i++)
+        {
+            panes[i].Pane.Visibility = i == chosen ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -557,11 +549,13 @@ public sealed partial class NowPlayingView : UserControl
         }
 
         var room = Body.ActualHeight - Body.Padding.Top - Body.Padding.Bottom;
-        var larger = NowPlayingStage.Larger(TextScale.Shown, TokenValues.Number("Type.NowPlayingTitle"), TokenValues.Number("Type.NowPlayingArtist"));
+        var text = Shell.Look.TextSize;
+        var larger = NowPlayingStage.Larger(size => TextScale.Shown(size * text), TokenValues.Number("Type.NowPlayingTitle"), TokenValues.Number("Type.NowPlayingArtist"));
         var stage = NowPlayingStage.For(_width, room > 0 ? room : double.PositiveInfinity, _sungShown, larger);
         PlayerPanel.Width = stage.Column;
         ArtFrame.Width = ArtFrame.Height = stage.Artwork;
-        ArtFrame.HorizontalAlignment = _compact || _sungShown ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        Artwork.SetSide(Art, _sungShown ? NowPlayingStage.Cover : NowPlayingStage.Hero); // the largest of the layout, so a window that grows decodes none again
+        ArtPlace.HorizontalAlignment = _compact || _sungShown ? HorizontalAlignment.Center : HorizontalAlignment.Left;
     }
 
     /// <summary>
@@ -576,9 +570,23 @@ public sealed partial class NowPlayingView : UserControl
         ArtFrame.BorderThickness = new Thickness(misty ? 1 : 0);
         ArtFrame.Background = misty ? (Brush)Application.Current.Resources["JfGlassClear"] : null;
         ArtBorder.CornerRadius = _vinyl ? (CornerRadius)Application.Current.Resources["JfFullRadius"]
-            : new CornerRadius(TokenValues.Number(_widePane ? "Artwork.RadiusGrid" : "Artwork.RadiusHero"));
+            : new CornerRadius(TokenValues.Number(_widePane ? "Artwork.RadiusGrid" : "Artwork.RadiusHero") * Shell.Look.Corners);
         ArtBorder.Background = _vinyl ? new SolidColorBrush(VinylRecord.DiscColor) : (Brush)Application.Current.Resources["JfFill"];
         Elevation.Cast(ArtBorder, misty ? 0 : Elevation.Shadow3, Elevation.Stage);
+    }
+
+    /// <summary>The look's corners and text size where they are set in code: the dock, the artwork and its room, and the names under the title.</summary>
+    private void FollowLook()
+    {
+        var measures = (Shell.Look.Corners, Shell.Look.TextSize);
+        if (measures != _measures && _width > 0)
+        {
+            _measures = measures;
+            ArrangeDock(_compact, _width < NowPlayingStage.MediumWidth);
+            ApplyFrame();
+            ShowNames();
+            SizeArtwork();
+        }
     }
 
     /// <summary>
@@ -607,10 +615,10 @@ public sealed partial class NowPlayingView : UserControl
             ApplyFrame();
         }
 
+        Record.ArtworkUri = vinyl ? Player.ArtworkUri : null; // not decoded for nobody to see
         Record.SetTurning(VinylMotion.Turns(vinyl, Player.IsPlaying, _open, Shell.ReduceMotion));
     }
 
-    /// <summary>Vinyl: with Pro it switches the setting, without Pro it opens the Pro sheet (and stays as the look is).</summary>
     /// <summary>
     /// The title bar's height: Now Playing's backdrop fills the window under the title bar, as on
     /// macOS, and its stage (the way back, the panes, the dock) starts below it.
@@ -621,6 +629,7 @@ public sealed partial class NowPlayingView : UserControl
         set => Stage.Margin = new Thickness(0, Math.Max(0, value), 0, 0);
     }
 
+    /// <summary>Vinyl: with Pro it switches the setting, without Pro it opens the Pro sheet (and stays as the look is).</summary>
     private void OnVinylClick(object sender, RoutedEventArgs e)
     {
         var on = LookRules.Vinyl(Shell.Look);
@@ -659,7 +668,7 @@ public sealed partial class NowPlayingView : UserControl
         var link = new NameLink
         {
             Text = part.Text,
-            FontSize = TokenValues.Number("Type.NowPlayingArtist"),
+            FontSize = TokenValues.Number("Type.NowPlayingArtist") * Shell.Look.TextSize,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             IsTabStop = true,
             UseSystemFocusVisuals = true,
@@ -689,6 +698,9 @@ public sealed partial class NowPlayingView : UserControl
         {
             case nameof(PlayerViewModel.IsPlaying):
                 ScaleArtwork(animate: true);
+                ApplyVinyl();
+                break;
+            case nameof(PlayerViewModel.ArtworkUri):
                 ApplyVinyl();
                 break;
             case nameof(PlayerViewModel.ArtistParts) or nameof(PlayerViewModel.AlbumPart):

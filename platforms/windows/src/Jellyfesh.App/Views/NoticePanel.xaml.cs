@@ -1,7 +1,6 @@
-using System.Numerics;
 using Jellyfesh.App.Controls;
 using Jellyfesh.App.Shell;
-using Jellyfesh.App.Theming;
+using Jellyfesh.Drawing;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -12,16 +11,11 @@ namespace Jellyfesh.App.Views;
 
 /// <summary>
 /// One notice at the top of the window: a message of NotificationsViewModel, or a source's list on its way
-/// (GatheringViewModel). It comes in from just above its place and fades out; under Reduce Motion it only
-/// fades. Narrator says it as it comes.
+/// (GatheringViewModel). It drops in from above and goes the same way (Movement.NoticeComes). Narrator says it as it
+/// comes.
 /// </summary>
 public sealed partial class NoticePanel : UserControl
 {
-    private static readonly Vector3 Above = new(0, -12, 0);
-
-    /// <summary>Counts showing and hiding, so a hide that a new notice overtook collapses nothing.</summary>
-    private int _turn;
-
     /// <summary>What Narrator said last of a list on its way.</summary>
     private string _spoken = string.Empty;
     private bool _pointed;
@@ -84,8 +78,8 @@ public sealed partial class NoticePanel : UserControl
         }
     }
 
-    /// <summary>Fades out, then takes no room.</summary>
-    public async void Hide()
+    /// <summary>Goes the way it came, then takes no room.</summary>
+    public void Hide()
     {
         if (!IsShown)
         {
@@ -95,23 +89,11 @@ public sealed partial class NoticePanel : UserControl
         IsShown = false;
         IsHitTestVisible = false;
         _pointed = false; // what takes no pointer does not hear that the one on Dismiss left it either
-        var turn = ++_turn;
-        try
+        Motion.Go(this, Movement.NoticeLeaves(Motion.Moving), () =>
         {
-            var duration = TokenValues.Duration(1);
-            Motion.Fade(this, 0, duration, TokenValues.Exit);
-            await Task.Delay(duration);
-            if (turn == _turn)
-            {
-                Visibility = Visibility.Collapsed;
-                Ring.IsActive = false;
-            }
-        }
-        catch (Exception e)
-        {
-            // async void: an exception would end the app.
-            AppLog.Write("hiding a notice failed", e);
-        }
+            Visibility = Visibility.Collapsed;
+            Ring.IsActive = false;
+        });
     }
 
     private void Fill(string title, string message, bool working, bool rest = false)
@@ -132,11 +114,9 @@ public sealed partial class NoticePanel : UserControl
         }
 
         IsShown = true;
-        _turn++;
         IsHitTestVisible = true;
         Visibility = Visibility.Visible;
-        var still = AppHost.App.ReduceMotion;
-        Motion.Enter(this, still ? Vector3.Zero : Above, TokenValues.Duration(still ? 1 : 2), TokenValues.Fluid);
+        Motion.Come(this, Movement.NoticeComes(Motion.Moving));
     }
 
     private void Announce(string words, bool important)

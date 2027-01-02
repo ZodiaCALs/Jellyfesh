@@ -74,12 +74,15 @@ public abstract record HueSource
     public sealed record Fixed(float Hue) : HueSource;
 }
 
-/// <summary>The size of lyrics on Now Playing: lines, translations and romanizations scale together.</summary>
-public enum LyricsSize
+/// <summary>
+/// How much Jellyfesh moves (Settings › Appearance › Animations; ADR-0056): springy, soft and short, or not at
+/// all. The system's own and Reduce Motion and Transparency still ask for less (<c>Drawing.Movement</c>).
+/// </summary>
+public enum Animations
 {
-    Small,
-    Medium,
-    Large,
+    Lively,
+    Calm,
+    Off,
 }
 
 /// <summary>How lyrics lines line up on Now Playing.</summary>
@@ -165,7 +168,16 @@ public sealed record ProxySettings(
 /// <param name="OpeningAnimation">Settings › Appearance › Opening Animation (ADR-0047).</param>
 /// <param name="Navigation">Settings › Appearance › Layout › Navigation (ADR-0050).</param>
 /// <param name="HomeLayout">Settings › Appearance › Layout › Home (ADR-0050).</param>
+/// <param name="LyricsScale">The Lyrics Size (ADR-0059): the line, the translation and the romanization in Now Playing × it, 0.6 to 2.0.</param>
 /// <param name="LyricsGradual">Settings › Appearance › Lyrics › Gradual Change (ADR-0051).</param>
+/// <param name="LyricsFont">The lyrics' own font (ADR-0059): null for the app's; "system", "rounded", "serif", "mono", or a family on this PC. The look says what to draw.</param>
+/// <param name="LyricsWeight">The lyrics' own weight (Jellyfesh Pro), or null for the look's.</param>
+/// <param name="LyricsColour">The colour of sung words (Jellyfesh Pro), or null for the look's.</param>
+/// <param name="WordByWord">Words light as they are sung, when the lyrics have their times (ADR-0059).</param>
+/// <param name="WordRise">Words Rise: a word goes up a little as it begins.</param>
+/// <param name="WordGrow">Long Notes Grow: a word that is held swells letter by letter.</param>
+/// <param name="WordEstimate">Estimate the Words: the core gives words times in lines that have none.</param>
+/// <param name="Animations">Settings › Appearance › Animations (ADR-0056).</param>
 /// <param name="Proxy">Settings › Sources › Proxy (docs/proxy.md). The core always sends it; null (a record built without it) leaves the core's as it is.</param>
 public sealed record AppSettings(
     AppearancePreference Appearance,
@@ -174,7 +186,7 @@ public sealed record AppSettings(
     HueSource HueSource,
     bool ReduceEffects,
     float Transparency,
-    LyricsSize LyricsSize,
+    float LyricsScale,
     LyricsAlign LyricsAlign,
     bool ShowTranslation,
     bool ShowRomanization,
@@ -204,6 +216,14 @@ public sealed record AppSettings(
     Navigation Navigation = Navigation.Sidebar,
     HomeLayout HomeLayout = HomeLayout.Shelves,
     bool LyricsGradual = true,
+    string? LyricsFont = null,
+    LyricsWeight? LyricsWeight = null,
+    LyricsHighlight? LyricsColour = null,
+    bool WordByWord = true,
+    bool WordRise = true,
+    bool WordGrow = true,
+    bool WordEstimate = false,
+    Animations Animations = Animations.Lively,
     ProxySettings? Proxy = null)
 {
     /// <summary>How see-through glass is by default: the tokens' own alphas (0 solid … 1 clearest).</summary>
@@ -216,7 +236,7 @@ public sealed record AppSettings(
         new HueSource.Artwork(),
         ReduceEffects: false,
         DefaultTransparency,
-        LyricsSize.Medium,
+        LyricsScale: 1f,
         LyricsAlign.Start,
         ShowTranslation: true,
         ShowRomanization: true,

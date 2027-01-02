@@ -1,5 +1,6 @@
 using Jellyfesh.App.Shell;
 using Jellyfesh.App.Theming;
+using Jellyfesh.Drawing;
 using Jellyfesh.Formatting;
 using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
@@ -50,7 +51,7 @@ public sealed partial class RowPlayButton : Button
         if (shown != _shown)
         {
             _shown = shown;
-            Motion.Fade(this, shown ? 1 : 0, AppHost.App.ReduceMotion ? TimeSpan.Zero : TokenValues.Duration(1), TokenValues.Fluid);
+            Motion.Show(this, shown, Movement.Pointed(Motion.Moving));
         }
     }
 }

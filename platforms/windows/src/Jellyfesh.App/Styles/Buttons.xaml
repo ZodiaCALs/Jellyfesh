@@ -23,6 +23,8 @@
                                       and Refresh)
       JfPlaceActionStyle      36 15   beside the places in the top bar and in the icon rail (Open Files…)
       JfHeartCircleStyle      32 13   the heart in rows and in the player bar
+      JfWindowCircleStyle     32 12   the window's own in the title bar (JfWindowCloseStyle: Close, Windows'
+                                      red under the pointer)
       JfSmallTransportStyle   32 13   the mini player's previous and next
       JfSmallCircleStyle      28 13   in rows, cards and notices, and what closes a small window
       JfPlayCircleStyle       54      play on the stage, filled with the accent (JfBarPlayCircleStyle, 44)
@@ -46,10 +48,7 @@
 
     <!-- A capsule: its surface, the ink-06 the pointer lays over it, its words. -->
     <ControlTemplate x:Key="JfPillTemplate" TargetType="Button">
-        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-            <Grid.RenderTransform>
-                <ScaleTransform x:Name="Scale" />
-            </Grid.RenderTransform>
+        <Grid x:Name="Root">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualState x:Name="Normal" />
@@ -61,8 +60,6 @@
                     <VisualState x:Name="Pressed">
                         <VisualState.Setters>
                             <Setter Target="Over.Opacity" Value="1" />
-                            <Setter Target="Scale.ScaleX" Value="0.96" />
-                            <Setter Target="Scale.ScaleY" Value="0.96" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Disabled">
@@ -83,10 +80,7 @@
 
     <!-- The same filled with the accent, which has its own colours under the pointer and pressed. -->
     <ControlTemplate x:Key="JfAccentPillTemplate" TargetType="Button">
-        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-            <Grid.RenderTransform>
-                <ScaleTransform x:Name="Scale" />
-            </Grid.RenderTransform>
+        <Grid x:Name="Root">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualState x:Name="Normal" />
@@ -98,8 +92,6 @@
                     <VisualState x:Name="Pressed">
                         <VisualState.Setters>
                             <Setter Target="Shape.Background" Value="{ThemeResource JfAccentPress}" />
-                            <Setter Target="Scale.ScaleX" Value="0.96" />
-                            <Setter Target="Scale.ScaleY" Value="0.96" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Disabled">
@@ -124,7 +116,7 @@
         <Setter Property="Padding" Value="17,0" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType13}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="controls:StrokeIcon.Drawing" Value="13" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
@@ -165,7 +157,7 @@
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="Padding" Value="11,0" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType12}" />
         <Setter Property="controls:StrokeIcon.Drawing" Value="12" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -174,7 +166,7 @@
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="Padding" Value="12,0" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType12}" />
         <Setter Property="controls:StrokeIcon.Drawing" Value="12" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -207,7 +199,7 @@
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType12}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="controls:StrokeIcon.Drawing" Value="12" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
@@ -224,10 +216,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="HyperlinkButton">
-                    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -239,8 +228,6 @@
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="Over.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.96" />
-                                        <Setter Target="Scale.ScaleY" Value="0.96" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -269,10 +256,10 @@
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalAlignment" Value="Left" />
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType14}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource JfAccentText}" />
-        <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Xs, Kind=Corner}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource JfRadiusXs}" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
         <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource JfSky}" />
@@ -311,7 +298,7 @@
 
     <!-- The same under a page's title: an album's artist. -->
     <Style x:Key="JfTitleLinkStyle" TargetType="HyperlinkButton" BasedOn="{StaticResource JfTextLinkStyle}">
-        <Setter Property="FontSize" Value="{th:Token Key=Type.NowPlayingArtist}" />
+        <Setter Property="FontSize" Value="{ThemeResource JfTypeNowPlayingArtist}" />
     </Style>
 
     <!-- A small pill that switches something ("Edit as Text"): accent words on the accent's soft fill while on. -->
@@ -322,7 +309,7 @@
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType12}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="controls:StrokeIcon.Drawing" Value="12" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
@@ -339,10 +326,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -354,8 +338,6 @@
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="Over.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.96" />
-                                        <Setter Target="Scale.ScaleY" Value="0.96" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -381,8 +363,6 @@
                                         <Setter Target="Shape.Background" Value="{ThemeResource JfAccentSoft}" />
                                         <Setter Target="Content.Foreground" Value="{ThemeResource JfAccentText}" />
                                         <Setter Target="Over.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.96" />
-                                        <Setter Target="Scale.ScaleY" Value="0.96" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="CheckedDisabled">
@@ -437,10 +417,7 @@
 
     <!-- A circle: its surface (none in a bar), the ink-06 the pointer lays over it, its icon, which the pointer brings to full ink. -->
     <ControlTemplate x:Key="JfCircleTemplate" TargetType="Button">
-        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-            <Grid.RenderTransform>
-                <ScaleTransform x:Name="Scale" />
-            </Grid.RenderTransform>
+        <Grid x:Name="Root">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualState x:Name="Normal" />
@@ -454,8 +431,6 @@
                         <VisualState.Setters>
                             <Setter Target="Over.Opacity" Value="1" />
                             <Setter Target="Content.Foreground" Value="{ThemeResource JfInk90}" />
-                            <Setter Target="Scale.ScaleX" Value="0.92" />
-                            <Setter Target="Scale.ScaleY" Value="0.92" />
                         </VisualState.Setters>
                     </VisualState>
                     <VisualState x:Name="Disabled">
@@ -546,6 +521,52 @@
         <Setter Property="BorderThickness" Value="1" />
     </Style>
 
+    <!--
+        Minimise and Maximise in the window's title bar (Views/CaptionButtons): without a surface at rest, as
+        Windows' own. The frame says when the pointer is on one, not XAML.
+    -->
+    <Style x:Key="JfWindowCircleStyle" TargetType="Button" BasedOn="{StaticResource JfBarCircleStyle}">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="controls:StrokeIcon.Drawing" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
+    </Style>
+
+    <!-- Close: the red Windows gives it (#C42B1C, white on it) under the pointer. -->
+    <Style x:Key="JfWindowCloseStyle" TargetType="Button" BasedOn="{StaticResource JfWindowCircleStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Over.Opacity" Value="1" />
+                                        <Setter Target="Content.Foreground" Value="White" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Over.Opacity" Value="0.9" />
+                                        <Setter Target="Content.Foreground" Value="White" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="Shape" CornerRadius="{TemplateBinding CornerRadius}">
+                            <Border x:Name="Over" Background="#C42B1C" Opacity="0" />
+                            <ContentPresenter x:Name="Content" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Open Files…, Back and Refresh in the top bar, Open Files… in the icon rail: beside the places (Styles/Places.xaml), on the same glass and without a surface of their own. -->
     <Style x:Key="JfPlaceActionStyle" TargetType="Button" BasedOn="{StaticResource JfBarCircleStyle}">
         <Setter Property="Width" Value="36" />
@@ -558,6 +579,35 @@
         <Setter Property="Width" Value="32" />
         <Setter Property="Height" Value="32" />
         <Setter Property="controls:StrokeIcon.Drawing" Value="13" />
+    </Style>
+
+    <!-- The same in every row of a list (Controls/RowHeartButton): its fill is its one panel's own, as there are thousands of rows to scroll past. -->
+    <Style x:Key="JfRowHeartStyle" TargetType="Button" BasedOn="{StaticResource JfHeartCircleStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Shape" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Shape.Background" Value="{ThemeResource JfInk06}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Shape.Background" Value="{ThemeResource JfInk06}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter x:Name="Content" HorizontalAlignment="Center" VerticalAlignment="Center" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="JfSmallTransportStyle" TargetType="Button" BasedOn="{StaticResource JfHeartCircleStyle}">
@@ -580,10 +630,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -596,8 +643,6 @@
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="Disc.Background" Value="{ThemeResource JfAccentPress}" />
-                                        <Setter Target="Scale.ScaleX" Value="0.92" />
-                                        <Setter Target="Scale.ScaleY" Value="0.92" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -645,10 +690,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform>
-                            <ScaleTransform x:Name="Scale" />
-                        </Grid.RenderTransform>
+                    <Grid x:Name="Root">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -662,8 +704,6 @@
                                     <VisualState.Setters>
                                         <Setter Target="Over.Opacity" Value="1" />
                                         <Setter Target="Content.Foreground" Value="{ThemeResource JfInk90}" />
-                                        <Setter Target="Scale.ScaleX" Value="0.92" />
-                                        <Setter Target="Scale.ScaleY" Value="0.92" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -689,8 +729,6 @@
                                         <Setter Target="Shape.Background" Value="{ThemeResource JfAccentSoft}" />
                                         <Setter Target="Content.Foreground" Value="{ThemeResource JfAccentText}" />
                                         <Setter Target="Over.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.92" />
-                                        <Setter Target="Scale.ScaleY" Value="0.92" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="CheckedDisabled">
@@ -729,6 +767,47 @@
         <Setter Property="BorderThickness" Value="1" />
     </Style>
 
+    <!-- A colour to choose (the accent's, the lyrics'), as macOS's swatches: a 26 px dot of its Background in a 44 px target, the chosen
+         one ringed in ink-90 1 px outside it; nothing under the pointer. -->
+    <Style x:Key="JfSwatchStyle" TargetType="RadioButton">
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource JfFullRadius}" />
+        <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="3" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver" />
+                                <VisualState x:Name="Pressed" />
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="CheckStates">
+                                <VisualState x:Name="Checked">
+                                    <VisualState.Setters>
+                                        <Setter Target="Ring.Opacity" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Unchecked" />
+                                <VisualState x:Name="Indeterminate" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Ellipse x:Name="Ring" Width="32" Height="32" Opacity="0" Stroke="{ThemeResource JfInk90}" StrokeThickness="2" />
+                        <Ellipse Width="26" Height="26" Fill="{TemplateBinding Background}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!--
         ===== Choices side by side (Lyrics | Queue | Info) =====
         A capsule track and a capsule thumb 3 inside it all round (the track's edge and 2), so the corners
@@ -760,11 +839,12 @@
         <Setter Property="Padding" Value="16,0" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType13}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk70}" />
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="controls:Glide.Mark" Value="Choice" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -795,7 +875,7 @@
                             <VisualStateGroup x:Name="CheckStates">
                                 <VisualState x:Name="Checked">
                                     <VisualState.Setters>
-                                        <Setter Target="Thumb.Opacity" Value="1" />
+                                        <Setter Target="Current.Opacity" Value="1" />
                                         <Setter Target="RestWords.Opacity" Value="0" />
                                         <Setter Target="ChosenWords.Opacity" Value="1" />
                                     </VisualState.Setters>
@@ -805,7 +885,7 @@
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                         <controls:TouchReach />
-                        <Border x:Name="Thumb" Background="{ThemeResource JfCloud}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
+                        <Border x:Name="Current" Background="{ThemeResource JfCloud}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{TemplateBinding CornerRadius}" Opacity="0" />
                         <ContentPresenter x:Name="RestWords" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                           Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
                         <ContentPresenter x:Name="ChosenWords" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"
@@ -832,9 +912,10 @@
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="36" />
         <Setter Property="Padding" Value="16,0" />
-        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType14}" />
         <Setter Property="CornerRadius" Value="{th:Token Key=Radius.Full, Kind=Corner}" />
         <Setter Property="th:Corners.Fit" Value="True" />
+        <Setter Property="controls:Glide.Mark" Value="Place" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
         <Setter Property="FocusVisualMargin" Value="-3" />
         <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource JfAccentText}" />
@@ -842,7 +923,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:SidebarItem">
-                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid x:Name="Root" MinHeight="{TemplateBinding MinHeight}" Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -896,7 +977,7 @@
         <Setter Property="Padding" Value="18,0,0,0" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontSize" Value="{ThemeResource JfType13}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource JfInk90}" />
         <Setter Property="Background" Value="{ThemeResource JfInk06}" />
@@ -926,8 +1007,6 @@
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
                                         <Setter Target="Over.Opacity" Value="1" />
-                                        <Setter Target="Scale.ScaleX" Value="0.96" />
-                                        <Setter Target="Scale.ScaleY" Value="0.96" />
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -979,19 +1058,16 @@
                             Margin="0,0,0,8"
                             Content="{TemplateBinding Header}"
                             ContentTemplate="{TemplateBinding HeaderTemplate}"
-                            FontSize="14"
+                            FontSize="{ThemeResource JfType14}"
                             FontWeight="Normal"
                             Foreground="{ThemeResource JfInk90}"
                             TextWrapping="Wrap"
                             Visibility="Collapsed" />
-                        <Grid x:Name="Pill" Grid.Row="1" MinWidth="96" MinHeight="36" RenderTransformOrigin="0.5,0.5">
+                        <Grid x:Name="Pill" Grid.Row="1" MinWidth="96" MinHeight="36">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Grid.RenderTransform>
-                                <ScaleTransform x:Name="Scale" />
-                            </Grid.RenderTransform>
                             <controls:TouchReach Grid.ColumnSpan="2" />
                             <Border
                                 x:Name="Background"
@@ -1019,13 +1095,13 @@
                                 BackgroundSizing="InnerBorderEdge"
                                 BorderBrush="{ThemeResource JfLineSoft}"
                                 BorderThickness="1"
-                                CornerRadius="{th:Token Key=Radius.Lg, Kind=Corner}">
+                                CornerRadius="{ThemeResource JfRadiusLg}">
                                 <ScrollViewer
                                     x:Name="ScrollViewer"
                                     MinWidth="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.DropDownContentMinWidth}"
                                     AutomationProperties.AccessibilityView="Raw"
                                     BringIntoViewOnFocusChange="{TemplateBinding ScrollViewer.BringIntoViewOnFocusChange}"
-                                    FontSize="14"
+                                    FontSize="{ThemeResource JfType14}"
                                     FontWeight="Normal"
                                     Foreground="{ThemeResource JfInk90}"
                                     HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"

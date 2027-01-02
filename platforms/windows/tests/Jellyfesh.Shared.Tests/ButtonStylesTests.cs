@@ -63,6 +63,8 @@ public class ButtonStylesTests
     [InlineData("JfPageCircleStyle", 36, 15)]
     [InlineData("JfPlaceActionStyle", 36, 15)]
     [InlineData("JfHeartCircleStyle", 32, 13)]
+    [InlineData("JfWindowCircleStyle", 32, 12)]
+    [InlineData("JfWindowCloseStyle", 32, 12)]
     [InlineData("JfSmallTransportStyle", 32, 13)]
     [InlineData("JfSmallCircleStyle", 28, 13)]
     [InlineData("JfCoverSmallCircleStyle", 28, 13)]
@@ -215,6 +217,7 @@ public class ButtonStylesTests
         }
 
         defined.UnionWith(Enumerable.Range(1, 4).Select(i => $"JfAuroraGlow{i}")); // the field's glows, numbered as they are made
+        defined.UnionWith(AppXaml.TypeSizes().Keys); // the look's type sizes, by their numbers
 
         string[] build = ["JfWebsite", "JfEdition", "JfDistribution"]; // what the build wrote into the app, no resources
         var used = AppXaml.Files("*.cs").SelectMany(path => literal.Matches(File.ReadAllText(path)).Select(m => (path, m.Groups[1].Value)))
@@ -259,6 +262,6 @@ public class ButtonStylesTests
     {
         var value = AppXaml.Value(styles, kind, property);
         Assert.True(value is not null, $"{kind} does not say its {property}");
-        return double.Parse(value!, CultureInfo.InvariantCulture);
+        return AppXaml.TypeSizes().TryGetValue(AppXaml.Named(value!), out var size) ? size : double.Parse(value!, CultureInfo.InvariantCulture);
     }
 }

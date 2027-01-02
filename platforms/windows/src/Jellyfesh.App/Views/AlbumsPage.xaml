@@ -28,7 +28,7 @@
             AutomationProperties.Name="Albums"
             IsItemClickEnabled="True"
             ItemClick="OnAlbumClick"
-            ItemContainerStyle="{StaticResource JfLiftTileStyle}"
+            ItemContainerStyle="{StaticResource JfGridTileStyle}"
             ItemTemplate="{StaticResource AlbumTileTemplate}"
             ItemsSource="{x:Bind ViewModel.Albums.Items, Mode=OneWay}"
             SelectionMode="None"

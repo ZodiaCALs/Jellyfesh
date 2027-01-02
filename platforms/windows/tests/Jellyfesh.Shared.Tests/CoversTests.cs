@@ -167,6 +167,37 @@ public class CoversTests
     }
 
     [Fact]
+    public async Task The_cover_of_the_song_that_comes_next_is_fetched_while_the_one_before_it_plays()
+    {
+        using var h = new AppHarness().Started();
+        var player = h.App.Player;
+        player.NextAfter = TimeSpan.Zero;
+        h.Core.TrackRows.Add(new Track(8, "/8.flac", "Tide", "Band", null, null, null, null, null, null, null, 184_000, "flac", "beef"));
+        TrackRef first = new TrackRef.Library(7), second = new TrackRef.Library(8);
+        NowPlayingInfo Plays(ulong uid, TrackRef track, string cover) => new(uid, track, null, $"Song {uid}", "Band", null, 184_000, new ArtworkRef.File(cover), null);
+        h.Emit(new CoreEvent.NowPlaying(Plays(1, first, "/music/a.jpg")));
+        h.Emit(new CoreEvent.Queue(new QueueState(1, 2, 0, new QueueItem(1, first), false, RepeatMode.Off, [new QueueItem(2, second)])));
+        await Poll(() => player.NextArtworkUri is not null);
+        Assert.Equal(FileUris.From("/cache/beef/1024.jpg"), player.NextArtworkUri);
+        Assert.Equal(FileUris.From("/music/a.jpg"), player.ArtworkUri);
+
+        // It comes with that picture, which the views have decoded; the media controls get its file.
+        h.Emit(new CoreEvent.NowPlaying(Plays(2, second, "/music/b.jpg")));
+        Assert.Equal(FileUris.From("/cache/beef/1024.jpg"), player.ArtworkUri);
+        Assert.Equal("/music/b.jpg", player.ArtworkPath);
+
+        // And back: the one before has the picture it had.
+        h.Emit(new CoreEvent.NowPlaying(Plays(1, first, "/music/a.jpg")));
+        Assert.Equal(FileUris.From("/music/a.jpg"), player.ArtworkUri);
+
+        // A song that is over has nothing to fetch for; one that plays again and again neither.
+        var asked = h.Core.QueryCount;
+        h.Emit(new CoreEvent.Queue(new QueueState(2, 2, 1, new QueueItem(2, second), false, RepeatMode.Off, [])));
+        h.Emit(new CoreEvent.Queue(new QueueState(3, 2, 0, new QueueItem(1, first), false, RepeatMode.One, [new QueueItem(2, second)])));
+        Assert.Equal(asked, h.Core.QueryCount);
+    }
+
+    [Fact]
     public async Task A_picture_a_plugin_serves_goes_through_the_core_like_any_other()
     {
         // Items listed without a picture (Subsonic) carry a jellyfesh-artwork:// reference.

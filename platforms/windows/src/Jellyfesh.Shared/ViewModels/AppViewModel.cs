@@ -15,7 +15,7 @@ namespace Jellyfesh.ViewModels;
 public sealed partial class AppViewModel : ObservableObject, IDisposable
 {
     private bool _systemIsDark;
-    private bool _systemReducesMotion;
+    private bool _systemStandsStill;
     private bool _lyricsHidden;
     private bool _disposed;
 
@@ -60,8 +60,17 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _scanText = string.Empty;
 
+    /// <summary>
+    /// How much moves (ADR-0056): Settings › Appearance › Animations, unless Windows' Animation Effects are off or Reduce
+    /// Motion and Transparency is on. Every view asks Drawing/Movement with it.
+    /// </summary>
     [ObservableProperty]
-    private bool _reduceMotion;
+    [NotifyPropertyChangedFor(nameof(ReduceMotion))]
+    private Moving _moving = Moving.Lively;
+
+    /// <summary>How the words of the current lyric line light (ADR-0059): what the person chose, as far as anything moves.</summary>
+    [ObservableProperty]
+    private WordStyle _wordStyle = new(WordLight.Fills, Rises: true, Grows: true);
 
     /// <summary>The look (ADR-0020): the window applies it live.</summary>
     [ObservableProperty]
@@ -70,6 +79,12 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     /// <summary>Now Playing shows Show Translations (ADR-0038 §2): the song's lyrics have a translation with a line.</summary>
     [ObservableProperty]
     private bool _hasTranslation;
+
+    /// <summary>Windows' Animation Effects are off: nothing moves, whatever is chosen.</summary>
+    public bool SystemStandsStill => _systemStandsStill;
+
+    /// <summary>Nothing travels or turns by itself: the record, the Fluid backdrop and the level glyph stand still.</summary>
+    public bool ReduceMotion => !Moving.Travels();
 
     public AppViewModel(
         ICoreClient core,
@@ -86,7 +101,11 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
     {
         var hub = new CoreHub(core, ui);
         var ticker = new PlaybackTicker(time.CreateClock(), clock, timer);
-        Services = new ShellServices(hub, ui, localizer, platform, time, ticker) { Device = device ?? new DevicePreferences(null) };
+        device ??= new DevicePreferences(null);
+        Services = new ShellServices(hub, ui, localizer, platform, time, ticker) { Device = device, LanguageAtStart = AppLanguages.Chosen(device) };
+
+        // Before the first snapshot is read: the plugins' names in it, and what sources say, come in the app's language.
+        core.SetLanguage(localizer.LanguageTag());
         Player = new PlayerViewModel(Services);
         Queue = new QueueViewModel(Services);
         Radio = new RadioViewModel(Services);
@@ -94,6 +113,7 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Lyrics = new LyricsPresenter(time);
         LyricsBar = new LyricsBarPresenter(time);
         Pro = new ProViewModel(Services, store, links);
+        LyricsLook = new LyricsLookViewModel(Services, Pro, tries: false);
         AiLyrics = new AiLyricsViewModel(Services, Pro);
         MiniWindow = new MiniWindowViewModel(Services, Pro, Player);
         Comments = new CommentsViewModel(Services);
@@ -125,6 +145,9 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
 
     /// <summary>The lyrics bar (the player bar's line, Desktop Lyrics).</summary>
     public LyricsBarPresenter LyricsBar { get; }
+
+    /// <summary>The lyrics' menu in Now Playing (ADR-0059).</summary>
+    public LyricsLookViewModel LyricsLook { get; }
 
     /// <summary>Jellyfesh Pro: the Pro sheet and Settings › Extensions show it.</summary>
     public ProViewModel Pro { get; }
@@ -191,11 +214,11 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         Services.Device.Set(PanelMaterials.PreferenceKey, null);
     }
 
-    /// <summary>The system's light/dark choice and its animation setting (UISettings in the app).</summary>
-    public void SetSystemPreferences(bool isDark, bool reducesMotion)
+    /// <summary>The system's light/dark choice, and whether its animations are turned off altogether (UISettings in the app).</summary>
+    public void SetSystemPreferences(bool isDark, bool standsStill)
     {
         _systemIsDark = isDark;
-        _systemReducesMotion = reducesMotion;
+        _systemStandsStill = standsStill;
         UpdateAppearance(Services.Hub.State);
     }
 
@@ -345,6 +368,11 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
             Lyrics.ShowRomanization = state.Settings.ShowRomanization;
         }
 
+        if ((changes & (SliceChange.Settings | SliceChange.Look | SliceChange.Lyrics | SliceChange.Pro)) != 0)
+        {
+            LyricsLook.Follow(state);
+        }
+
         if (changes.HasFlag(SliceChange.Scan))
         {
             IsScanning = state.Scanning;
@@ -387,13 +415,18 @@ public sealed partial class AppViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The lyrics' views draw in the new style as soon as the presenters tell them where the song is.</summary>
+    partial void OnWordStyleChanged(WordStyle value)
+    {
+        Lyrics.Style = LyricsBar.Style = value;
+        Services.Ticker.Invalidate();
+    }
+
     private void UpdateAppearance(CoreSnapshot state)
     {
         var appearance = AppearanceResolver.Effective(state.Settings.Appearance, _systemIsDark);
-        var reduce = state.Settings.ReduceEffects || _systemReducesMotion;
-        Lyrics.ReduceMotion = reduce;
-        LyricsBar.ReduceMotion = reduce;
-        ReduceMotion = reduce;
+        Moving = Movement.Of(state.Settings.Animations, systemLess: false, systemNone: _systemStandsStill, state.Settings.ReduceEffects);
+        WordStyle = Drawing.WordStyle.Of(state.Settings, Moving);
         Appearance = appearance;
         Palette = AppearanceResolver.Palette(state.Theme, appearance);
         BackdropPath = state.Theme?.BackdropFor(appearance);

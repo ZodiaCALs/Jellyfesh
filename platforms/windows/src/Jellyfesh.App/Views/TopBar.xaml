@@ -20,8 +20,8 @@
     IsTabStop="False"
     SizeChanged="OnSizeChanged">
     <Grid>
-        <controls:GlassShadow Level="1" Radius="{th:Token Key=Radius.2xl}" />
-        <Border Background="{ThemeResource JfGlassMist}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{th:Token Key=Radius.2xl, Kind=Corner}" />
+        <controls:GlassShadow Level="1" Radius="{ThemeResource JfPanelRadius}" />
+        <Border Background="{ThemeResource JfGlassMist}" BorderBrush="{ThemeResource JfGlassEdge}" BorderThickness="1" CornerRadius="{ThemeResource JfRadius2xl}" />
         <Grid x:Uid="Sidebar_Bar" Padding="10,0" AutomationProperties.Name="Library Sections">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -49,7 +49,7 @@
                     AutomationProperties.Name="Search"
                     th:Corners.Fit="True"
                     CornerRadius="{th:Token Key=Radius.Full, Kind=Corner}"
-                    FontSize="13"
+                    FontSize="{ThemeResource JfType13}"
                     KeyDown="OnBoxKeyDown"
                     PlaceholderText="Songs, albums and artists"
                     Text="{x:Bind Search.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

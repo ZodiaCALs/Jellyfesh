@@ -1,4 +1,3 @@
-using Jellyfesh.App.Theming;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -26,7 +25,7 @@ public sealed partial class ChoiceRing : Grid
     {
         Padding = new Thickness(4);
         HorizontalAlignment = HorizontalAlignment.Center;
-        _ring.CornerRadius = new CornerRadius(TokenValues.Number("Radius.Lg"));
+        _ring.Style = (Style)Application.Current.Resources["JfChoiceRingStyle"];
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
         Loaded += (_, _) => Follow();
         Unloaded += (_, _) => Follow(stop: true);

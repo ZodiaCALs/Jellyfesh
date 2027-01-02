@@ -25,7 +25,7 @@ public sealed partial class MiniPlayer : UserControl
     public PlayerViewModel Player { get; }
 
     /// <summary>The artwork, where Now Playing's artwork grows from (a connected animation).</summary>
-    public UIElement ArtElement => Art;
+    public FrameworkElement ArtElement => Art;
 
     /// <summary>The person asked for Now Playing.</summary>
     public event EventHandler? OpenRequested;

@@ -3,8 +3,8 @@ namespace Jellyfesh.Drawing;
 /// <summary>
 /// A side or a corner of the mini player's window, which is dragged to change its size (ADR-0049 §1), as
 /// on the Mac (MiniWindowEdge): which part of the outline the pointer is on, and the size and the place a
-/// drag asks for. The sizes the window can have are the core's (ICoreClient.MiniWindowSized). In
-/// effective pixels, y downwards.
+/// drag asks for. The sizes the window can have are the core's (ICoreClient.MiniWindowSized). Desktop
+/// Lyrics' window is sized by its glass in the same way. In effective pixels, y downwards.
 /// </summary>
 /// <param name="Horizontal">-1 the left side, 1 the right one, 0 neither.</param>
 /// <param name="Vertical">-1 the top, 1 the bottom, 0 neither.</param>

@@ -33,10 +33,10 @@ public class ShellLayoutsTests
     [Fact]
     public void The_panel_takes_its_column_and_the_top_bar_the_title_bars_place()
     {
-        Assert.Equal((248.0, 48.0), (Layout(1280, Navigation.Sidebar).Column, Layout(1280, Navigation.Sidebar).Strip));
-        Assert.Equal((80.0, 48.0), (Layout(1280, Navigation.Rail).Column, Layout(1280, Navigation.Rail).Strip));
+        Assert.Equal((248.0, 56.0), (Layout(1280, Navigation.Sidebar).Column, Layout(1280, Navigation.Sidebar).Strip));
+        Assert.Equal((80.0, 56.0), (Layout(1280, Navigation.Rail).Column, Layout(1280, Navigation.Rail).Strip));
         Assert.Equal((0.0, 68.0), (Layout(1280, Navigation.TopBar).Column, Layout(1280, Navigation.TopBar).Strip));
-        Assert.Equal((0.0, 48.0), (Layout(600, Navigation.TopBar).Column, Layout(600, Navigation.TopBar).Strip));
+        Assert.Equal((0.0, 56.0), (Layout(600, Navigation.TopBar).Column, Layout(600, Navigation.TopBar).Strip));
 
         // The pages themselves do not change: their gutters, their room for the player and their titles.
         var sidebar = Layout(1280, Navigation.Sidebar, playing: true);

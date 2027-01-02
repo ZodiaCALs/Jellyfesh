@@ -1,5 +1,3 @@
-using Jellyfesh.App.Theming;
-using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -53,20 +51,8 @@ public sealed partial class KeyCapsRow : StackPanel
             {
                 row.Children.Add(new Border
                 {
-                    MinWidth = 24,
-                    Padding = new Thickness(6, 2, 6, 3),
-                    Background = (Brush)resources["JfFill"],
-                    BorderBrush = (Brush)resources["JfLineSoft"],
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(TokenValues.Number("Radius.Sm")),
-                    Child = new TextBlock
-                    {
-                        Text = cap,
-                        FontSize = 12,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = (Brush)resources["JfInk90"],
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                    },
+                    Style = (Style)resources["JfKeyCapStyle"],
+                    Child = new TextBlock { Text = cap, Style = (Style)resources["JfKeyCapText"] },
                 });
             }
 

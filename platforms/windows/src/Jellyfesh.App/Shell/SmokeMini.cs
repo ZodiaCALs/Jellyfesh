@@ -15,6 +15,13 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
 {
     public async Task RunAsync()
     {
+        if (shots is not null)
+        {
+            // Over and over: when the last song is over, the mini player closes, and the sample album is shorter than this.
+            await shots.PlayAsync();
+            AppHost.Services.Send(new CoreCommand.SetRepeat(RepeatMode.All));
+        }
+
         Startup.EnterStage("smoke test: opening the mini player");
         SmokeShapes.Collect();
         window.EnterCompact(evenWithoutTrack: true);
@@ -40,6 +47,7 @@ internal sealed class SmokeMini(MainWindow window, SmokeScreenshots? shots, Smok
         Startup.EnterStage("smoke test: closing the mini player");
         window.ExitCompact();
         await SmokeTest.UntilAsync(() => window.MiniPlayerShown is null && window.IsShownForSmokeTest, "the app's window comes back");
+        AppHost.Services.Send(new CoreCommand.SetRepeat(RepeatMode.Off));
         await SmokeTest.FramesAsync(3);
     }
 
