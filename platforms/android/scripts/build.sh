@@ -7,7 +7,7 @@
 #   3. generates the UniFFI Kotlin bindings and the design tokens (cargo xtask);
 #   4. notes whether the plugins (dist/plugins/*.jfpkg) are there to bundle;
 #   5. runs ./gradlew :app:assembleRelease, checks that the APK holds libjf_ffi.so and
-#      libc++_shared.so for both ABIs, and copies it to dist/android/;
+#      libc++_shared.so for both ABIs and the baseline profile, and copies it to dist/android/;
 #   6. with --play-bundle, also ./gradlew :app:bundleRelease for Google Play (the distribution
 #      google-play), checked the same way, copied to dist/android/ as
 #      jellyfesh-<version>-google-play-unsigned.aab.
@@ -137,6 +137,9 @@ cd "$android"
 apk="$android/app/build/outputs/apk/release/app-release-unsigned.apk"
 [ -f "$apk" ] || fail "no APK at $apk"
 check_native_libs "$apk" ""
+# What is compiled as the app is installed (app/src/main/baseline-prof.txt, with Compose's own).
+listing="$(unzip -l "$apk")" || fail "cannot list $apk"
+grep "assets/dexopt/baseline.prof$" <<< "$listing" || fail "$apk has no list of what to compile when it is installed"
 version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' "$android/app/build.gradle.kts" | head -1)"
 mkdir -p "$root/dist/android"
 out="$root/dist/android/jellyfesh-${version:-dev}-android-unsigned.apk"

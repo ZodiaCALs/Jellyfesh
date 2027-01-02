@@ -68,6 +68,10 @@ Songs, Albums, Artists, Favourites, a playlist and the rest of the queue are rea
   (`theme/Touches.kt`) where Compose starts a coroutine for each. Nothing above the rows may read where the list is while
   composing: the whole list would be composed for every row that goes by.
 
+* **The first start and the first visit of a page** run what was compiled when the app was installed, instead of what the
+  phone has yet to learn: `app/src/main/baseline-prof.txt` names the app's own code, the bindings and what carries them
+  (Compose brings its own list). `build.sh` checks that the APK has it.
+
 ### Accounts and the models on the device
 
 * **Your Account…**, **Sign In…** and **Make an Account…** (docs/accounts.md) are `settings/AccountSheets.kt` over the
