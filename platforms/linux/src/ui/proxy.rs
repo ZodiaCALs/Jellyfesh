@@ -133,7 +133,9 @@ pub fn proxy_group() -> adw::PreferencesGroup {
     // before them, it is sent again after them.
     let typed: Rc<RefCell<Option<String>>> = Rc::default();
     let send_password = |password: String| {
-        app().send(Command::SetProxyPassword { password });
+        app().send(Command::SetProxyPassword {
+            password: password.into(),
+        });
     };
     let again = typed.clone();
     when_done(&address, move |text| {

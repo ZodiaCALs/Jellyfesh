@@ -5,7 +5,8 @@
 // Sign In with QR Code and the Pro sheet), v0.1.1's (the welcome guide, the Download sheet and
 // Now Playing with Vinyl) and v0.1.2's (the opening animation, the plugin guide, the top bar with
 // Compact Home, the icon rail, the mini player's layouts, the shortcut keys in Customize and Sign In
-// This Device), taken from the app running against the mock servers and a generated
+// This Device) and v0.2.0's (the lyrics' menu beside the lyrics, signing in to an account, and Your
+// Account), taken from the app running against the mock servers and a generated
 // music folder (invented names, generated tones and gradient covers): every file name ends in
 // -mock-server.png, and the website captions the ones it shows as sample music or sample data.
 // Only with JF_SCREENSHOTS=1:
@@ -39,6 +40,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { png, taggedWav } from '../mock/media.mjs';
+import { phone, ProAccounts } from '../mock/proaccounts.mjs';
 import { PRO_SERVER, TEST_CODE } from '../mock/procodes.mjs';
 import {
   JELLYFIN,
@@ -594,6 +596,32 @@ test('Now Playing on a desktop', async () => {
   await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
 });
 
+test('the lyrics’ menu beside the lyrics', async () => {
+  // v0.2.0 (ADR-0059): Lyrics Look, open over Now Playing while a line is sung.
+  const menu = page.getByRole('dialog', { name: 'Lyrics Look' });
+  for (const form of Object.keys(FORMS) as Form[]) {
+    await page.setViewportSize(DESKTOP);
+    await holdOnLyrics();
+    await page.setViewportSize(FORMS[form]);
+    await page.getByRole('button', { name: 'Open Now Playing' }).click();
+    // It opens on the pane it showed last.
+    if (!(await page.locator('.line.active').isVisible())) await page.getByRole('button', { name: 'Lyrics', exact: true }).click();
+    await expect(page.locator('.line.active')).toBeVisible();
+    await page.getByRole('button', { name: 'Lyrics Look' }).click();
+    await expect(menu).toBeVisible();
+    for (const appearance of APPEARANCES) {
+      await setLook(appearance);
+      await shot(`lyrics-look-${appearance}-${form}`);
+    }
+    await setLook('light');
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Now Playing' })).toBeHidden();
+  }
+  await page.setViewportSize(DESKTOP);
+});
+
 test('Now Playing on a phone', async () => {
   await page.setViewportSize(PHONE);
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
@@ -759,10 +787,10 @@ test('a source’s accounts', async () => {
   await sheet.getByRole('button', { name: 'Sign In', exact: true }).click();
   await expect(sheet.getByText(`Signed in as ${NEWCOMER}.`)).toBeVisible();
   await sheet.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByText(`Signed in as ${NEWCOMER}`)).toBeVisible();
+  await expect(page.getByText(`Signed in as ${NEWCOMER}`, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Accounts' }).click();
   await page.getByRole('menu').getByRole('menuitemcheckbox', { name: USER }).click();
-  await expect(page.getByText(`Signed in as ${USER}`)).toBeVisible();
+  await expect(page.getByText(`Signed in as ${USER}`, { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Recently Added' })).toBeVisible();
   for (const appearance of APPEARANCES) {
     await setLook(appearance);
@@ -984,6 +1012,63 @@ test('Sign In This Device', async () => {
     }
     await setLook('light');
   } finally {
+    await list(null);
+  }
+});
+
+test('an account for Jellyfesh Pro', async ({ browser }) => {
+  // v0.2.0 (ADR-0057): signing in with a name and a password, and the account's devices. The server is the
+  // tests' own (tests/mock/proaccounts.mjs); the name, the password and the devices are invented.
+  const list = async (server: unknown) => {
+    const response = await fetch('http://127.0.0.1:4650/__mock/pro-codes', { method: 'POST', body: JSON.stringify({ server }) });
+    expect(response.status).toBe(204);
+  };
+  const PASSWORD_HERE = 'correct horse battery staple';
+  const server = new ProAccounts();
+  const laptop = { device: 'cd'.repeat(16), platform: 'windows', model: 'Surface Laptop', os: 'Windows 11' };
+  await server.make('Mira', PASSWORD_HERE, { pro: true, limit: 5, devices: [phone(), phone(laptop)] });
+  await list(PRO_SERVER);
+  const own = await browser.newContext({ viewport: DESKTOP });
+  try {
+    // The account lists this browser too: by the name of one that people have, not the tests'.
+    await own.addInitScript(() => {
+      const brands = [{ brand: 'Google Chrome', version: '144' }];
+      const all = { platformVersion: '26.2.0', model: '', fullVersionList: brands };
+      Object.defineProperty(navigator, 'userAgentData', { value: { brands, platform: 'macOS', getHighEntropyValues: async () => all } });
+    });
+    const first = await own.newPage();
+    await first.route(`${PRO_SERVER.url}/**`, async (route) => {
+      const request = route.request();
+      const { status, body } = await server.answer(request.method(), new URL(request.url()).pathname, request.postData());
+      await route.fulfill({ status, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body });
+    });
+    await openApp(first);
+    await first.evaluate(() => (globalThis as any).jellyfesh.nav.switchTab('settings'));
+    await first.getByRole('tab', { name: 'Extensions' }).click();
+    const pro = first.getByRole('region', { name: 'Jellyfesh Pro' });
+    // The cards below count as unofficial in this unsigned build: out of sight, as in the other pictures.
+    await first.locator('section[aria-labelledby="installed-title"]').evaluate((element: HTMLElement) => (element.style.visibility = 'hidden'));
+    await pro.getByRole('button', { name: 'Sign In…', exact: true }).click();
+    const sheet = first.getByRole('dialog', { name: 'Sign In to Jellyfesh Pro' });
+    await sheet.getByLabel('Account Name').fill('Mira');
+    await sheet.getByLabel('Password', { exact: true }).fill(PASSWORD_HERE);
+    for (const appearance of APPEARANCES) {
+      await setLook(appearance, 'artwork', null, first);
+      await shot(`account-sign-in-${appearance}-desktop`, false, first);
+    }
+    await setLook('light', 'artwork', null, first);
+    await sheet.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(first.getByText('Jellyfesh Pro is on.')).toBeHidden({ timeout: 10_000 });
+    await pro.getByRole('button', { name: 'Your Account…' }).click();
+    const yours = first.getByRole('dialog', { name: 'Your Account' });
+    await expect(yours.getByRole('list', { name: 'Devices' }).getByRole('listitem')).toHaveCount(3);
+    for (const appearance of APPEARANCES) {
+      await setLook(appearance, 'artwork', null, first);
+      await shot(`your-account-${appearance}-desktop`, false, first);
+    }
+  } finally {
+    await own.close();
     await list(null);
   }
 });

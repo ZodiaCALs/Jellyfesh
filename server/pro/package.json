@@ -1,6 +1,6 @@
 {
   "name": "jellyfesh-pro-server",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "description": "The Jellyfesh Pro server (ADR-0043, ADR-0057, ADR-0058): signs devices in with a Pro code or an account within its device limit, on Cloudflare Workers with a D1 database or on a NAS.",
   "license": "UNLICENSED",

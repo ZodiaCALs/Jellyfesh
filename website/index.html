@@ -14,7 +14,7 @@
 <body class="home">
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="index.html"><img src="assets/icon-ice.svg" alt="" width="30" height="30"><span>Jellyfesh</span></a>
+      <a class="brand" href="index.html" aria-label="Jellyfesh"><img src="assets/icon-ice.svg" alt="" width="30" height="30"><span>Jellyfesh</span></a>
       <nav aria-label="Site">
         <a href="index.html" aria-current="page" data-i18n="nav.home">Home</a>
         <a href="download.html" data-i18n="nav.download">Download</a>
@@ -52,28 +52,44 @@
       </div>
     </section>
 
-    <!-- New in v0.1.2: the opening animation as the apps draw it (the drawing and the times are
-         platforms/web/src/opening's, from the design tokens), played as it comes into view and again on a
-         click; and what else is new, each linked to its own part of the page. -->
+    <!-- New in v0.2.0: the lyrics as the apps draw them since then (ADR-0059, docs/ui.md "Lyrics Look"), sung
+         here by effects.js with three of the real controls (the movement is ADR-0056's); and what else is
+         new, each linked to its own part of the page. It sings while it is on screen and its button
+         holds it. Without the script, or with Reduce Motion, the lines stand there, lit. -->
     <section class="news" id="new" aria-labelledby="new-title">
       <div class="wrap">
         <header class="head reveal">
-          <p class="eyebrow" data-i18n="new.eyebrow">New in v0.1.2 Prelude</p>
-          <h2 class="title" id="new-title" data-i18n="new.title">It opens with its icon.
-Then it’s yours.</h2>
+          <p class="eyebrow" data-i18n="new.eyebrow">New in v0.2.0 Movement</p>
+          <h2 class="title" id="new-title" data-i18n="new.title">Everything moves.
+Every word sings.</h2>
         </header>
         <div class="cols">
-          <button class="prelude reveal" type="button" data-opening>
-            <span class="drawing" aria-hidden="true"><span class="picture"><span class="halo"></span><span class="tile-shape"><svg class="icon" viewBox="0 0 1024 1024"><defs><linearGradient id="prelude-tile" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024"><stop offset="0" stop-color="var(--tile-top)"/><stop offset="1" stop-color="var(--tile-bottom)"/></linearGradient><radialGradient id="prelude-shine" gradientUnits="userSpaceOnUse" cx="512" cy="120" r="520"><stop offset="0" stop-color="var(--shine)"/><stop offset="0.55" stop-color="var(--shine)" stop-opacity=".42"/><stop offset="1" stop-color="var(--shine)" stop-opacity="0"/></radialGradient><linearGradient id="prelude-line" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="820"><stop offset="0" stop-color="var(--line-top)"/><stop offset="1" stop-color="var(--line-bottom)"/></linearGradient></defs><rect width="1024" height="1024" rx="229.99" fill="url(#prelude-tile)"/><rect width="1024" height="1024" rx="229.99" fill="url(#prelude-shine)"/><g class="glyph" fill="none" stroke="url(#prelude-line)" stroke-width="36" stroke-linecap="round" opacity="0.9"><g class="bell"><path class="draw outer" pathLength="1" d="M512,232A246,246 0 0 0 266,478"/><path class="draw outer" pathLength="1" d="M512,232A246,246 0 0 1 758,478"/><path class="draw inner" pathLength="1" d="M512,310A168,168 0 0 0 344,478"/><path class="draw inner" pathLength="1" d="M512,310A168,168 0 0 1 680,478"/><path class="core" fill="url(#prelude-line)" stroke="none" d="M420,478A92,92 0 0 1 604,478Z"/></g><g class="trail p2"><path class="draw tentacle p2" pathLength="1" d="M352,524V634"/></g><g class="trail p1"><path class="draw tentacle p1" pathLength="1" d="M432,524V720"/></g><g class="trail p0"><path class="draw tentacle p0" pathLength="1" d="M512,524V786"/></g><g class="trail p1"><path class="draw tentacle p1" pathLength="1" d="M592,524V700"/></g><g class="trail p2"><path class="draw tentacle p2" pathLength="1" d="M672,524V628"/></g></g></svg></span></span><svg class="name" viewBox="0 0 889 262"><defs><mask id="prelude-tmask" maskUnits="userSpaceOnUse" x="0" y="0" width="889" height="262"><g transform="translate(40,188.0) scale(0.10067)" fill="#fff"><path transform="translate(0,0) scale(1,-1)" d="M536 -21C828 -21 1014 143 1014 438V1490H749V441C749 288 665 205 533 205C402 205 318 288 318 441V536H64V442C64 144 248 -21 536 -21Z"/><path transform="translate(1091.04,0) scale(1,-1)" d="M578 -24C825 -24 1021 119 1061 326H825C796 236 711 175 584 175C414 175 316 290 310 462H1074V531C1074 855 872 1080 568 1080C272 1080 63 848 63 527C63 207 261 -24 578 -24ZM312 636C329 787 426 880 572 880C718 880 816 787 832 636Z"/><path transform="translate(2183.08,0) scale(1,-1)" d="M364 1490H112V0H364Z"/><path transform="translate(2618.12,0) scale(1,-1)" d="M364 1490H112V0H364Z"/><path transform="translate(3067.16,0) scale(1,-1)" d="M131 -418H296C449 -418 553 -339 616 -174L1088 1056H824L631 506C604 428 579 350 555 272C531 350 505 428 479 506L285 1056H18L425 6L386 -96C356 -179 324 -213 256 -213H131Z"/><path transform="translate(4168.2,0) scale(1,-1)" d="M675 1056H460V1168C460 1254 492 1287 578 1287H675V1490H528C319 1490 207 1392 207 1210V1056H17V853H207V0H460V853H675Z"/><path transform="translate(4822.24,0) scale(1,-1)" d="M578 -24C825 -24 1021 119 1061 326H825C796 236 711 175 584 175C414 175 316 290 310 462H1074V531C1074 855 872 1080 568 1080C272 1080 63 848 63 527C63 207 261 -24 578 -24ZM312 636C329 787 426 880 572 880C718 880 816 787 832 636Z"/><path transform="translate(5914.28,0) scale(1,-1)" d="M526 -25C787 -25 974 105 974 311C974 466 877 558 668 602L478 641C390 660 338 699 338 762C338 834 406 890 517 890C632 890 709 821 711 727H948C942 944 767 1079 511 1079C253 1079 86 948 86 754C86 594 192 491 394 449L574 412C663 393 718 356 718 292C718 217 644 164 522 164C396 164 322 223 311 326H62C78 99 269 -25 526 -25Z"/><path transform="translate(6907.32,0) scale(1,-1)" d="M364 597C364 777 463 856 595 856C730 856 808 775 808 620V0H1061V660C1061 931 905 1077 684 1077C542 1077 436 1016 364 901V1490H112V0H364Z"/></g></mask><linearGradient id="prelude-tpaint" x1="0" y1="38.00000000000003" x2="0" y2="198.00000000000003" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="var(--name-1)"/><stop offset="1" stop-color="var(--name-2)"/></linearGradient></defs><rect width="889" height="262" fill="url(#prelude-tpaint)" mask="url(#prelude-tmask)"/></svg></span>
-            <span class="again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></svg><span data-i18n="new.again">Play the opening again</span></span>
-          </button>
+          <div class="sing reveal" data-sing>
+            <div class="stage">
+              <div class="lines" lang="en" aria-hidden="true">
+                <p class="line" data-ms="560 520 220 680 420 1500">Morning folds the harbour into light</p>
+                <p class="line" data-ms="420 440 220 520 760 1500">Every rope and mast remembers night</p>
+                <p class="line" data-ms="560 760 520 300 200 520 1600">Slow tide, carry what I couldn’t say</p>
+                <p class="line" data-ms="640 560 300 520 220 1700">Lanterns drifting out across the bay</p>
+              </div>
+              <p class="sample" data-i18n="ly.sample">Sample lyrics from an invented song.</p>
+              <button class="hold-it" type="button"><svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11M15 6.5v11"/></svg><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12l9.5-6z"/></svg><span class="sr pause" data-i18n="sing.pause">Pause</span><span class="sr play" data-i18n="sing.play">Play</span></button>
+            </div>
+            <div class="look">
+              <fieldset class="levels"><legend data-i18n="sing.anim">Animations</legend><div class="segments"><label><input type="radio" name="sing-level" value="lively" checked><span data-i18n="sing.lively">Lively</span></label><label><input type="radio" name="sing-level" value="calm"><span data-i18n="sing.calm">Calm</span></label><label><input type="radio" name="sing-level" value="off"><span data-i18n="sing.off">Off</span></label></div></fieldset>
+              <label class="size"><span data-i18n="sing.size">Lyrics Size</span><output>100 %</output><input type="range" min="60" max="200" step="5" value="100"></label>
+              <fieldset class="colours"><legend><span data-i18n="sing.colour">Colour</span> <span class="pro" data-i18n="pro.badge">Pro</span></legend><div class="dots"><label><input type="radio" name="sing-colour" value="#ffffff" checked><span class="dot"></span><span class="sr" data-i18n="sing.white">White</span></label><label><input type="radio" name="sing-colour" value="#ff5a5f"><span class="dot"></span><span class="sr" data-i18n="sing.red">Red</span></label><label><input type="radio" name="sing-colour" value="#ffd60a"><span class="dot"></span><span class="sr" data-i18n="sing.yellow">Yellow</span></label><label><input type="radio" name="sing-colour" value="#64d2ff"><span class="dot"></span><span class="sr" data-i18n="sing.cyan">Cyan</span></label><label><input type="radio" name="sing-colour" value="#bf5af2"><span class="dot"></span><span class="sr" data-i18n="sing.violet">Violet</span></label></div></fieldset>
+            </div>
+          </div>
           <div class="grid cards">
-            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5.5h17v13h-17zM3.5 10h17M6.5 7.8h.01M9.5 7.8h5"/></svg></span><div><h3><a href="#layout" data-i18n="des.layout.t">Your layout</a></h3><p data-i18n="new.layout.d">The places in the Sidebar, in a Top Bar with the search field or in a narrow Icon Rail, and Home in covers or compact rows.</p></div></article>
-            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 5.5h17v13h-17zM12 11.5h6v4.5h-6z"/></svg></span><div><h3><a href="#mini-player" data-i18n="new.mini.t">Your mini player</a></h3><p data-i18n="new.mini.d">A Card, a Cover or a Bar, in three shapes and any size. With Pro, it hides at the screen’s edge.</p></div></article>
-            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v10H10l-5 4zM9 9h6"/></svg></span><div><h3><a href="#lyrics" data-i18n="ly.still.t">Lines that stay still</a></h3><p data-i18n="new.still.d">A line keeps its place while it is sung. Click one to play from there.</p></div></article>
-            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 7h17v10h-17zM7 10.4h.01M10.3 10.4h.01M13.7 10.4h.01M17 10.4h.01M8.5 13.8h7"/></svg></span><div><h3><a href="#pro" data-i18n="new.keys.t">Your own keys</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="new.keys.d">Press the key you want for any of 31 commands.</p></div></article>
-            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8a1 1 0 0 1 1-1h3.25v-.75a2.25 2.25 0 1 1 4.5 0V7H17a1 1 0 0 1 1 1v3.25h.5a2.25 2.25 0 1 1 0 4.5H18V19a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/></svg></span><div><h3><a href="#library" data-i18n="new.guide.t">Managing Plugins</a></h3><p data-i18n="new.guide.d">Five short pages at the first start, with the real switches in them.</p></div></article>
-            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM12 8v4.5l3 1.8"/></svg></span><div><h3><a href="#library" data-i18n="new.wait.t">Lists that wait</a></h3><p data-i18n="new.wait.d">A busy service no longer ends your list: Jellyfesh waits, then goes on by itself.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h9M4 12h13M4 16h7M16.5 7.5l3 4.5-3 4.5"/></svg></span><div><h3><a href="#animations" data-i18n="new.move.t">Everything moves</a></h3><p data-i18n="new.move.d">Covers grow into their pages, the mark glides to your choice, and rows make room. Lively, Calm or Off.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 18L8 6h1l4.5 12M5.2 13.8h6.6M15.5 15.5a2.75 2.75 0 1 0 5.5 0 2.75 2.75 0 0 0-5.5 0M21 12.5v5.5"/></svg></span><div><h3><a href="#lyrics-look" data-i18n="ly.look.t">Lyrics Look</a></h3><p data-i18n="new.look.d">The button Aa on the lyrics page: any font and any size, and with Pro their weight and colour.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM4 12h16M12 4c2.6 2.3 3.8 5 3.8 8s-1.2 5.7-3.8 8c-2.6-2.3-3.8-5-3.8-8S9.4 6.3 12 4z"/></svg></span><div><h3><a href="#everywhere" data-i18n="new.lang.t">Your language</a></h3><p data-i18n="new.lang.d">English, 简体中文, 繁體中文 or 日本語, chosen in Settings, whatever your system’s is.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.500a3.75 3.75 0 1 1 0 7.5 3.75 3.75 0 0 1 0-7.500zM4.75 19.500c.9-3.4 3.7-5 7.25-5s6.35 1.6 7.25 5"/></svg></span><div><h3><a href="#account" data-i18n="new.acc.t">Sign in to Pro</a></h3><p data-i18n="new.acc.d">A name and a password instead of a code. The password never leaves your device.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.500h9.500M4 7.500l3-3M4 7.500l3 3M20 16.500h-9.500M20 16.500l-3-3M20 16.500l-3 3"/></svg></span><div><h3><a href="#library" data-i18n="new.net.t">Wherever you are</a></h3><p data-i18n="new.net.d">Sources go through your proxy or VPN, as your browser does, and Jellyfesh says what is in the way.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 10v4M8.5 7v10M12 4.500v15M15.5 7v10M19 10v4"/></svg></span><div><h3><a href="#lyrics" data-i18n="new.models.t">Ten speech models</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="new.models.d">For AI Lyrics on your device, from small and quick to the most accurate, each with what it needs.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.250h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></span><div><h3><a href="#everywhere" data-i18n="new.win.t">Tidy on Windows</a></h3><p data-i18n="new.win.d">The window’s corners match the panels in it, and its folder holds one program and four folders.</p></div></article>
+            <article class="card reveal"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 11h14M5 15h8M16.5 13.500v6M16.5 19.500l-2.25-2.250M16.5 19.500l2.25-2.25"/></svg></span><div><h3><a href="#everywhere" data-i18n="new.fast.t">Long lists, faster</a></h3><p data-i18n="new.fast.d">Only the rows you see are drawn, and the next song starts at once, in a library of 50,000 too.</p></div></article>
           </div>
         </div>
         <p class="more"><a href="releases/latest.html" data-i18n="new.notes">Everything new: the release notes</a></p>
@@ -108,11 +124,27 @@ Then it’s yours.</h2>
           </picture>
           <figcaption data-i18n="hero.sample">Jellyfesh Web with sample music.</figcaption>
         </figure>
+        <!-- v0.2.0 (ADR-0059): the lyrics' menu; its weight and colour are Pro's. -->
+        <div class="row" id="lyrics-look">
+          <div class="text reveal">
+            <h3 class="subtitle" data-i18n="ly.look.t">Lyrics Look</h3>
+            <p class="lead" data-i18n="ly.look.d">The button Aa opens a menu over the lyrics, which follow as you choose: a size from 60 % to 200 %, the app’s font or any other on your device and, with Jellyfesh Pro, the weight and the colour of the words.</p>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-look" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/lyrics-look-dark-desktop-mock-server.webp"><img src="assets/shots/lyrics-look-light-desktop-mock-server.webp" data-tint="g-look" data-i18n-alt="alt.look" alt="Now Playing with Lyrics Look open beside the lyrics: size, font, weight, colour and the switches for the words" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+            <figcaption data-i18n="ly.look.cap">Lyrics Look in Jellyfesh Web, with sample music.</figcaption>
+          </figure>
+        </div>
         <div class="grid cards">
           <article class="card reveal"><h3 data-i18n="ly.formats.t">From the lyrics you have</h3><p data-i18n="ly.formats.d">Word-timed or line by line: LRC, enhanced LRC, TTML and WebVTT, from your files and from sources that have lyrics.</p></article>
           <article class="card reveal"><h3 data-i18n="ly.bar.t">The lyrics bar</h3><p data-i18n="ly.bar.d">The line being sung, with its translation, in the player bar on every page.</p></article>
           <article class="card reveal"><h3 data-i18n="ly.desk.t">Desktop Lyrics</h3><p data-i18n="ly.desk.d">A floating window above your other apps, with the current and next line. Lock it, and clicks pass through. On macOS, Windows, Linux (X11) and in Chromium browsers.</p></article>
           <article class="card reveal"><h3><span data-i18n="ly.ai.t">AI Lyrics</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="ly.ai.d">Synced lyrics for songs that have none, and timing for plain lyrics: on your device with an open Whisper model, or online with your own OpenAI, Groq or self-hosted key, only after you agree to send the song. Made lyrics are always labelled.</p><p class="fine" data-i18n="ly.ai.web">Jellyfesh Web makes lyrics online only.</p></article>
+          <!-- v0.2.0 (ADR-0059): free, but for the weight and the colour. -->
+          <article class="card reveal"><h3 data-i18n="ly.word.t">Word by Word</h3><p data-i18n="ly.word.d">Each word fills as it is sung and rises a little, and a long note swells letter by letter. Each of them has a switch. For lyrics with times for their lines only, Estimate the Words spreads the words by their syllables; it may not match the singing.</p></article>
           <!-- Free: lines that keep their layout, a click on one and Gradual Change (v0.1.2, ADR-0051), and
                Show Translations in Now Playing's top bar (v0.1.1, ADR-0038). -->
           <article class="card reveal"><h3 data-i18n="ly.still.t">Lines that stay still</h3><p data-i18n="ly.still.d">A line keeps its size, its line breaks and its place while it is sung, with no glow, blur or shadow. Click a line to play from there. Gradual Change lets lines brighten and dim slowly, and fills words with a soft edge.</p></article>
@@ -139,7 +171,7 @@ Then it’s yours.</h2>
             </article>
             <article class="step" data-step="sources">
               <h3 data-i18n="tour.src.t">Servers and services in one place</h3>
-              <p data-i18n="tour.src.d">Jellyfin, Navidrome and other Subsonic servers, and QQ Music, Spotify and NetEase Cloud Music through official plugins, in beta. Every source is a plugin in a strict sandbox. Managing Plugins, a short guide at the first start, shows how to add them and turn them on and off. When a service is busy, a long list waits and goes on by itself.</p>
+              <p data-i18n="tour.src.d">Jellyfin, Navidrome and other Subsonic servers, and QQ Music, Spotify and NetEase Cloud Music through official plugins, in beta. Every source is a plugin in a strict sandbox. Managing Plugins, a short guide at the first start, shows how to add them and turn them on and off. Sources go through your system’s proxy or one you enter, and when a service is busy, a long list waits and goes on by itself.</p>
               <div class="device desk inline"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/plugin-guide-source-dark-desktop-mock-server.webp"><img src="assets/shots/plugin-guide-source-light-desktop-mock-server.webp" data-i18n-alt="alt.guide" alt="Managing Plugins, the plugin guide, at Add a Source: Jellyfin, Navidrome and Subsonic, with Skip, Back and Continue" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
             </article>
             <article class="step" data-step="discover">
@@ -419,12 +451,25 @@ Then it’s yours.</h2>
             <figcaption data-i18n="des.layout.cap">The Top Bar over a Compact Home in Jellyfesh Web, with sample music.</figcaption>
           </figure>
         </div>
+        <!-- v0.1.2, free (ADR-0047): the opening as the apps draw it (the drawing and the times are
+             platforms/web/src/opening's, from the design tokens), as it comes into view and again on a click. -->
+        <div class="row flip wide" id="opening">
+          <div class="text reveal">
+            <h3 class="subtitle" data-i18n="des.open.t">Opening Animation</h3>
+            <p class="lead" data-i18n="des.open.d">The app icon draws itself in a second and a half, in the colours of the icon you chose, while Jellyfesh loads underneath. A click or a key ends it. When motion is reduced it only fades, and Settings › Appearance turns it off.</p>
+          </div>
+          <button class="prelude art reveal" type="button" data-opening>
+            <span class="sr">Jellyfesh</span>
+            <span class="drawing" aria-hidden="true"><span class="picture"><span class="halo"></span><span class="tile-shape"><svg class="icon" viewBox="0 0 1024 1024"><defs><linearGradient id="prelude-tile" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024"><stop offset="0" stop-color="var(--tile-top)"/><stop offset="1" stop-color="var(--tile-bottom)"/></linearGradient><radialGradient id="prelude-shine" gradientUnits="userSpaceOnUse" cx="512" cy="120" r="520"><stop offset="0" stop-color="var(--shine)"/><stop offset="0.55" stop-color="var(--shine)" stop-opacity=".42"/><stop offset="1" stop-color="var(--shine)" stop-opacity="0"/></radialGradient><linearGradient id="prelude-line" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="820"><stop offset="0" stop-color="var(--line-top)"/><stop offset="1" stop-color="var(--line-bottom)"/></linearGradient></defs><rect width="1024" height="1024" rx="229.99" fill="url(#prelude-tile)"/><rect width="1024" height="1024" rx="229.99" fill="url(#prelude-shine)"/><g class="glyph" fill="none" stroke="url(#prelude-line)" stroke-width="36" stroke-linecap="round" opacity="0.9"><g class="bell"><path class="draw outer" pathLength="1" d="M512,232A246,246 0 0 0 266,478"/><path class="draw outer" pathLength="1" d="M512,232A246,246 0 0 1 758,478"/><path class="draw inner" pathLength="1" d="M512,310A168,168 0 0 0 344,478"/><path class="draw inner" pathLength="1" d="M512,310A168,168 0 0 1 680,478"/><path class="core" fill="url(#prelude-line)" stroke="none" d="M420,478A92,92 0 0 1 604,478Z"/></g><g class="trail p2"><path class="draw tentacle p2" pathLength="1" d="M352,524V634"/></g><g class="trail p1"><path class="draw tentacle p1" pathLength="1" d="M432,524V720"/></g><g class="trail p0"><path class="draw tentacle p0" pathLength="1" d="M512,524V786"/></g><g class="trail p1"><path class="draw tentacle p1" pathLength="1" d="M592,524V700"/></g><g class="trail p2"><path class="draw tentacle p2" pathLength="1" d="M672,524V628"/></g></g></svg></span></span><svg class="name" viewBox="0 0 889 262"><defs><mask id="prelude-tmask" maskUnits="userSpaceOnUse" x="0" y="0" width="889" height="262"><g transform="translate(40,188.0) scale(0.10067)" fill="#fff"><path transform="translate(0,0) scale(1,-1)" d="M536 -21C828 -21 1014 143 1014 438V1490H749V441C749 288 665 205 533 205C402 205 318 288 318 441V536H64V442C64 144 248 -21 536 -21Z"/><path transform="translate(1091.04,0) scale(1,-1)" d="M578 -24C825 -24 1021 119 1061 326H825C796 236 711 175 584 175C414 175 316 290 310 462H1074V531C1074 855 872 1080 568 1080C272 1080 63 848 63 527C63 207 261 -24 578 -24ZM312 636C329 787 426 880 572 880C718 880 816 787 832 636Z"/><path transform="translate(2183.08,0) scale(1,-1)" d="M364 1490H112V0H364Z"/><path transform="translate(2618.12,0) scale(1,-1)" d="M364 1490H112V0H364Z"/><path transform="translate(3067.16,0) scale(1,-1)" d="M131 -418H296C449 -418 553 -339 616 -174L1088 1056H824L631 506C604 428 579 350 555 272C531 350 505 428 479 506L285 1056H18L425 6L386 -96C356 -179 324 -213 256 -213H131Z"/><path transform="translate(4168.2,0) scale(1,-1)" d="M675 1056H460V1168C460 1254 492 1287 578 1287H675V1490H528C319 1490 207 1392 207 1210V1056H17V853H207V0H460V853H675Z"/><path transform="translate(4822.24,0) scale(1,-1)" d="M578 -24C825 -24 1021 119 1061 326H825C796 236 711 175 584 175C414 175 316 290 310 462H1074V531C1074 855 872 1080 568 1080C272 1080 63 848 63 527C63 207 261 -24 578 -24ZM312 636C329 787 426 880 572 880C718 880 816 787 832 636Z"/><path transform="translate(5914.28,0) scale(1,-1)" d="M526 -25C787 -25 974 105 974 311C974 466 877 558 668 602L478 641C390 660 338 699 338 762C338 834 406 890 517 890C632 890 709 821 711 727H948C942 944 767 1079 511 1079C253 1079 86 948 86 754C86 594 192 491 394 449L574 412C663 393 718 356 718 292C718 217 644 164 522 164C396 164 322 223 311 326H62C78 99 269 -25 526 -25Z"/><path transform="translate(6907.32,0) scale(1,-1)" d="M364 597C364 777 463 856 595 856C730 856 808 775 808 620V0H1061V660C1061 931 905 1077 684 1077C542 1077 436 1016 364 901V1490H112V0H364Z"/></g></mask><linearGradient id="prelude-tpaint" x1="0" y1="38.00000000000003" x2="0" y2="198.00000000000003" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="var(--name-1)"/><stop offset="1" stop-color="var(--name-2)"/></linearGradient></defs><rect width="889" height="262" fill="url(#prelude-tpaint)" mask="url(#prelude-tmask)"/></svg></span>
+            <span class="again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4"/></svg><span data-i18n="new.again">Play the opening again</span></span>
+          </button>
+        </div>
         <div class="grid cards">
           <article class="card reveal"><h3 data-i18n="des.blur.t">Blurred Cover</h3><p data-i18n="des.blur.d">A third Now Playing backdrop: the cover itself fills the window, blurred and toned so the words stay readable on any cover. It is drawn once per song, never frame by frame.</p></article>
           <article class="card reveal"><h3 data-i18n="des.panel.t">Panel Material</h3><p data-i18n="des.panel.d">Menus and popovers open on a solid surface, so nothing behind them shows through. Choose Frosted in Settings › Appearance, and the page shows faintly through them.</p></article>
-          <!-- v0.1.2, free (ADR-0047). -->
-          <article class="card reveal"><h3 data-i18n="des.open.t">Opening Animation</h3><p data-i18n="des.open.d">The app icon draws itself in a second and a half, in the colours of the icon you chose, while Jellyfesh loads underneath. A click or a key ends it. When motion is reduced it only fades, and Settings › Appearance turns it off.</p></article>
-          <article class="card reveal"><h3><span data-i18n="des.cz.t">Customize</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.cz.d">Corners, glass, aurora, typeface, text size and density; the lyrics’ weight and colour; the order of the sidebar and Home; three Now Playing layouts and three player bar styles. Every change shows as you make it.</p></article>
+          <!-- v0.2.0, free (ADR-0056). -->
+          <article class="card reveal" id="animations"><h3 data-i18n="sing.anim">Animations</h3><p data-i18n="des.anim.d">A page comes from where you clicked, a panel slides to the side you chose, and a sheet grows out of its button. Nothing waits for it: a new page takes clicks from its first frame. In Settings › Appearance, Lively is springy, Calm is soft and short, and Off changes everything at once. When motion is reduced there are only short fades.</p></article>
+          <article class="card reveal"><h3><span data-i18n="des.cz.t">Customize</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.cz.d">Corners, glass, aurora, typeface, text size and density; the order of the sidebar and Home; three Now Playing layouts and three player bar styles. Every change shows as you make it.</p></article>
           <!-- v0.1.1, Pro (ADR-0039, ADR-0038): Customize's fonts, glass styles and Fluid backdrop, and Vinyl. -->
           <article class="card reveal"><h3><span data-i18n="des.font.t">Your own fonts</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.font.d">Customize’s Typeface takes any font installed on your device, for the whole app and its lyrics, as well as System, Rounded, Serif and Monospaced. Jellyfesh adds no fonts.</p><p class="fine" data-i18n="des.font.web">In Jellyfesh Web, the fonts on your device need Chrome or Edge on a computer; other browsers list common fonts.</p></article>
           <article class="card reveal"><h3><span data-i18n="des.glass.t">Glass Style</span> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="des.glass.d">In Settings › Appearance: Standard, Clear, Frosted, Smoked, Milky or Deep, for every glass surface, each drawn with the system’s own blur and materials.</p></article>
@@ -436,14 +481,14 @@ Then it’s yours.</h2>
     </section>
 
     <!-- Jellyfesh Pro (v0.1.0, ADR-0032): what Pro adds, with the shortcut keys (v0.1.2, ADR-0052), and
-         where a code goes. Everything else is free. No prices and no shop here. -->
+         where a code or an account goes. Everything else is free. No prices and no shop here. -->
     <section class="feature jfpro" id="pro" aria-labelledby="pro-title">
       <div class="wrap">
         <div class="row">
           <div class="text reveal">
             <p class="eyebrow" data-i18n="pro.t">Jellyfesh Pro</p>
             <h2 class="title" id="pro-title" data-i18n="pro.title">What Pro adds</h2>
-            <p class="lead" data-i18n="pro.lead">Jellyfesh is free, with your library, your sources, Radio, downloads and everything else. Jellyfesh Pro adds AI Lyrics, AI Sorting and Customize, and lets the mini player hide at the screen’s edge.</p>
+            <p class="lead" data-i18n="pro.lead">Jellyfesh is free, with your library, your sources, Radio, downloads and everything else. Jellyfesh Pro adds AI Lyrics, AI Sorting, Customize, and the weight and colour of the lyrics, and lets the mini player hide at the screen’s edge.</p>
             <article class="card follow"><h3 data-i18n="pro.code.t">Enter a code</h3><p data-i18n="pro.code.d">Enter your code with Enter Code…, in Settings › Extensions › Jellyfesh Pro or in the sheet any Pro feature opens while Pro is off. Settings then shows whether Pro is on and when the code was last checked.</p><p class="fine" data-i18n="pro.code.fine">Jellyfesh checks the code against a public list on GitHub; the check sends no code and nothing that identifies you. From v0.1.1, once the seller sets up the Jellyfesh Pro server, entering a code signs your device in with it to keep each code within its device limit; Privacy says what it receives. A code you entered earlier signs a device in only after Jellyfesh has asked you.</p><!-- v0.1.1 (ADR-0043): expiry dates, in every build that takes codes. --><p class="fine" data-i18n="pro.code.expiry">From v0.1.1 a code can have an expiry date: Settings says until when it works, and Pro turns off after it.</p></article>
           </div>
           <figure class="art reveal" data-scrub>
@@ -454,10 +499,25 @@ Then it’s yours.</h2>
             <figcaption data-i18n="pro.keys.cap">Shortcut Keys in Customize, in Jellyfesh Web, with sample music.</figcaption>
           </figure>
         </div>
+        <!-- v0.2.0 (ADR-0057): an account instead of a code. -->
+        <div class="row flip wide" id="account">
+          <div class="text reveal">
+            <h3 class="subtitle" data-i18n="pro.acc.t">Or sign in</h3>
+            <p class="lead" data-i18n="pro.acc.d">Sign In…, in the same place, takes an account’s name and password. With a code, you make the account yourself: it then holds the code, lists the devices that are signed in and signs any of them out.</p>
+            <p class="fine" data-i18n="pro.acc.fine">From v0.2.0, once the seller has set up the Jellyfesh Pro server. Your password never leaves your device: a key made from it does. Nothing else in Jellyfesh needs an account.</p>
+          </div>
+          <figure class="art reveal" data-scrub>
+            <span class="glow" id="g-account" aria-hidden="true"></span>
+            <div class="device desk drift">
+              <picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/your-account-dark-desktop-mock-server.webp"><img src="assets/shots/your-account-light-desktop-mock-server.webp" data-tint="g-account" data-i18n-alt="alt.account" alt="Your Account: the name, until when Pro works, and the devices that are signed in, each with Sign Out" width="1280" height="800" loading="lazy" decoding="async"></picture>
+            </div>
+            <figcaption data-i18n="pro.acc.cap">Your Account in Jellyfesh Web. The name and the devices are invented.</figcaption>
+          </figure>
+        </div>
         <div class="grid cards">
           <article class="card reveal"><h3><a href="#lyrics" data-i18n="ly.ai.t">AI Lyrics</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.ly.d">Synced lyrics for songs that have none, and timing for plain lyrics, on your device or with your own key.</p></article>
           <article class="card reveal"><h3><a href="#playlists" data-i18n="pl.ai.t">AI Sorting</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.sort.d">A playlist grouped by language, singer, style or mood, then sorted group by group or made into a playlist for each group.</p></article>
-          <article class="card reveal"><h3><a href="#design" data-i18n="des.cz.t">Customize</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.cz.d">Corners, glass and its styles, aurora, any font on your device, lyrics, layout, the Fluid backdrop and Vinyl, the way you like them, and your own shortcut keys, from Play or Pause to each place in the sidebar.</p></article>
+          <article class="card reveal"><h3><a href="#design" data-i18n="des.cz.t">Customize</a> <span class="pro" data-i18n="pro.badge">Pro</span></h3><p data-i18n="pro.cz.d">Corners, glass and its styles, aurora, any font on your device, layout, the Fluid backdrop and Vinyl, the way you like them, and your own shortcut keys, from Play or Pause to each place in the sidebar.</p></article>
         </div>
       </div>
     </section>
@@ -484,14 +544,14 @@ Then it’s yours.</h2>
         <div class="grid cards">
           <article class="card reveal"><h3 data-i18n="ev.rows.t">Play, the heart and More on every row</h3><p data-i18n="ev.rows.d">Every song row has a play button, the heart and More, and a right-click or long press opens its menu. Add to Playlist… takes a source’s whole album or playlist too, and songs in the queue open in their service.</p></article>
           <article class="card reveal"><h3 data-i18n="ev.comments.t">Comments</h3><p data-i18n="ev.comments.d">Sources that have comments get a Comments pane in Now Playing, popular ones first. Today that is the community NetEase Cloud Music plugin.</p></article>
-          <article class="card reveal"><h3 data-i18n="ev.lang.t">Four languages</h3><p data-i18n="ev.lang.d">English, Simplified Chinese, Traditional Chinese and Japanese, in every app.</p></article>
+          <article class="card reveal"><h3 data-i18n="ev.lang.t">Four languages</h3><p data-i18n="ev.lang.d">English, Simplified Chinese, Traditional Chinese and Japanese, in every app. Settings › Appearance › Language has yours, whatever your system’s is.</p></article>
           <article class="card reveal"><h3 data-i18n="f4.t">Light and quick</h3><p data-i18n="f4.d">Native apps over one Rust core. Long lists read from indexes, covers are made without holding anything up, and a source’s Discover page shows what it showed last at once, then refreshes. When nothing moves on screen, nothing is drawn.</p></article>
           <!-- v0.1.1, free (ADR-0044, ADR-0045, ADR-0042): Refresh on every page, a Shuffle of the whole
                list, quicker switching, and installers that ask where, with the installation guide. -->
           <article class="card reveal"><h3 data-i18n="ev.refresh.t">Refresh on every page</h3><p data-i18n="ev.refresh.d">Refresh loads a page again from your library and your sources, past what Jellyfesh keeps to stay fast: a button on each page, ⌘R on a Mac, Ctrl+R or F5 on Windows, F5 on Linux, Shift+R in Jellyfesh Web, and pull to refresh on Android.</p></article>
           <article class="card reveal"><h3 data-i18n="ev.shuffle.t">Shuffle the whole list</h3><p data-i18n="ev.shuffle.d">Shuffle on a source’s album, playlist or liked songs loads every page first, up to 5,000 songs, and Favourites has Play and Shuffle for each source’s liked songs.</p></article>
-          <article class="card reveal"><h3 data-i18n="ev.switch.t">Quick to switch</h3><p data-i18n="ev.switch.d">Pages slide in over 180 ms and Now Playing opens over 240 ms, moving only what is cheap to move, so nothing heavy is redrawn on the way. When motion is reduced, each switch is a short fade.</p></article>
-          <article class="card reveal"><h3><a href="install.html" data-i18n="ev.install.t">Install where you like</a></h3><p data-i18n="ev.install.d">The macOS installer package, Windows Setup and the Linux tarball show a short guide, then ask where Jellyfesh goes. Every app opens a welcome guide at its first launch.</p></article>
+          <article class="card reveal"><h3 data-i18n="ev.switch.t">Quick to switch</h3><p data-i18n="ev.switch.d">A page you open is there from its first frame, and takes clicks while it is still on its way. Only position, size and opacity move, so nothing heavy is redrawn. When motion is reduced, each switch is a short fade.</p></article>
+          <article class="card reveal"><h3><a href="install.html" data-i18n="ev.install.t">Install where you like</a></h3><p data-i18n="ev.install.d">The macOS installer package, Windows Setup and the Linux tarball show a short guide, then ask where Jellyfesh goes. On Windows its folder holds one program and four named folders. Every app opens a welcome guide at its first launch.</p></article>
         </div>
         <p class="sample" data-i18n="hero.sample">Jellyfesh Web with sample music.</p>
       </div>

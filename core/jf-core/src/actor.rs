@@ -1313,7 +1313,8 @@ impl Actor {
             }
             Command::SetProxyPassword { password } => {
                 let mut settings = self.settings.clone();
-                self.proxy.set_password(&mut settings.proxy, password);
+                self.proxy
+                    .set_password(&mut settings.proxy, password.as_str().to_owned());
                 let same = settings.proxy == self.settings.proxy;
                 self.apply_settings(settings);
                 if same {
