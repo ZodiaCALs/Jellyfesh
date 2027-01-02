@@ -6,7 +6,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import org.jellyfesh.android.ui.theme.DISABLED_ALPHA
 import org.jellyfesh.android.ui.theme.Ground
 import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.LocalGround
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.android.ui.theme.spaced
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.widthIn
@@ -105,14 +105,10 @@ import org.jellyfesh.android.ui.theme.MistyField
 import org.jellyfesh.android.ui.theme.SegmentedControl
 import org.jellyfesh.android.ui.theme.PillTabs
 import org.jellyfesh.android.ui.theme.statusBarFade
-import org.jellyfesh.android.ui.theme.TouchTarget
-import org.jellyfesh.android.ui.theme.pressScale
 import org.jellyfesh.android.ui.theme.VerticalBandSlider
 import org.jellyfesh.logic.core.AppearancePref
 import org.jellyfesh.logic.core.Command
 import org.jellyfesh.logic.core.HueSource
-import org.jellyfesh.logic.core.LyricsAlign
-import org.jellyfesh.logic.core.LyricsSize
 import org.jellyfesh.logic.core.MiniPlayerLayout
 import org.jellyfesh.logic.core.ReplayGainMode
 import org.jellyfesh.logic.core.ScanStatus
@@ -135,7 +131,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.selected
 import org.jellyfesh.logic.core.RadioExplore
 import org.jellyfesh.logic.core.Settings
-import org.jellyfesh.logic.core.StreamingQuality
 import org.jellyfesh.android.ui.player.streamingQualityName
 import org.jellyfesh.logic.core.HomeLayout
 import org.jellyfesh.logic.core.Navigation
@@ -161,6 +156,15 @@ import org.jellyfesh.logic.core.NowPlayingBackground
 import org.jellyfesh.logic.theme.PanelMaterial
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
+import androidx.compose.foundation.lazy.rememberLazyListState
+import org.jellyfesh.android.ui.motion.SectionRoom
+import org.jellyfesh.android.ui.motion.Sections
+import org.jellyfesh.android.ui.motion.follows
+import org.jellyfesh.android.ui.Page
+import org.jellyfesh.android.ui.nav.LocalPageKey
+import org.jellyfesh.android.ui.nav.pageKey
+import org.jellyfesh.logic.nav.Screen
+import org.jellyfesh.logic.nav.Tab
 
 /**
  * Settings, one page as on Jellyfesh Web (docs/ui.md, "Settings"; ADR-0023): its title, the
@@ -176,25 +180,39 @@ import org.jellyfesh.android.ui.theme.rounded
 fun SettingsScreen(section: SettingsSection, state: CoreState) {
     val nav = LocalNav.current
     if (section == SettingsSection.Appearance) UndoTrialWhenLeft(section, state.trial)
-    LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
-        item(key = "title") {
-            val guide = rememberPluginGuide()
-            ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) {
-                // Where the plugins are, their guide is a button away (ADR-0048).
-                if (section == SettingsSection.Sources || section == SettingsSection.Extensions) JfButton(stringResource(R.string.about_plugin_guide), guide::open)
+    Sections(
+        section,
+        SettingsSection.entries,
+        Modifier.fillMaxSize().statusBarFade(),
+        top = {
+            Column {
+                val guide = rememberPluginGuide()
+                // The title is every section's: Back finds it from any of them.
+                CompositionLocalProvider(LocalPageKey provides pageKey(Tab.Settings, Screen.Settings(section))) {
+                    ScreenTitle(stringResource(R.string.settings_title), Modifier.windowInsetsPadding(WindowInsets.statusBars).readingWidth()) {
+                        // Where the plugins are, their guide is a button away (ADR-0048).
+                        if (section == SettingsSection.Sources || section == SettingsSection.Extensions) JfButton(stringResource(R.string.about_plugin_guide), guide::open)
+                    }
+                }
+                PillTabs(
+                    options = SettingsSection.entries,
+                    selected = section,
+                    label = { stringResource(sectionTitle(it)) },
+                    onSelect = nav::showSettingsSection,
+                    description = stringResource(R.string.settings_title),
+                    modifier = Modifier.readingWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+                )
+            }
+        },
+    ) { shown, here, top ->
+        Page(Tab.Settings, Screen.Settings(shown)) {
+            val list = rememberLazyListState(0, top.startOffset)
+            top.follows(list, here)
+            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding()) {
+                item(key = "top") { SectionRoom(top) }
+                SettingsLayout.groups(shown).forEach { group(it, state) }
             }
         }
-        item(key = "sections") {
-            PillTabs(
-                options = SettingsSection.entries,
-                selected = section,
-                label = { stringResource(sectionTitle(it)) },
-                onSelect = nav::showSettingsSection,
-                description = stringResource(R.string.settings_title),
-                modifier = Modifier.readingWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-            )
-        }
-        SettingsLayout.groups(section).forEach { group(it, state) }
     }
 }
 
@@ -203,13 +221,14 @@ internal fun Modifier.readingWidth(): Modifier = widthIn(max = Tokens.Layout.rea
 
 /**
  * A group of Settings as Jellyfesh Web draws it (Luminous): a card of Mist glass, without a live
- * blur layer of its own, with the group's heading inside ([title]; an [action] at its end, such as
- * Install from File…), then its rows.
+ * blur layer of its own, with the group's heading inside ([title], after its [icon] where it has one; an
+ * [action] at its end, such as Install from File…), then its rows.
  */
 @Composable
 internal fun SettingsCard(
     title: String?,
     modifier: Modifier = Modifier,
+    icon: Int? = null,
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -226,6 +245,7 @@ internal fun SettingsCard(
             Column(Modifier.fillMaxWidth().clip(shape).padding(start = 8.dp, end = 8.dp, top = if (title != null) 20.dp else 4.dp, bottom = 8.dp)) {
                 if (title != null) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (icon != null) JfIcon(icon, Jf.colors.ink90, Modifier.padding(end = 8.dp), size = 20.dp)
                         JfText(title, style = JfType.section, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
                         if (action != null) HeadingAction { action() }
                     }
@@ -254,9 +274,10 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.Transparency -> transparency(state.settings, state.pro)
         SettingsGroup.Layout -> layout(state)
         SettingsGroup.NowPlayingBackdrop -> backdrop(state)
-        SettingsGroup.Lyrics -> lyrics(state.settings)
+        SettingsGroup.Lyrics -> lyrics(state)
         SettingsGroup.AppIcon -> item(key = "icon") { AppIconPicker(state.settings) }
-        SettingsGroup.OpeningAnimation -> openingAnimation(state.settings)
+        SettingsGroup.Animations -> item(key = "animations") { AnimationsCard(state.settings) }
+        SettingsGroup.Language -> item(key = "language") { LanguageCard() }
         SettingsGroup.Customize -> customize(state)
         SettingsGroup.MiniPlayer -> miniPlayer(state.settings)
         SettingsGroup.Streaming -> streaming(state)
@@ -280,6 +301,7 @@ private fun LazyListScope.group(group: SettingsGroup, state: CoreState) {
         SettingsGroup.AddSource -> addSource(state)
         SettingsGroup.Installed -> installed(state)
         SettingsGroup.CommunityPlugins -> communityPlugins(state)
+        SettingsGroup.Proxy -> item(key = "proxy") { ProxyCard(state.settings) }
         SettingsGroup.JellyfeshPro -> jellyfeshPro(state)
         SettingsGroup.InstalledExtensions -> installedExtensions(state)
         SettingsGroup.About -> about()
@@ -358,7 +380,7 @@ private fun LazyListScope.accentColour(settings: Settings) {
                 ) {
                     AccentChoices.SWATCH_HUES.forEachIndexed { i, swatch ->
                         Swatch(
-                            colour = Color(AccentChoices.accent(swatch, dark)),
+                            fill = SolidColor(Color(AccentChoices.accent(swatch, dark))),
                             label = stringResource(swatchName(AccentChoices.SWATCH_NAMES[i])),
                             selected = i == chosen,
                             onClick = { edit { copy(hueSource = SettingsEdits.hue(swatch)) } },
@@ -748,74 +770,16 @@ private fun MiniPlayerPreview(layout: MiniPlayerLayout) {
     }
 }
 
-private fun LazyListScope.openingAnimation(settings: Settings) {
-    item(key = "opening-animation") {
-        val edit = rememberEdit(settings)
-        val opening = LocalGraph.current.opening
-        val still = Jf.effects.reduceMotion
-        SettingsCard(null) {
-            SettingRow(stringResource(R.string.opening_animation), description = stringResource(R.string.opening_animation_desc)) {
-                JfSwitch(
-                    settings.openingAnimation,
-                    { on ->
-                        edit { copy(openingAnimation = on) }
-                        // Turning it on plays it once over the window as it is.
-                        if (on) opening.play(settings.appIcon, still)
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** Appearance › Lyrics: the only place the lyrics settings live (docs/ui.md). */
-private fun LazyListScope.lyrics(settings: Settings) {
+/** Appearance › Lyrics: everything of the lyrics' menu, as looks to try, and the lyrics bar (docs/ui.md). */
+private fun LazyListScope.lyrics(state: CoreState) {
     item(key = "lyrics") {
-        val edit = rememberTry(settings)
+        val edit = rememberTry(state.settings)
         SettingsCard(stringResource(R.string.np_lyrics)) {
-            SettingColumn(stringResource(R.string.lyrics_size), null) {
-                SegmentedControl(
-                    options = LyricsSize.entries,
-                    selected = settings.lyricsSize,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                LyricsSize.Small -> R.string.lyrics_size_small
-                                LyricsSize.Medium -> R.string.lyrics_size_medium
-                                LyricsSize.Large -> R.string.lyrics_size_large
-                            },
-                        )
-                    },
-                    onSelect = { edit { copy(lyricsSize = it) } },
-                    description = stringResource(R.string.lyrics_size),
-                )
-            }
-            Divider()
-            SettingColumn(stringResource(R.string.lyrics_align), null) {
-                SegmentedControl(
-                    options = LyricsAlign.entries,
-                    selected = settings.lyricsAlign,
-                    label = { stringResource(if (it == LyricsAlign.Center) R.string.lyrics_align_centre else R.string.lyrics_align_start) },
-                    onSelect = { edit { copy(lyricsAlign = it) } },
-                    description = stringResource(R.string.lyrics_align),
-                )
-            }
-            Divider()
-            SettingRow(stringResource(R.string.show_translation), description = stringResource(R.string.show_translation_desc)) {
-                JfSwitch(settings.showTranslation, { on -> edit { copy(showTranslation = on) } })
-            }
-            Divider()
-            SettingRow(stringResource(R.string.show_romanization), description = stringResource(R.string.show_romanization_desc)) {
-                JfSwitch(settings.showRomanization, { on -> edit { copy(showRomanization = on) } })
-            }
-            Divider()
-            SettingRow(stringResource(R.string.gradual_change), description = stringResource(R.string.gradual_change_desc)) {
-                JfSwitch(settings.lyricsGradual, { on -> edit { copy(lyricsGradual = on) } })
-            }
+            LyricsLookRows(state, menu = false, edit, open = rememberLyricsLists())
             Divider()
             // Desktop Lyrics, the other v0.0.7 switch here, is for desktops (docs/ui.md, Allowed differences).
             SettingRow(stringResource(R.string.show_lyrics_bar), description = stringResource(R.string.show_lyrics_bar_desc)) {
-                JfSwitch(settings.showLyricsBar, { on -> edit { copy(showLyricsBar = on) } })
+                JfSwitch(state.settings.showLyricsBar, { on -> edit { copy(showLyricsBar = on) } })
             }
         }
     }
@@ -835,7 +799,7 @@ private fun PreviewChoice(label: String, selected: Boolean, onClick: () -> Unit,
     Column(
         Modifier
             .widthIn(min = 80.dp, max = 112.dp)
-            .selectable(selected, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton, onClick = onClick),
+            .selectable(selected, rememberTouches(), indication = null, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -877,27 +841,6 @@ private fun ThemePreview(state: CoreState, pref: AppearancePref) {
             drawRoundRect(Color(p[Tokens.Ink.ink90.name]), Offset(x + 2 * card, 2 * card), Size((part - 4 * card) * 0.7f, 3.dp.toPx()), CornerRadius(2.dp.toPx()))
             drawRoundRect(Color(p[Tokens.Ink.ink50.name]), Offset(x + 2 * card, 2 * card + 6.dp.toPx()), Size((part - 4 * card) * 0.45f, 3.dp.toPx()), CornerRadius(2.dp.toPx()))
             drawCircle(Color(p[Tokens.Accent.accent.name]), 4.dp.toPx(), Offset(x + part - 2 * card, size.height - 2 * card))
-        }
-    }
-}
-
-/**
- * An accent swatch, as the Mac draws it: a 26 dp dot in a 48 dp target, the chosen one ringed in
- * ink-90 (2 dp, 1 dp outside the dot); a press sinks it to 92 %.
- */
-@Composable
-private fun Swatch(colour: Color, label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        Modifier
-            .size(TouchTarget)
-            .selectable(selected, interaction, indication = null, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(32.dp).pressScale(interaction).then(if (selected) Modifier.border(2.dp, colors.ink90, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(26.dp).clip(CircleShape).background(colour))
         }
     }
 }
@@ -1593,7 +1536,7 @@ private fun LazyListScope.musicFolders(state: CoreState) {
         val graph = LocalGraph.current
         val overlays = LocalOverlays.current
         val access = rememberLibraryAccess()
-        val roots by rememberQuery(state.libraryRevision) { it.roots() }
+        val roots by rememberQuery(state.library.songs) { it.roots() }
         val removeBody = stringResource(R.string.folder_remove_body)
         val removeAsk = stringResource(R.string.action_remove_folder_ask)
         val removeLabel = stringResource(R.string.action_remove_folder)
@@ -1818,7 +1761,7 @@ internal fun openLink(context: android.content.Context, url: String) {
 
 /** A setting with its control under the title (segmented controls need the width); no title under a group heading that says it. */
 @Composable
-private fun SettingColumn(title: String?, description: String?, control: @Composable () -> Unit) {
+internal fun SettingColumn(title: String?, description: String?, control: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) JfText(title, style = JfType.settingTitle)
         if (description != null) JfText(description, style = JfType.settingHelp, color = Jf.colors.ink70)

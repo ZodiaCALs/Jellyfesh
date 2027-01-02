@@ -143,16 +143,15 @@ object LyricsLayout {
     }
 
     /**
-     * The sweep of the current line at [cursor]. Line-timed lines light whole; a word-timed line
-     * before its first word is unsung, and between two lines, when the cursor has left it, all of
-     * it is sung. With [reduceMotion] the whole line lights at once (tokens: lyrics.word-sweep,
-     * Misty MOT-12).
+     * The sweep of the current line at [cursor], its words lighting as [light] says. Line-timed
+     * lines light whole; a word-timed line before its first word is unsung, and between two lines,
+     * when the cursor has left it, all of it is sung.
      */
-    fun sweep(row: LyricRow, cursor: LyricCursor, reduceMotion: Boolean): Sweep {
-        if (reduceMotion || row.wordRanges.isEmpty() || cursor.line != row.index) return Sweep.allSung(row)
+    fun sweep(row: LyricRow, cursor: LyricCursor, light: WordLight = WordLight.Fill): Sweep {
+        if (light == WordLight.Line || row.wordRanges.isEmpty() || cursor.line != row.index) return Sweep.allSung(row)
         val word = cursor.word ?: return Sweep.NoneSung
         val range = row.wordRanges.getOrNull(word) ?: return Sweep.allSung(row)
-        val progress = cursor.wordProgress.coerceIn(0f, 1f)
+        val progress = if (light == WordLight.Step) 1f else cursor.wordProgress.coerceIn(0f, 1f)
         return if (progress >= 1f) {
             // The word is sung, and the space after it with it.
             val next = row.wordRanges.getOrNull(word + 1)?.first ?: row.text.length
@@ -164,12 +163,12 @@ object LyricsLayout {
 
     /**
      * The sweep of a one-line view's line from [LyricsBars.bar]: the words sung whole, then the
-     * share of the word being sung; a line without word timing fills as one by its line progress.
-     * With [reduceMotion] the line lights whole. Before the first line the one to come is unsung.
+     * share of the word being sung, as [light] says; a line without word timing fills as one by its
+     * line progress. Before the first line the one to come is unsung.
      */
-    fun barSweep(row: LyricRow, bar: LyricsBar, reduceMotion: Boolean): Sweep {
+    fun barSweep(row: LyricRow, bar: LyricsBar, light: WordLight = WordLight.Fill): Sweep {
         if (bar.line == null) return Sweep.NoneSung
-        if (reduceMotion) return Sweep.allSung(row)
+        if (light == WordLight.Line) return Sweep.allSung(row)
         if (row.wordRanges.isEmpty() || bar.words.isEmpty()) {
             val p = bar.lineProgress.coerceIn(0f, 1f)
             return when {
@@ -183,7 +182,7 @@ object LyricsLayout {
             val range = row.wordRanges.getOrNull(i) ?: break
             when {
                 // The word is sung, and the space after it with it.
-                p >= 1f -> sungEnd = row.wordRanges.getOrNull(i + 1)?.first ?: row.text.length
+                p >= 1f || p > 0f && light == WordLight.Step -> sungEnd = row.wordRanges.getOrNull(i + 1)?.first ?: row.text.length
                 p > 0f -> return Sweep(sungEnd, range, p)
                 else -> break
             }

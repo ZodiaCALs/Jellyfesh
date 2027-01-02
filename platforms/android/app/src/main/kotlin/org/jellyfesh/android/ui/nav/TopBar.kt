@@ -47,6 +47,9 @@ import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.logic.nav.SidebarPlace
 import org.jellyfesh.logic.nav.TopBar
 import org.jellyfesh.tokens.Tokens
+import org.jellyfesh.android.ui.motion.MarkState
+import org.jellyfesh.android.ui.motion.marks
+import org.jellyfesh.android.ui.motion.rememberMark
 
 /** The bar's height, and the margin above it. */
 val TopBarHeight = 56.dp
@@ -68,6 +71,9 @@ fun TopBarPanel(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlace
     val look = Jf.look
     val places = TopBar.places(look)
     val search = TopBar.hasSearch(look)
+    val mark = rememberMark()
+    // Search is the field, which shows it itself.
+    val marks = Modifier.marks(mark, Jf.colors.accentSoft, shows = selected in places || selected == SidebarPlace.Settings)
     GlassSurface(
         modifier.padding(start = PanelMargin, top = PanelMargin, end = PanelMargin).fillMaxWidth().height(TopBarHeight),
         grade = GlassGrade.Mist,
@@ -75,7 +81,7 @@ fun TopBarPanel(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlace
         raised = true,
     ) {
         // The mark is as far from the bar's start as from its top; so is the last button from its end.
-        Row(Modifier.fillMaxSize().padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().then(marks).padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             AppMark(appIcon, 28.dp, Modifier.padding(end = 10.dp))
             BoxWithConstraints(Modifier.weight(1f)) {
                 val names = places.map { stringResource(placeLabel(it)) }
@@ -91,9 +97,9 @@ fun TopBarPanel(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlace
                     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(BarGap), verticalAlignment = Alignment.CenterVertically) {
                         places.forEachIndexed { i, place ->
                             if (fit.names) {
-                                NamedPlaceButton(placeIcon(place), names[i], place == selected, { onSelect(place) })
+                                NamedPlaceButton(placeIcon(place), names[i], place == selected, { onSelect(place) }, mark)
                             } else {
-                                BarPlace(place, names[i], place == selected) { onSelect(place) }
+                                BarPlace(place, names[i], place == selected, mark) { onSelect(place) }
                             }
                         }
                     }
@@ -104,7 +110,7 @@ fun TopBarPanel(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlace
             Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(BarGap)) {
                 val label = stringResource(R.string.action_open_files)
                 Tip(label, TipSide.Below, Modifier.width(BarIcon)) { JfIconButton(R.drawable.ic_file, label, openFiles, kind = IconKind.Bar) }
-                BarPlace(SidebarPlace.Settings, stringResource(placeLabel(SidebarPlace.Settings)), selected == SidebarPlace.Settings) { onSelect(SidebarPlace.Settings) }
+                BarPlace(SidebarPlace.Settings, stringResource(placeLabel(SidebarPlace.Settings)), selected == SidebarPlace.Settings, mark) { onSelect(SidebarPlace.Settings) }
             }
         }
     }
@@ -112,8 +118,8 @@ fun TopBarPanel(selected: SidebarPlace, appIcon: String, onSelect: (SidebarPlace
 
 /** A place as an icon alone, its name in a tip. */
 @Composable
-private fun BarPlace(place: SidebarPlace, name: String, chosen: Boolean, onChoose: () -> Unit) {
-    Tip(name, TipSide.Below, Modifier.width(BarIcon)) { PlaceIconButton(placeIcon(place), name, chosen, onChoose, kind = IconKind.Bar) }
+private fun BarPlace(place: SidebarPlace, name: String, chosen: Boolean, mark: MarkState, onChoose: () -> Unit) {
+    Tip(name, TipSide.Below, Modifier.width(BarIcon)) { PlaceIconButton(placeIcon(place), name, chosen, onChoose, mark, kind = IconKind.Bar) }
 }
 
 /**

@@ -1,8 +1,5 @@
 package org.jellyfesh.android.ui.settings
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +25,7 @@ import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.JfText
 import org.jellyfesh.android.ui.data.LocalGraph
 import org.jellyfesh.android.ui.findActivity
+import org.jellyfesh.android.ui.motion.Opens
 import org.jellyfesh.android.ui.theme.ButtonKind
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.GlassGrade
@@ -50,7 +49,10 @@ import org.jellyfesh.tokens.Tokens
 @Composable
 fun TrialBar(trial: TrialSnapshot, modifier: Modifier = Modifier) {
     val note = TrialModel.note(trial)
-    AnimatedVisibility(visible = note != null, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
+    // What it says as it goes is what it said.
+    val last = remember { arrayOf(note) }
+    if (note != null) last[0] = note
+    Opens(note != null, Jf.effects.moves.notice, modifier) {
         val graph = LocalGraph.current
         val sheets = rememberProSheets()
         val colors = Jf.colors
@@ -75,7 +77,7 @@ fun TrialBar(trial: TrialSnapshot, modifier: Modifier = Modifier) {
                 Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     JfText(title, style = JfType.label, color = colors.ink90)
                     JfText(
-                        stringResource(if (note == TrialModel.Note.NeedsPro) R.string.trial_needs_pro else R.string.trial_keep_or_undo),
+                        stringResource(if (last[0] == TrialModel.Note.NeedsPro) R.string.trial_needs_pro else R.string.trial_keep_or_undo),
                         style = JfType.small,
                         color = colors.ink70,
                     )

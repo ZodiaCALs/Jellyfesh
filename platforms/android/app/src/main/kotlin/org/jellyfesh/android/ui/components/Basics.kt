@@ -1,13 +1,9 @@
 package org.jellyfesh.android.ui.components
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,20 +29,12 @@ fun JfText(
     BasicText(
         text = text,
         modifier = modifier,
-        style = style.copy(color = color, textAlign = textAlign ?: style.textAlign, fontFamily = family),
+        // Most text has its style as it is: a list makes no new one for each of its rows.
+        style = if (family == style.fontFamily && textAlign == null) style else style.copy(textAlign = textAlign ?: style.textAlign, fontFamily = family),
         maxLines = maxLines,
         overflow = overflow,
-    )
-}
-
-/** A glyph from res/drawable (24-unit outline icons), tinted. Decorative unless [description]. */
-@Composable
-fun JfIcon(id: Int, tint: Color, modifier: Modifier = Modifier, size: Dp = 24.dp, description: String? = null) {
-    Image(
-        painter = painterResource(id),
-        contentDescription = description,
-        modifier = modifier.size(size),
-        colorFilter = ColorFilter.tint(tint),
+        // The colour is the drawing's alone: another one lays nothing out again.
+        color = { color },
     )
 }
 

@@ -4,6 +4,7 @@ src/ui/actions.rs
 src/ui/ailyrics.rs
 src/ui/bridge.rs
 src/ui/byitself.rs
+src/ui/cards.rs
 src/ui/clock.rs
 src/ui/convert.rs
 src/ui/desktoplyrics.rs
@@ -22,6 +23,7 @@ src/ui/i18n.rs
 src/ui/importsheet.rs
 src/ui/keys.rs
 src/ui/languages.rs
+src/ui/later.rs
 src/ui/lyricsbar.rs
 src/ui/lyricslook.rs
 src/ui/miniedge.rs
@@ -100,8 +102,8 @@ src/ui/widgets/preview.rs
 src/ui/widgets/progress.rs
 src/ui/widgets/progressline.rs
 src/ui/widgets/qr.rs
-src/ui/widgets/rowtext.rs
 src/ui/widgets/seekbar.rs
+src/ui/widgets/textcell.rs
 src/ui/widgets/titledscroll.rs
 src/ui/widgets/whole.rs
 src/ui/widgets/wrap.rs

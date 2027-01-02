@@ -1,5 +1,7 @@
 package org.jellyfesh.logic.time
 
+import org.jellyfesh.logic.lyrics.WordMotion
+
 /**
  * Something on screen that changes with playback time. Views register one while they are visible
  * (see [TimeDemands]); the scheduler wakes only for the earliest change among them.
@@ -13,9 +15,10 @@ sealed interface TimeDemand {
 
     /**
      * Lyrics: the active line or word changes at the timeline's next change. With [sweep] the
-     * view also fills the current word as it is sung, which moves every frame while a word lasts.
+     * view also fills the current word as it is sung, which moves every frame while a word lasts, and
+     * with [rises] for as long as a word is on its way up, which a short one still is after it is sung.
      */
-    data class Lyrics(val timeline: LyricTimelineLookup, val sweep: Boolean) : TimeDemand
+    data class Lyrics(val timeline: LyricTimelineLookup, val sweep: Boolean, val rises: Boolean = false) : TimeDemand
 }
 
 /** When to draw next. */
@@ -70,7 +73,10 @@ object FrameScheduler {
                 is TimeDemand.Lyrics -> {
                     if (demand.timeline.isEmpty) continue
                     val tMs = Math.floorDiv(positionUs, 1_000L)
-                    if (demand.sweep && sweeping(demand.timeline.cursor(tMs))) return Wake.NextFrame
+                    if (demand.sweep) {
+                        val cursor = demand.timeline.cursor(tMs)
+                        if (sweeping(cursor) || demand.rises && WordMotion.rising(demand.timeline.arrays, cursor, tMs)) return Wake.NextFrame
+                    }
                     demand.timeline.nextChange(tMs)?.let { consider(it * 1_000L) }
                 }
             }

@@ -70,6 +70,17 @@ class FrameSchedulerTest {
         assertEquals(Wake.Idle, next(clock, 1_000, sweep))
     }
 
+    /** Words that rise: a short one is still on its way up when it is sung, and wants its frames until it is there. */
+    @Test
+    fun aRiseDrawsEveryFrameUntilTheWordIsThere() {
+        val timeline = SpanTimeline(listOf(SpanTimeline.Span(0, 0, 10_000, 10_100), SpanTimeline.Span(0, 1, 11_000, 12_000)))
+        val clock = LinearClock().apply { update(anchor(10_000, 0), 0) }
+        val rising = TimeDemand.Lyrics(timeline, sweep = true, rises = true)
+        assertEquals(Wake.NextFrame, next(clock, 250, rising))
+        assertEquals(Wake.After(701 * MS), next(clock, 300, rising))
+        assertEquals(Wake.After(751 * MS), next(clock, 250, TimeDemand.Lyrics(timeline, sweep = true)))
+    }
+
     @Test
     fun theEarliestDemandWins() {
         val timeline = SpanTimeline(listOf(SpanTimeline.Span(0, 0, 1_100, 1_900)))

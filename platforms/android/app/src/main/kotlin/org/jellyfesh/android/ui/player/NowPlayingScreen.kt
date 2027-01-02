@@ -1,8 +1,10 @@
 package org.jellyfesh.android.ui.player
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import org.jellyfesh.android.ui.components.Coverable
+import org.jellyfesh.logic.lyrics.LyricsLook
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,7 +86,6 @@ import org.jellyfesh.android.ui.theme.Ground
 import org.jellyfesh.android.ui.theme.IconKind
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfIconButton
-import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfToggleIconButton
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.LocalGround
@@ -130,6 +131,18 @@ import org.jellyfesh.logic.theme.Luminous
 import org.jellyfesh.logic.time.TimeDemand
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.key
+import org.jellyfesh.android.ui.motion.LocalSongSide
+import org.jellyfesh.android.ui.motion.Perch
+import org.jellyfesh.android.ui.motion.Pops
+import org.jellyfesh.android.ui.motion.Switch
+import org.jellyfesh.android.ui.motion.part
+import org.jellyfesh.android.ui.motion.perch
+import org.jellyfesh.android.ui.motion.rememberGlide
+import org.jellyfesh.android.ui.nav.SongSwitch
+import org.jellyfesh.logic.motion.PageTurns
+import org.jellyfesh.logic.motion.Side
 
 
 /**
@@ -161,6 +174,7 @@ fun NowPlayingScreen(state: CoreState, onClose: () -> Unit, requestedPanel: NowP
 
 @Composable
 private fun Stage(state: CoreState, onClose: () -> Unit, wanted: NowPlayingPanel?, onPanel: (NowPlayingPanel?) -> Unit) {
+    var look by rememberSaveable { mutableStateOf(false) }
     val track = PlayerModel.track(state)
     val dark = Jf.colors.dark
     // Comments are for a song from a source that shows them (docs/ui.md, "Comments"); the next song may
@@ -178,76 +192,130 @@ private fun Stage(state: CoreState, onClose: () -> Unit, wanted: NowPlayingPanel
         if (backdrop is NowPlayingBackdrop.Fluid) {
             org.jellyfesh.android.ui.theme.FluidBackdrop(backdrop.spec, backdrop.colours, moving = !Jf.effects.reduceMotion)
         }
-        GlassBackdrop(Modifier.fillMaxSize(), invalidateKey = state.theme) {
-            // Now Playing Background (v0.0.10): the artwork backdrop, the Blurred Cover or the field. The core
-            // bakes none for a remote session's song: the field stands in rather than another song's.
-            if (backdrop !is NowPlayingBackdrop.Fluid) Backdrop(backdrop)
-            // The look's layout (ADR-0020): Stage (v0.0.6), Artwork or Lyrics.
-            val arrangement = NowPlayingLayouts.arrangement(Jf.look.nowPlaying, wide, panel)
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-                TopControls(
-                    panel = NowPlayingLayouts.chosen(arrangement),
-                    compact = width < 600.dp,
-                    onPanel = { chosen -> onPanel(if (!wide && panel == chosen) null else chosen) },
-                    onClose = onClose,
-                    panels = NowPlayingPanel.entries.filter { it != NowPlayingPanel.Comments || comments },
-                    tools = { NowPlayingTools(state) },
-                )
-                Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
-                    if (track == null) {
-                        EmptyState(R.drawable.ic_song, stringResource(R.string.np_nothing_title), stringResource(R.string.np_nothing_body), Modifier.align(Alignment.Center))
-                    } else {
-                        when (arrangement) {
-                            is NowPlayingArrangement.Side -> Column(Modifier.fillMaxSize().padding(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 16.dp)) {
-                                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f).widthIn(max = 420.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                                        HeroArea(state, track, artMax = 380.dp)
-                                        Spacer(Modifier.size(20.dp))
-                                        TitleBlock(state, track, width.value)
-                                    }
-                                    Box(Modifier.weight(1.3f).fillMaxHeight()) { PanelContent(arrangement.panel, state, track) }
-                                }
-                                Spacer(Modifier.size(12.dp))
-                                Dock(state, track, wide = true)
-                            }
-                            NowPlayingArrangement.Hero -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                                HeroArea(state, track, artMax = 560.dp, Modifier.padding(horizontal = 8.dp))
-                                Spacer(Modifier.size(18.dp))
-                                TitleBlock(state, track, width.value, Modifier.padding(horizontal = 8.dp))
-                                Spacer(Modifier.size(14.dp))
-                                Dock(state, track, wide = false)
-                            }
-                            is NowPlayingArrangement.Pane -> Column(Modifier.fillMaxSize()) {
-                                Box(Modifier.weight(1f).fillMaxWidth()) { PanelContent(arrangement.panel, state, track) }
-                                Dock(state, track, wide = false, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), withTitle = true)
-                            }
-                            // A large cover with the line being sung below it.
-                            NowPlayingArrangement.CoverAndLine -> Column(
-                                Modifier.fillMaxSize().padding(horizontal = if (wide) 32.dp else 16.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Column(Modifier.weight(1f).widthIn(max = 640.dp)) {
-                                    HeroArea(state, track, artMax = if (wide) 480.dp else 560.dp, Modifier.padding(horizontal = 8.dp))
-                                    Spacer(Modifier.size(14.dp))
-                                    TitleBlock(state, track, width.value, Modifier.padding(horizontal = 8.dp))
-                                    if (!PlayerModel.isRemote(state)) SungLine(state, Modifier.padding(top = 12.dp))
-                                }
-                                Spacer(Modifier.size(12.dp))
-                                Dock(state, track, wide = wide)
-                            }
-                            // The pane across the screen, a small cover and the title in its corner.
-                            is NowPlayingArrangement.Across -> Column(Modifier.fillMaxSize().padding(horizontal = if (wide) 32.dp else 0.dp, vertical = 8.dp)) {
-                                CornerCover(state, track, Modifier.padding(horizontal = 16.dp))
-                                Box(Modifier.weight(1f).fillMaxWidth()) { PanelContent(arrangement.panel, state, track) }
-                                Dock(state, track, wide = wide, Modifier.padding(horizontal = if (wide) 0.dp else 16.dp, vertical = 8.dp))
-                            }
+        // The look's layout (ADR-0020): Stage (v0.0.6), Artwork or Lyrics.
+        val arrangement = NowPlayingLayouts.arrangement(Jf.look.nowPlaying, wide, panel)
+        // Lyrics Look is there while lyrics are (ADR-0059).
+        val lyrics = NowPlayingLayouts.chosen(arrangement) == NowPlayingPanel.Lyrics && LyricsLook.offered(state)
+        val compact = width < 600.dp
+        if (!lyrics && look) SideEffect { look = false }
+        Coverable(look) {
+            GlassBackdrop(Modifier.fillMaxSize().then(if (look) Modifier.clearAndSetSemantics {} else Modifier), invalidateKey = state.theme) {
+                // Now Playing Background (v0.0.10): the artwork backdrop, the Blurred Cover or the field. The core
+                // bakes none for a remote session's song: the field stands in rather than another song's.
+                if (backdrop !is NowPlayingBackdrop.Fluid) Backdrop(backdrop)
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+                    TopControls(
+                        panel = NowPlayingLayouts.chosen(arrangement),
+                        compact = compact,
+                        onPanel = { chosen -> onPanel(if (!wide && panel == chosen) null else chosen) },
+                        onClose = onClose,
+                        panels = NowPlayingPanel.entries.filter { it != NowPlayingPanel.Comments || comments },
+                        // On a phone the lyrics are in the artwork's place: no Vinyl, whose room their own button has.
+                        tools = { NowPlayingTools(state, vinyl = !(compact && lyrics), onLook = if (lyrics) ({ look = true }) else null) },
+                    )
+                    Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
+                        if (track == null) {
+                            EmptyState(R.drawable.ic_song, stringResource(R.string.np_nothing_title), stringResource(R.string.np_nothing_body), Modifier.align(Alignment.Center))
+                        } else {
+                            Arranged(state, track, arrangement, wide, width)
                         }
                     }
                 }
             }
         }
+        val top = if (wide) Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = TOP_CONTROLS) else Modifier
+        Box(top.fillMaxSize()) {
+            LyricsMenu(
+                open = look && lyrics,
+                state,
+                when {
+                    !wide -> LyricsMenuPlace.Below
+                    arrangement is NowPlayingArrangement.Side -> LyricsMenuPlace.Beside(SIDE_EDGE + (width - SIDE_EDGE * 2 - SIDE_GAP) / (1f + SIDE_PANE) + SIDE_GAP)
+                    else -> LyricsMenuPlace.AtEnd
+                },
+            ) { look = false }
+        }
     }
 }
+
+/** The room of the top controls, and of the two columns of a wide window's stage: its edges, what is between them, and the pane's share of the artwork's. */
+private val TOP_CONTROLS = 60.dp
+private val SIDE_EDGE = 32.dp
+private val SIDE_GAP = 48.dp
+private const val SIDE_PANE = 1.3f
+
+/** The stage in the look's layout: its parts stay, and a pane comes in from the side its button is on. */
+@Composable
+private fun Arranged(state: CoreState, track: PlayerTrack, arrangement: NowPlayingArrangement, wide: Boolean, width: Dp) {
+    val moves = Jf.effects.moves
+    val heart = rememberSongHeart(state, track)
+    when (arrangement) {
+        is NowPlayingArrangement.Side -> Column(Modifier.fillMaxSize().padding(start = SIDE_EDGE, end = SIDE_EDGE, top = 8.dp, bottom = 16.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SIDE_GAP), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).widthIn(max = 420.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                    HeroArea(state, track, artMax = 380.dp)
+                    Spacer(Modifier.size(20.dp))
+                    TitleBlock(state, track, heart, width.value, Modifier.part(NAMES))
+                }
+                Panes(arrangement.panel, state, track, Modifier.weight(SIDE_PANE).fillMaxHeight().part(PANE))
+            }
+            Spacer(Modifier.size(12.dp))
+            Dock(state, track, wide = true, Modifier.part(CONTROLS))
+        }
+        // A phone's: the artwork, or a pane in its place, over the one dock.
+        NowPlayingArrangement.Hero, is NowPlayingArrangement.Pane -> Column(Modifier.fillMaxSize()) {
+            val panel = (arrangement as? NowPlayingArrangement.Pane)?.panel
+            Switch(panel, { from, to -> moves.section(paneSide(from, to)) }, Modifier.weight(1f).fillMaxWidth(), key = { it ?: Unit }) { pane ->
+                if (pane == null) {
+                    Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
+                        HeroArea(state, track, artMax = 560.dp)
+                        Spacer(Modifier.size(18.dp))
+                        TitleBlock(state, track, heart, width.value, Modifier.part(NAMES))
+                        Spacer(Modifier.size(14.dp))
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize().part(NAMES)) { PanelContent(pane, state, track) }
+                }
+            }
+            Dock(state, track, wide = false, Modifier.padding(start = 16.dp, end = 16.dp, top = if (panel == null) 0.dp else 8.dp, bottom = 8.dp).part(CONTROLS), title = if (panel != null) DockTitle(heart) else null)
+        }
+        // A large cover with the line being sung below it.
+        NowPlayingArrangement.CoverAndLine -> Column(
+            Modifier.fillMaxSize().padding(horizontal = if (wide) 32.dp else 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.weight(1f).widthIn(max = 640.dp)) {
+                HeroArea(state, track, artMax = if (wide) 480.dp else 560.dp, Modifier.padding(horizontal = 8.dp))
+                Spacer(Modifier.size(14.dp))
+                TitleBlock(state, track, heart, width.value, Modifier.padding(horizontal = 8.dp).part(NAMES))
+                if (!PlayerModel.isRemote(state)) SungLine(state, Modifier.padding(top = 12.dp).part(NAMES))
+            }
+            Spacer(Modifier.size(12.dp))
+            Dock(state, track, wide = wide, Modifier.part(CONTROLS))
+        }
+        // The pane across the screen, a small cover and the title in its corner.
+        is NowPlayingArrangement.Across -> Column(Modifier.fillMaxSize().padding(horizontal = if (wide) 32.dp else 0.dp, vertical = 8.dp)) {
+            CornerCover(state, track, heart, Modifier.padding(horizontal = 16.dp))
+            Panes(arrangement.panel, state, track, Modifier.weight(1f).fillMaxWidth().part(PANE))
+            Dock(state, track, wide = wide, Modifier.padding(horizontal = if (wide) 0.dp else 16.dp, vertical = 8.dp).part(CONTROLS))
+        }
+    }
+}
+
+/** The order in which the parts of Now Playing rise as it opens. */
+private const val NAMES = 0
+private const val CONTROLS = 1
+private const val PANE = 2
+
+/** One pane in the place of another: from the side its button is on. */
+@Composable
+private fun Panes(panel: NowPlayingPanel, state: CoreState, track: PlayerTrack, modifier: Modifier) {
+    val moves = Jf.effects.moves
+    Switch(panel, { from, to -> moves.section(paneSide(from, to)) }, modifier) { PanelContent(it, state, track) }
+}
+
+/** The artwork stands before the first pane. */
+private fun paneSide(from: NowPlayingPanel?, to: NowPlayingPanel?): Side = PageTurns.side(listOf(null) + NowPlayingPanel.entries, from, to)
 
 /**
  * The baked artwork backdrop, the Blurred Cover (ADR-0029 §6) or the Misty field, crossfading
@@ -256,9 +324,9 @@ private fun Stage(state: CoreState, onClose: () -> Unit, wanted: NowPlayingPanel
  */
 @Composable
 private fun Backdrop(backdrop: NowPlayingBackdrop) {
-    val reduce = Jf.effects.reduceMotion
+    val moves = Jf.effects.moves
     val graph = LocalGraph.current
-    Crossfade(backdrop, animationSpec = tween(if (reduce) 0 else Tokens.Motion.dur4Ms, easing = JfMotion.Fluid), label = "backdrop") { shown ->
+    Switch(backdrop, { _, _ -> moves.backdrop }, Modifier.fillMaxSize()) { shown ->
         when (shown) {
             NowPlayingBackdrop.Misty -> MistyField(Modifier.fillMaxSize())
             // Drawn behind the glass's capture instead (see above).
@@ -278,10 +346,10 @@ private fun Backdrop(backdrop: NowPlayingBackdrop) {
 }
 
 /**
- * The top controls, floating over the backdrop, all of one height: close, Show Translations and Vinyl
- * as circles, and the panel switch, a segmented control: Lyrics, Queue and Info as icons on phones, in
- * words on wider windows. They take the Veil tint alone: nothing scrolls under them, so a live blur
- * would cost a layer for nothing.
+ * The top controls, floating over the backdrop, all of one height: close and the [tools] as circles,
+ * and the panel switch, a segmented control: Lyrics, Queue and Info as icons on phones, in words on
+ * wider windows. They take the Veil tint alone: nothing scrolls under them, so a live blur would cost
+ * a layer for nothing.
  */
 @Composable
 private fun TopControls(
@@ -295,14 +363,14 @@ private fun TopControls(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = TOP_CONTROLS)
             .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         JfIconButton(R.drawable.ic_chevron_down, stringResource(R.string.np_close), onClose, kind = IconKind.Bar, ground = Ground.Stage)
         Spacer(Modifier.weight(1f))
-        // Show Translations and Vinyl (ADR-0038), before the panels.
+        // Lyrics Look, Show Translations and Vinyl, before the panels.
         tools()
         SegmentedControl(
             options = panels,
@@ -348,12 +416,8 @@ private fun PanelContent(panel: NowPlayingPanel, state: CoreState, track: Player
             val step = LyricsMakingModel.step(LyricsMakingModel.jobFor(state.aiLyrics, state.nowPlaying?.uid), state.aiLyrics)
             LyricsView(
                 lyrics,
-                state.settings.showTranslation,
-                state.settings.showRomanization,
+                state.settings,
                 playing = PlayerModel.isPlaying(PlayerModel.status(state)),
-                size = state.settings.lyricsSize,
-                align = state.settings.lyricsAlign,
-                gradual = state.settings.lyricsGradual,
                 making = if (LyricsMakingModel.shows(step, lyrics)) ({ LyricsMakingCard(step, lyrics) }) else null,
                 madeBy = LyricsMakingModel.madeWith(lyrics),
             )
@@ -393,29 +457,31 @@ private fun androidx.compose.foundation.layout.ColumnScope.HeroArea(state: CoreS
     Box(modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         BoxWithConstraints {
             val artSize = minOf(maxWidth, maxHeight, artMax).coerceAtLeast(96.dp)
-            HeroArtwork(
-                ArtKey.of(track.artwork),
-                track.title,
-                artSize,
-                NowPlayingBackdrops.framesArtwork(state.settings),
-                PlayerModel.isPlaying(PlayerModel.status(state)),
-                vinyl = Jf.look.vinyl,
-            )
+            val framed = NowPlayingBackdrops.framesArtwork(state.settings)
+            val playing = PlayerModel.isPlaying(PlayerModel.status(state))
+            // The next song's comes from the side it is on, while the one before it leaves the other way.
+            SongSwitch(track, Jf.effects.moves.song(LocalSongSide.current), alignment = Alignment.Center) { song ->
+                HeroArtwork(ArtKey.of(song.artwork), song.title, artSize, framed, playing, vinyl = Jf.look.vinyl)
+            }
         }
     }
 }
 
 /**
  * Hero artwork: shadow-3 in the Artwork style; on a Clear frame in the Misty style. It rests at
- * 88 % while paused and springs back to full size when playing (dur-3 Spring); with reduced
- * motion it stays at full size.
+ * 88 % while paused and comes back to full size when playing; where nothing travels it stays at
+ * full size. The player's artwork grows into it.
  */
 @Composable
 private fun HeroArtwork(key: ArtKey?, title: String, size: Dp, framed: Boolean, playing: Boolean, vinyl: Boolean = false) {
     val colors = Jf.colors
-    val reduce = Jf.effects.reduceMotion
-    val scale by animateFloatAsState(NowPlayingMotion.artworkScale(playing, reduce), JfMotion.spring(Tokens.Motion.dur3Ms, reduce), label = "artwork")
-    Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
+    val scale = rememberGlide(NowPlayingMotion.artworkScale(playing, Jf.effects.reduceMotion), Jf.effects.moves.rest)
+    Box(
+        Modifier.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        },
+    ) {
         if (vinyl) VinylRecord(key, title, size, playing) else HeroArtworkImage(key, title, size, framed, colors)
     }
 }
@@ -466,17 +532,25 @@ private fun VinylRecord(key: ArtKey?, title: String, size: Dp, playing: Boolean)
 }
 
 /**
- * Show Translations (while the lyrics have a translation, ADR-0038 §2) and Vinyl (§4: with Pro it
- * turns the artwork into a record; without, the Pro sheet).
+ * Lyrics Look while the lyrics show ([onLook], ADR-0059), Show Translations (while the lyrics have a
+ * translation, ADR-0038 §2) and, where the artwork shows, [vinyl] (§4: with Pro it turns the artwork
+ * into a record; without, the Pro sheet).
  */
 @Composable
-private fun NowPlayingTools(state: CoreState) {
+private fun NowPlayingTools(state: CoreState, vinyl: Boolean, onLook: (() -> Unit)?) {
     val graph = LocalGraph.current
     val pro = rememberProSheets()
     val translatable = !PlayerModel.isRemote(state) && NowPlayingNames.hasTranslation(state.currentLyrics?.doc)
-    val vinyl = Jf.look.vinyl
+    val turns = Jf.look.vinyl
     val on = stringResource(R.string.state_on)
     val off = stringResource(R.string.state_off)
+    if (onLook != null) {
+        JfIconButton(R.drawable.ic_lyrics, stringResource(R.string.lyrics_look), onLook, kind = IconKind.Bar, ground = Ground.Stage) {
+            // As large as an icon, whatever the size of the text.
+            val size = with(LocalDensity.current) { 15.dp.toSp() }
+            JfText("Aa", Modifier.clearAndSetSemantics {}, JfType.settingTitle.copy(fontSize = size, lineHeight = size, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        }
+    }
     if (translatable) {
         val shown = state.settings.showTranslation
         JfToggleIconButton(
@@ -489,15 +563,17 @@ private fun NowPlayingTools(state: CoreState) {
             ground = Ground.Stage,
         )
     }
-    JfToggleIconButton(
-        icon = R.drawable.ic_vinyl,
-        description = stringResource(R.string.np_vinyl),
-        stateText = if (vinyl) on else off,
-        checked = vinyl,
-        onToggle = { if (pro.require(state.pro)) graph.send(Command.SetSettings(state.settings.copy(vinyl = !vinyl))) },
-        kind = IconKind.Bar,
-        ground = Ground.Stage,
-    )
+    if (vinyl) {
+        JfToggleIconButton(
+            icon = R.drawable.ic_vinyl,
+            description = stringResource(R.string.np_vinyl),
+            stateText = if (turns) on else off,
+            checked = turns,
+            onToggle = { if (pro.require(state.pro)) graph.send(Command.SetSettings(state.settings.copy(vinyl = !turns))) },
+            kind = IconKind.Bar,
+            ground = Ground.Stage,
+        )
+    }
 }
 
 /**
@@ -544,6 +620,8 @@ private fun NamesText(state: CoreState, track: PlayerTrack, style: TextStyle, ma
 @Composable
 private fun HeroArtworkImage(key: ArtKey?, title: String, size: Dp, framed: Boolean, colors: org.jellyfesh.android.ui.theme.JfColors) {
     // The Misty background frames the artwork in Clear glass.
+    val perch = remember { Perch(Perch.STAGE, Perch.OWN) }
+    val radius = Tokens.Artwork.radiusHero.dp * Jf.look.cornerScale
     if (framed) {
         val frame = rounded(36.dp)
         // A Clear surface drawn with its tint and edge only: the field behind is a smooth gradient,
@@ -555,11 +633,11 @@ private fun HeroArtworkImage(key: ArtKey?, title: String, size: Dp, framed: Bool
                 .border(1.dp, colors.glassEdgeSoft, frame)
                 .padding(12.dp),
         ) {
-            ArtworkImage(key, title, size - 24.dp, rounded(Tokens.Artwork.radiusHero.dp))
+            ArtworkImage(key, title, size - 24.dp, rounded(Tokens.Artwork.radiusHero.dp), Modifier.perch(perch, key, title, radius))
         }
     } else {
         val shape = rounded(Tokens.Artwork.radiusHero.dp)
-        ArtworkImage(key, title, size, shape, Modifier.jfShadow(3, shape))
+        ArtworkImage(key, title, size, shape, Modifier.perch(perch, key, title, radius).jfShadow(3, shape))
     }
 }
 
@@ -568,32 +646,56 @@ private fun HeroArtworkImage(key: ArtKey?, title: String, size: Dp, framed: Bool
  * remote session "Playing on {Device}" with its error in a quieter line; the heart.
  */
 @Composable
-private fun TitleBlock(state: CoreState, track: PlayerTrack, widthDp: Float, modifier: Modifier = Modifier) {
+private fun TitleBlock(state: CoreState, track: PlayerTrack, heart: SongHeart?, widthDp: Float, modifier: Modifier = Modifier) {
     val colors = Jf.colors
     val remote = RemoteModel.session(state)
     val titleSize = Luminous.nowPlayingTitleSp(widthDp, Tokens.TypeRoles.nowPlayingTitle.size)
     val titleStyle = JfType.nowPlayingTitle.copy(fontSize = titleSize.sp, lineHeight = (titleSize * Tokens.TypeRoles.nowPlayingTitle.lineHeight).sp)
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            JfText(track.title, style = titleStyle, maxLines = 2, modifier = Modifier.semantics { heading() })
-            NamesText(state, track, JfType.nowPlayingArtist, maxLines = 2)
-            RemoteLines(remote)
-            if (remote == null && state.isBuffering) JfText(stringResource(R.string.np_buffering), style = JfType.caption, color = colors.ink50)
+        SongSwitch(track, Jf.effects.moves.names(LocalSongSide.current), Modifier.weight(1f)) { song ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                JfText(song.title, style = titleStyle, maxLines = 2, modifier = Modifier.semantics { heading() })
+                if (song.key != track.key) {
+                    // The song on its way out: its names, which open nothing any more.
+                    song.subtitle?.let { JfText(it, style = JfType.nowPlayingArtist, color = colors.ink70, maxLines = 2) }
+                    return@Column
+                }
+                NamesText(state, track, JfType.nowPlayingArtist, maxLines = 2)
+                RemoteLines(remote)
+                if (remote == null && state.isBuffering) JfText(stringResource(R.string.np_buffering), style = JfType.caption, color = colors.ink50)
+            }
         }
-        Favourite(state, track)
+        Favourite(heart)
     }
 }
 
 /** The look's Lyrics layout: a small cover in the corner, with the title and the artist beside it. */
 @Composable
-private fun CornerCover(state: CoreState, track: PlayerTrack, modifier: Modifier = Modifier) {
+private fun CornerCover(state: CoreState, track: PlayerTrack, heart: SongHeart?, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ArtworkImage(ArtKey.of(track.artwork), track.title, 56.dp, rounded(Tokens.Radius.rMd.dp))
-        Column(Modifier.weight(1f)) {
-            JfText(track.title, style = JfType.listTitle, maxLines = 1, modifier = Modifier.semantics { heading() })
-            NamesText(state, track, JfType.listSecondary, maxLines = 1)
+        SmallCover(track, 56.dp)
+        SongSwitch(track, Jf.effects.moves.names(LocalSongSide.current), Modifier.weight(1f)) { song ->
+            Column {
+                JfText(song.title, style = JfType.listTitle, maxLines = 1, modifier = Modifier.semantics { heading() })
+                if (song.key == track.key) {
+                    NamesText(state, track, JfType.listSecondary, maxLines = 1)
+                } else {
+                    song.subtitle?.let { JfText(it, style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1) }
+                }
+            }
         }
-        Favourite(state, track)
+        Favourite(heart)
+    }
+}
+
+/** The cover beside the names where the stage has a pane: the player's grows into it too, and it changes as the player's does. */
+@Composable
+private fun SmallCover(track: PlayerTrack, size: Dp) {
+    val perch = remember { Perch(Perch.STAGE, Perch.OWN) }
+    val radius = Tokens.Radius.rMd.dp * Jf.look.cornerScale
+    SongSwitch(track, Jf.effects.moves.barSong(LocalSongSide.current)) { song ->
+        val art = ArtKey.of(song.artwork)
+        ArtworkImage(art, song.title, size, RoundedCornerShape(radius), Modifier.perch(perch, art, song.title, radius))
     }
 }
 
@@ -607,23 +709,42 @@ private fun RemoteLines(remote: RemoteSession?) {
     remote.error?.let { JfText(it, style = JfType.small, color = colors.ink70, maxLines = 2) }
 }
 
+/** The heart of the song that plays: whether it is a favourite, and what makes it one. The stage has one for both of its places. */
+private class SongHeart(val uid: Long, val on: Boolean, val toggle: (Boolean) -> Unit) {
+    /** It pops where it was pressed; the next song's is simply there. */
+    var pressed by mutableStateOf(false)
+}
+
+@Composable
+private fun rememberSongHeart(state: CoreState, track: PlayerTrack?): SongHeart? {
+    val now = track?.local ?: return null
+    val ref = now.track
+    val graph = LocalGraph.current
+    val favourite by rememberQuery(now.uid, state.library.favorites) { it.isFavorite(ref) }
+    val on = (favourite as? org.jellyfesh.android.QueryResult.Ok)?.value ?: false
+    val last = remember { arrayOfNulls<SongHeart>(1) }
+    return remember(now.uid, on) {
+        SongHeart(now.uid, on) { graph.send(Command.SetFavorite(ref, it)) }.also { heart -> last[0]?.takeIf { it.uid == heart.uid }?.let { heart.pressed = it.pressed } }
+    }.also { last[0] = it }
+}
+
 /**
  * The heart beside the title: Jellyfesh's favourites, for every song playing here, a source's too
  * (v0.0.10, as the rows' and the bar's heart; the source's own likes stay read-only).
  */
 @Composable
-private fun Favourite(state: CoreState, track: PlayerTrack) {
-    val now = track.local ?: return
-    val ref = now.track
-    val graph = LocalGraph.current
-    val favourite by rememberQuery(now.uid, state.libraryRevision) { it.isFavorite(ref) }
-    val on = (favourite as? org.jellyfesh.android.QueryResult.Ok)?.value ?: false
+private fun Favourite(heart: SongHeart?) {
+    if (heart == null) return
     JfToggleIconButton(
-        icon = if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart,
+        icon = R.drawable.ic_heart,
         description = stringResource(R.string.a11y_favourite),
-        stateText = stringResource(if (on) R.string.state_on else R.string.state_off),
-        checked = on,
-        onToggle = { graph.send(Command.SetFavorite(ref, it)) },
+        stateText = stringResource(if (heart.on) R.string.state_on else R.string.state_off),
+        checked = heart.on,
+        onToggle = {
+            heart.pressed = true
+            heart.toggle(it)
+        },
+        glyph = { ink, size -> key(heart.uid) { Pops(heart.on, heart.pressed) { filled -> JfIcon(if (filled) R.drawable.ic_heart_filled else R.drawable.ic_heart, ink, size = size) } } },
     )
 }
 
@@ -634,7 +755,7 @@ private fun Favourite(state: CoreState, track: PlayerTrack) {
  * radius. The quality badge sits beside More, as in Jellyfesh Web's dock.
  */
 @Composable
-private fun Dock(state: CoreState, track: PlayerTrack, wide: Boolean, modifier: Modifier = Modifier, withTitle: Boolean = false) {
+private fun Dock(state: CoreState, track: PlayerTrack, wide: Boolean, modifier: Modifier = Modifier, title: DockTitle? = null) {
     val shape = rounded(if (wide) 40.dp else 32.dp)
     GlassSurface(modifier.fillMaxWidth(), grade = GlassGrade.Veil, shape = shape, floating = true) {
         if (wide) {
@@ -652,7 +773,7 @@ private fun Dock(state: CoreState, track: PlayerTrack, wide: Boolean, modifier: 
             }
         } else {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (withTitle) CompactTitle(state, track)
+                if (title != null) CompactTitle(state, track, title.heart)
                 SeekWithTimes(state)
                 Transport(state, PlayKind.Stage, spaced = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -666,19 +787,25 @@ private fun Dock(state: CoreState, track: PlayerTrack, wide: Boolean, modifier: 
     }
 }
 
+/** The dock has the song's names and its [heart] while a panel is open on a phone. */
+private class DockTitle(val heart: SongHeart?)
+
 /** The small title row of the dock while a panel is open on a phone. */
 @Composable
-private fun CompactTitle(state: CoreState, track: PlayerTrack) {
+private fun CompactTitle(state: CoreState, track: PlayerTrack, heart: SongHeart?) {
     val remote = RemoteModel.session(state)
     Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ArtworkImage(ArtKey.of(track.artwork), track.title, 48.dp, rounded(Tokens.Radius.rMd.dp))
-        Column(Modifier.weight(1f)) {
-            JfText(track.title, style = JfType.listTitle, maxLines = 1)
-            val second = remote?.device?.let { stringResource(R.string.remote_playing_on, it.name) } ?: track.subtitle
-            second?.let { JfText(it, style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1) }
-            remote?.error?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 11.sp), color = Jf.colors.ink70, maxLines = 1) }
+        SmallCover(track, 48.dp)
+        SongSwitch(track, Jf.effects.moves.names(LocalSongSide.current), Modifier.weight(1f)) { song ->
+            val device = remote?.device.takeIf { song.key == track.key }
+            Column {
+                JfText(song.title, style = JfType.listTitle, maxLines = 1)
+                val second = device?.let { stringResource(R.string.remote_playing_on, it.name) } ?: song.subtitle
+                second?.let { JfText(it, style = JfType.listSecondary, color = Jf.colors.ink70, maxLines = 1) }
+                if (song.key == track.key) remote?.error?.let { JfText(it, style = JfType.listSecondary.copy(fontSize = 11.sp), color = Jf.colors.ink70, maxLines = 1) }
+            }
         }
-        Favourite(state, track)
+        Favourite(heart)
     }
 }
 

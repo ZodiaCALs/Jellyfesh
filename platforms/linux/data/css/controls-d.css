@@ -97,6 +97,11 @@ window .tabs-track.np-capsule button.segment {
   min-height: 34px;
 }
 
+/* Three of them beside the back button and the tools, in a phone's width. */
+.now-playing.narrow .tabs-track.np-capsule button.segment {
+  padding: 0 {{space.s3}};
+}
+
 /* During a remote session the device button takes the accent. */
 menubutton.device-button.remote > button {
   color: {{accent.accent-text}};

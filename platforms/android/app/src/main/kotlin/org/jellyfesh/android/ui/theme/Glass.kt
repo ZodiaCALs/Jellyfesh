@@ -38,6 +38,8 @@ import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.rememberSky
 import com.skydoves.cloudy.sky
+import kotlin.math.ceil
+import kotlin.math.floor
 import org.jellyfesh.android.system.GlassTier
 import org.jellyfesh.android.ui.statusBarInset
 import org.jellyfesh.logic.theme.PanelMaterial
@@ -243,20 +245,24 @@ fun Modifier.panelSurface(shape: Shape, blur: Boolean = true): Modifier {
     return m.border(1.dp, colors.lineSoft, shape)
 }
 
-/**
- * One of Misty's shadows (elevation.shadow-1 to -3) under [shape]: its two layers' colours from
- * the theme, at about the depth of its larger layer.
- */
+/** One of Misty's shadows (elevation.shadow-1 to -3): its two layers' colours from the theme, at about the depth of its larger layer. */
+internal class JfShadow(val elevation: Dp, val ambient: Color, val spot: Color)
+
 @Composable
-fun Modifier.jfShadow(level: Int, shape: Shape): Modifier {
+internal fun shadowOf(level: Int): JfShadow {
     val colors = Jf.colors
     val (elevation, ambient, spot) = when (level) {
         1 -> Triple(4.dp, Tokens.Elevation.shadow1Layer0, Tokens.Elevation.shadow1Layer1)
         2 -> Triple(10.dp, Tokens.Elevation.shadow2Layer0, Tokens.Elevation.shadow2Layer1)
         else -> Triple(20.dp, Tokens.Elevation.shadow3Layer0, Tokens.Elevation.shadow3Layer1)
     }
-    return shadow(elevation = elevation, shape = shape, clip = false, ambientColor = colors[ambient], spotColor = colors[spot])
+    return JfShadow(elevation, colors[ambient], colors[spot])
 }
+
+/** The shadow of [level] under [shape]. */
+@Composable
+fun Modifier.jfShadow(level: Int, shape: Shape): Modifier =
+    shadowOf(level).let { shadow(elevation = it.elevation, shape = shape, clip = false, ambientColor = it.ambient, spotColor = it.spot) }
 
 /**
  * The tint of a grade from the theme (glass.tint-clear, -mist, -veil), resolved at the hue, in the look's glass
@@ -295,7 +301,8 @@ private fun Modifier.edgeScrim(color: Color, edge: GlassEdge): Modifier = drawWi
  * the band is drawn in a layer of its own, so a page costs no second one of its whole size.
  */
 fun Modifier.fadeUnderTop(height: Dp): Modifier = drawWithCache {
-    val band = Size(size.width, height.toPx())
+    // To a whole pixel, where the two parts meet.
+    val band = Size(size.width, ceil(height.toPx()))
     val fade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.08f), 1f to Color.Black, startY = 0f, endY = band.height)
     val paint = Paint()
     onDrawWithContent {
@@ -310,16 +317,22 @@ fun Modifier.fadeUnderTop(height: Dp): Modifier = drawWithCache {
 /**
  * Fades what this draws out towards the floating chrome (Luminous): opaque until [fade] above
  * [bottom] (measured from the bottom edge), transparent from there down, so rows scrolling under
- * the mini-player and the tab bar fade out just above them and the glass shows the field.
+ * the mini-player and the tab bar fade out just above them and the glass shows the field. As
+ * [fadeUnderTop], in a layer of the band alone.
  */
-fun Modifier.fadeOutAbove(bottom: Dp, fade: Dp = Tokens.EdgeBlur.bottomHeight.dp): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val end = size.height - bottom.toPx()
-            val start = end - fade.toPx()
-            drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = start, endY = end), blendMode = BlendMode.DstIn)
-        }
+fun Modifier.fadeOutAbove(bottom: Dp, fade: Dp = Tokens.EdgeBlur.bottomHeight.dp): Modifier = drawWithCache {
+    // From a whole pixel on, where the two parts meet.
+    val band = (size.height - bottom.toPx()).let { Rect(0f, floor(it - fade.toPx()), size.width, it) }
+    val brush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = band.top, endY = band.bottom)
+    val paint = Paint()
+    onDrawWithContent {
+        clipRect(bottom = band.top) { this@onDrawWithContent.drawContent() }
+        drawIntoCanvas { it.saveLayer(band, paint) }
+        clipRect(top = band.top, bottom = band.bottom) { this@onDrawWithContent.drawContent() }
+        drawRect(brush, topLeft = band.topLeft, size = band.size, blendMode = BlendMode.DstIn)
+        drawIntoCanvas { it.restore() }
+    }
+}
 
 /**
  * Fades what this draws towards its top and bottom edge, over [fraction] of its height at each (the
@@ -327,7 +340,11 @@ fun Modifier.fadeOutAbove(bottom: Dp, fade: Dp = Tokens.EdgeBlur.bottomHeight.dp
  * gradients, made again only for another size: nothing is worked out per frame.
  */
 fun Modifier.fadeEdges(fraction: Float): Modifier =
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    graphicsLayer {
+        compositingStrategy = CompositingStrategy.Offscreen
+        // Nothing past the edges shows, nor takes a touch.
+        clip = true
+    }
         .drawWithCache {
             val band = Size(size.width, size.height * fraction)
             val foot = Offset(0f, size.height - band.height)

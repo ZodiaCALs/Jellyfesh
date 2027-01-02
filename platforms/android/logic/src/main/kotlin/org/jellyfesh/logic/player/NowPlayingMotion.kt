@@ -1,8 +1,5 @@
 package org.jellyfesh.logic.player
 
-import kotlin.math.min
-import org.jellyfesh.logic.core.LyricsSize
-
 /** What a lyric line is while the lyrics stay at one ([org.jellyfesh.logic.lyrics.LyricStand.role]). */
 enum class LyricLineRole {
     /** Not yet sung: lyrics.ink-inactive (ink-50). */
@@ -14,9 +11,6 @@ enum class LyricLineRole {
     /** Already sung: ink-30. */
     Sung,
 }
-
-/** One keyframe of the lyrics cascade: at [progress] (0 to 1) a line is drawn [offset] below the list. */
-data class CascadeKeyframe(val progress: Float, val offset: Float)
 
 /** A CSS cubic-bezier easing curve (Misty's motion tokens), evaluated in code. */
 class CubicBezier(private val x1: Float, private val y1: Float, private val x2: Float, private val y2: Float) {
@@ -40,54 +34,11 @@ class CubicBezier(private val x1: Float, private val y1: Float, private val x2: 
     }
 }
 
-/**
- * Now Playing's motion after Apple Music (docs/design-controls.md, "v0.0.4"), as numbers the views
- * animate with Compose: the artwork's pause scale, lyric sizes and roles, and the lyrics cascade.
- * With reduced motion the artwork stays at full size and the lyrics jump.
- */
+/** How the artwork rests while paused (docs/design-controls.md, "v0.0.4"): a little smaller, or where nothing travels as large as it is. */
 object NowPlayingMotion {
     /** player.artwork-paused-scale. */
     const val ARTWORK_PAUSED_SCALE = 0.88f
 
-    /** lyrics.scale-small. */
-    const val SMALL_LYRICS = 0.8f
-
-    /** lyrics.scale-large. */
-    const val LARGE_LYRICS = 1.2f
-
-    /** lyrics.stagger: each following line starts this much after the one above (Luminous: 40 ms). */
-    const val STAGGER_MS = 40
-
-    /** Lines further below the active one start together, so the cascade never drags. */
-    const val MAX_STAGGERED_LINES = 8
-
     /** 1 while playing, 0.88 paused; always 1 with reduced motion. */
     fun artworkScale(playing: Boolean, reduceMotion: Boolean): Float = if (playing || reduceMotion) 1f else ARTWORK_PAUSED_SCALE
-
-    /** The Lyrics size setting as a factor of the token sizes (line, translation, romanization). */
-    fun lyricsScale(size: LyricsSize): Float = when (size) {
-        LyricsSize.Small -> SMALL_LYRICS
-        LyricsSize.Medium -> 1f
-        LyricsSize.Large -> LARGE_LYRICS
-    }
-
-    /** How much later than the scroll line [index] starts moving: 0 at and above [active], then 40 ms per line. */
-    fun cascadeDelayMs(index: Int, active: Int?): Int =
-        if (active == null || index <= active) 0 else STAGGER_MS * min(index - active, MAX_STAGGERED_LINES)
-
-    /**
-     * The extra offset that makes a line start [delayMs] after a scroll of [distance] that runs
-     * [durationMs] on [ease]: drawn distance·(E(t/D) − E((t−delay)/D)) lower, sampled over the
-     * delay plus the duration (0 at both ends) for a keyframes animation.
-     */
-    fun cascadeLag(distance: Float, delayMs: Int, durationMs: Int, ease: (Float) -> Float, samples: Int = 12): List<CascadeKeyframe> {
-        val d = durationMs.coerceAtLeast(1).toFloat()
-        val lag = delayMs.coerceAtLeast(0).toFloat()
-        val total = d + lag
-        return (0..samples).map { i ->
-            val t = total * i / samples
-            val offset = if (i == samples) 0f else distance * (ease(t / d) - ease((t - lag) / d))
-            CascadeKeyframe(i.toFloat() / samples, offset)
-        }
-    }
 }

@@ -735,10 +735,22 @@ private final class FrameCounter: NSObject {
 /// The main window's view, with what a scene asks for besides.
 private struct SceneRoot: View {
     var props: SceneProps
+    var frames: ReportedFrames?
 
     var body: some View {
+        if let frames {
+            root.onPreferenceChange(NowPlayingFrames.self) { reported in
+                MainActor.assumeIsolated { frames.now = reported }
+            }
+        } else {
+            root
+        }
+    }
+
+    private var root: some View {
         RootView()
             .environment(\.pointedLyric, props.pointedLyric)
+            .environment(\.pointedCover, props.pointedCover)
             .environment(\.locale, props.locale)
     }
 }
@@ -752,7 +764,9 @@ final class ShotWindow {
     let frames = ReportedFrames()
     let props = SceneProps()
 
-    init(model: AppModel, size: CGSize) {
+    /// `reports`: where the parts of Now Playing are is asked for (`frames`), which the app itself never does and which
+    /// takes its time: not where that is measured.
+    init(model: AppModel, size: CGSize, reports: Bool = true) {
         window = NSWindow(
             contentRect: CGRect(origin: CGPoint(x: 40, y: 40), size: size),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -764,11 +778,8 @@ final class ShotWindow {
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         let frames = self.frames
-        let root = SceneRoot(props: props)
+        let root = SceneRoot(props: props, frames: reports ? frames : nil)
             .stores(model)
-            .onPreferenceChange(NowPlayingFrames.self) { reported in
-                MainActor.assumeIsolated { frames.now = reported }
-            }
         let host = NSHostingController(rootView: root)
         // The window's least size is RootView's, set here rather than followed from the content
         // (sizingOptions .minSize): on macOS 26, built with Xcode 26, following it set off a loop

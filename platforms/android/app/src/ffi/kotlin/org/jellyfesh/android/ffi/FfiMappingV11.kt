@@ -57,6 +57,10 @@ object FfiMappingV11 {
         FTrialChange.ROMANIZATION -> TrialChange.Romanization
         FTrialChange.LYRICS_BAR -> TrialChange.LyricsBar
         FTrialChange.LYRICS_GRADUAL -> TrialChange.LyricsGradual
+        FTrialChange.LYRICS_FONT -> TrialChange.LyricsFont
+        FTrialChange.LYRICS_WEIGHT -> TrialChange.LyricsWeight
+        FTrialChange.LYRICS_COLOUR -> TrialChange.LyricsColour
+        FTrialChange.WORD_BY_WORD -> TrialChange.WordByWord
         FTrialChange.NAVIGATION -> TrialChange.Navigation
         FTrialChange.HOME_LAYOUT -> TrialChange.HomeLayout
         FTrialChange.PLUGIN -> TrialChange.Plugin

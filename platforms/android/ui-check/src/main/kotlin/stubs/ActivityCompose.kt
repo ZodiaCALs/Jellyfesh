@@ -4,12 +4,17 @@
 
 package androidx.activity.compose
 
+import androidx.activity.BackEventCompat
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.flow.Flow
 
 @Composable
 fun BackHandler(enabled: Boolean = true, onBack: () -> Unit) {}
+
+@Composable
+fun PredictiveBackHandler(enabled: Boolean = true, onBack: suspend (progress: Flow<BackEventCompat>) -> Unit) {}
 
 class ManagedActivityResultLauncher<I, O> internal constructor() : ActivityResultLauncher<I>() {
     override fun launch(input: I, options: androidx.core.app.ActivityOptionsCompat?) {}

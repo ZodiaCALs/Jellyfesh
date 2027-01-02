@@ -38,7 +38,6 @@ use gtk::glib;
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use jf_core::TrackRef;
-use jf_tokens::player::ROW_HEIGHT;
 use jf_tokens::type_roles::{LIST_SECONDARY, LIST_TITLE};
 
 use crate::logic::format;
@@ -180,6 +179,9 @@ const MARK: i32 = 16;
 const DETAIL_WIDTH: i32 = 190;
 /// The words of a row that is not too narrow for them.
 const WORDS_WIDTH: i32 = 200;
+/// Where large text makes the rows higher, they are no closer than this: a title
+/// belongs to the line under it, not to the one over it.
+const BETWEEN_ROWS: i32 = 6;
 const LEVEL: i32 = 14;
 
 /// What stands at a row's start.
@@ -282,6 +284,10 @@ mod imp {
         pub(super) parts: RefCell<Option<Rc<Parts>>>,
         pub(super) extras: Extras,
         pub(super) shows: Cell<Shows>,
+        /// The item it shows them of, by its address.
+        pub shown: Cell<usize>,
+        /// How high its words were when it was asked for its size.
+        pub asked: Cell<i32>,
         pub(super) names: RefCell<Names>,
         /// The song plays here: the play button is offered.
         pub plays: Cell<bool>,
@@ -346,7 +352,9 @@ mod imp {
                 Some(parts) => super::words_height(parts),
                 None => WORDS_HEIGHT.with(Cell::get),
             };
-            let height = words.max(art_side(style));
+            WORDS_HEIGHT.with(|height| height.set(words));
+            self.asked.set(words);
+            let height = (words + BETWEEN_ROWS).max(art_side(style));
             (height, height, -1, -1)
         }
 
@@ -374,6 +382,10 @@ mod imp {
         fn root(&self) {
             self.parent_root();
             let row = self.obj();
+            // The first of all says how high the words are.
+            if WORDS_HEIGHT.with(Cell::get) == 0 {
+                row.parts();
+            }
             let Some(around) = row.parent() else { return };
             let id = around.connect_state_flags_changed(glib::clone!(
                 #[weak]
@@ -400,7 +412,7 @@ mod imp {
 }
 
 thread_local! {
-    /// How high the words of a row are, as the last one that was seen had them.
+    /// How high the words of a row are, as the last one that was asked had them.
     static WORDS_HEIGHT: Cell<i32> = const { Cell::new(0) };
 }
 
@@ -826,14 +838,26 @@ impl ListRow {
             });
             detail.set_text(&d.detail);
         }
+        let of = imp
+            .item
+            .borrow()
+            .as_ref()
+            .map_or(0, |(item, _)| item.as_ptr() as usize);
+        let same = imp.shown.replace(of) == of;
         if shows.downloaded {
-            made(&imp.extras.downloaded, self, || {
+            let mark = made(&imp.extras.downloaded, self, || {
                 let mark = Glyph::new("download", MARK);
                 mark.add_css_class("downloaded-mark");
                 buttons::tip(&mark, || tr("Downloaded"));
                 mark.update_property(&[gtk::accessible::Property::Label(&tr("Downloaded"))]);
                 mark
             });
+            if same && !imp.shows.get().downloaded && self.is_mapped() {
+                // Downloaded just now, under one's eyes: it springs up.
+                mark.set_child_visible(true);
+                mark.set_name_glyph("");
+                mark.pop_to("download", true);
+            }
         }
         if shows.link {
             made(&imp.extras.link, self, || {
@@ -861,7 +885,12 @@ impl ListRow {
         if phone && style.more {
             self.show_more();
         }
-        self.queue_allocate();
+        if words_height(parts) == imp.asked.get() {
+            self.queue_allocate();
+        } else {
+            // Its text has another size than when it was asked without it.
+            self.queue_resize();
+        }
     }
 
     /// One accessible name for the row: title and subtitle (and why it cannot play).
@@ -1004,11 +1033,6 @@ impl ListRow {
                 None => cell.set_child_visible(false),
             }
         }
-        // A row without words yet is as high as one with them.
-        let words = lines_height(title, Some(high(&parts.line)));
-        if WORDS_HEIGHT.with(|h| h.replace(words)) < words && words > ROW_HEIGHT as i32 {
-            crate::ui::state::soon(|| all_rows().iter().for_each(|row| row.queue_resize()));
-        }
     }
 
     /// Opens the page of a name under the title, as Go to Artist and Go to
@@ -1095,14 +1119,14 @@ impl ListRow {
     /// What the buttons that come with the pointer are called, naming the song.
     fn name_buttons(&self, title: &str) {
         let extras = &self.imp().extras;
-        for (button, words) in [
-            (extras.play.borrow().as_ref(), "Play {title}"),
-            (extras.more.borrow().as_ref(), "More for {title}"),
-        ] {
-            if let Some(button) = button {
-                let label = trf(words, &[("title", title)]);
-                button.update_property(&[gtk::accessible::Property::Label(&label)]);
-            }
+        let title = [("title", title)];
+        if let Some(play) = extras.play.borrow().as_ref() {
+            let label = trf("Play {title}", &title);
+            play.update_property(&[gtk::accessible::Property::Label(&label)]);
+        }
+        if let Some(more) = extras.more.borrow().as_ref() {
+            let label = trf("More for {title}", &title);
+            more.update_property(&[gtk::accessible::Property::Label(&label)]);
         }
     }
 

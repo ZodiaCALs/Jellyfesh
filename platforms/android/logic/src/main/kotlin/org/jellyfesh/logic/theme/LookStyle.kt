@@ -23,10 +23,11 @@ sealed interface SungInk {
  * The look (ADR-0020, docs/ui.md "The Look slice") as the numbers the views draw with: radii ×
  * the corner scale, glass that the Transparency setting and Reduce Transparency still overrule,
  * the aurora's strength, the platform's own faces at the text scale, spacing for the density, the
- * lyrics' weight and highlight (lyrics have no glow, ADR-0038), the order of the library's places
+ * lyrics' font, weight and highlight (lyrics have no glow, ADR-0038), the order of the library's places
  * and of Home, the Now Playing layout and mini-player style, and the vinyl record. With
  * `customized` false every value is the Luminous default, whatever the slice holds, so the app
- * draws exactly as in v0.0.6; the vinyl record needs Pro but no appearance plugin.
+ * draws exactly as in v0.0.6; the lyrics' look is the person's own (ADR-0059) and the vinyl record
+ * needs Pro, neither an appearance plugin.
  */
 data class LookStyle(val state: LookSnapshot) {
     val customized: Boolean get() = state.customized
@@ -60,20 +61,23 @@ data class LookStyle(val state: LookSnapshot) {
 
     fun spacing(base: Float): Float = base * densityScale
 
-    /** The lyrics' weight (CSS 100–900): [token] while not customized. */
-    fun lyricsWeight(token: Int): Int = if (!customized) token else when (state.lyricsWeight) {
-        LyricsWeight.Regular -> 400
-        LyricsWeight.Medium -> 500
-        LyricsWeight.Semibold -> 600
-        LyricsWeight.Bold -> 700
-        LyricsWeight.Heavy -> 800
-    }
+    // The lyrics' look (ADR-0059) is the person's own or the look's, as the core worked it out: with or without an
+    // appearance plugin.
 
-    val sungInk: SungInk get() = if (!customized) SungInk.Token else when (val h = state.lyricsHighlight) {
+    /** The lyrics' weight (CSS 100–900). */
+    val lyricsWeight: Int get() = weight(state.lyricsWeight)
+
+    val sungInk: SungInk get() = when (val h = state.lyricsHighlight) {
         LyricsHighlight.Artwork -> SungInk.Token
         LyricsHighlight.Accent -> SungInk.Accent
         is LyricsHighlight.Custom -> SungInk.Custom(h.rgb and 0xFFFFFF)
     }
+
+    /** The lyrics' face, where no family of the device is named or it is missing. */
+    val lyricsTypeface: Typeface get() = state.lyricsTypeface
+
+    /** The lyrics' font family, while [installed] says it is on the device; null draws [lyricsTypeface]. */
+    fun lyricsFontFamily(installed: (String) -> Boolean): String? = state.lyricsFontFamily?.trim()?.takeIf { it.isNotEmpty() && installed(it) }
 
     /** Now Playing's artwork as a turning record (ADR-0038 §4): the core sets it only while Pro is active. */
     val vinyl: Boolean get() = state.vinyl
@@ -107,6 +111,15 @@ data class LookStyle(val state: LookSnapshot) {
 
         /** The places that are the library's (one always stays, ADR-0020). */
         val LIBRARY = setOf(Place.Home, Place.Albums, Place.Artists, Place.Songs, Place.Playlists, Place.Favourites)
+
+        /** What a lyrics weight is in CSS's numbers. */
+        fun weight(weight: LyricsWeight): Int = when (weight) {
+            LyricsWeight.Regular -> 400
+            LyricsWeight.Medium -> 500
+            LyricsWeight.Semibold -> 600
+            LyricsWeight.Bold -> 700
+            LyricsWeight.Heavy -> 800
+        }
 
         private fun clamp(value: Float, low: Float, high: Float, otherwise: Float): Float =
             if (value.isFinite()) value.coerceIn(low, high) else otherwise

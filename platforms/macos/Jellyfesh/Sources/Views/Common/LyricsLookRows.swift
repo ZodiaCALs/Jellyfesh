@@ -109,8 +109,6 @@ struct LyricsLookRows: View {
                         router.lyricsLook = .fonts
                     }
                     .accessibilityLabel(Text("Font"))
-                    // A font's name may take what its label leaves.
-                    .layoutPriority(1)
                 }
                 FontMissing(value: value, presets: presets, installed: installed)
             }

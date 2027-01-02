@@ -1,8 +1,6 @@
 package org.jellyfesh.android.ui.nav
 
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -17,10 +15,19 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusRequesterModifierNode
+import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.focus.requestFocus
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.unit.IntSize
 import org.jellyfesh.logic.nav.FocusNote
 import org.jellyfesh.logic.nav.FocusReturn
 import org.jellyfesh.logic.nav.ReturnFocus
@@ -49,11 +56,7 @@ val LocalTouchExploration = staticCompositionLocalOf { false }
  */
 @Stable
 class FocusReturns {
-    private class Target(val requester: FocusRequester) {
-        var coordinates: LayoutCoordinates? = null
-    }
-
-    private val pages = HashMap<String, LinkedHashMap<String, Target>>()
+    private val pages = HashMap<String, LinkedHashMap<String, ReturnFocusNode>>()
     private val titles = HashMap<String, FocusRequester>()
     private val notes = HashMap<String, FocusNote>()
     private val inUse = HashMap<String, String>()
@@ -63,18 +66,14 @@ class FocusReturns {
     var titleWanted by mutableStateOf<String?>(null)
         private set
 
-    internal fun register(page: String, key: String, requester: FocusRequester) {
-        pages.getOrPut(page) { LinkedHashMap() }[key] = Target(requester)
+    internal fun register(page: String, key: String, target: ReturnFocusNode) {
+        pages.getOrPut(page) { LinkedHashMap() }[key] = target
     }
 
-    internal fun unregister(page: String, key: String, requester: FocusRequester) {
+    internal fun unregister(page: String, key: String, target: ReturnFocusNode) {
         val targets = pages[page] ?: return
-        if (targets[key]?.requester === requester) targets.remove(key)
+        if (targets[key] === target) targets.remove(key)
         if (targets.isEmpty()) pages.remove(page)
-    }
-
-    internal fun placed(page: String, key: String, requester: FocusRequester, coordinates: LayoutCoordinates) {
-        pages[page]?.get(key)?.takeIf { it.requester === requester }?.coordinates = coordinates
     }
 
     /** The card or row last pressed or focused on [page]: the opener of a page opened from its menu. */
@@ -97,7 +96,7 @@ class FocusReturns {
     /** [page] opens [screen]: notes its opener and the one after it. */
     fun leaving(page: String, screen: Screen) {
         val shown = pages[page].orEmpty().mapNotNull { (key, target) ->
-            target.coordinates?.takeIf { it.isAttached }?.positionInRoot()?.let { ReturnFocus.Placed(key, it.x, it.y) }
+            target.place()?.let { ReturnFocus.Placed(key, it.x, it.y) }
         }
         val note = ReturnFocus.note(screen, ReturnFocus.readingOrder(shown), inUse[page])
         if (note != null) notes[page] = note else notes.remove(page)
@@ -132,7 +131,7 @@ class FocusReturns {
     }
 
     private fun focus(page: String, key: String) {
-        runCatching { pages[page]?.get(key)?.requester?.requestFocus() }
+        runCatching { pages[page]?.get(key)?.requestFocus() }
     }
 
     private companion object {
@@ -150,23 +149,43 @@ fun Modifier.returnFocus(key: String?): Modifier {
     val returns = LocalFocusReturns.current
     val page = LocalPageKey.current
     if (key == null || returns == null || page == null) return this
-    val requester = remember { FocusRequester() }
-    DisposableEffect(returns, page, key, requester) {
-        returns.register(page, key, requester)
-        onDispose { returns.unregister(page, key, requester) }
-    }
     val touchExploration = LocalTouchExploration.current
-    return this
-        .focusRequester(requester)
-        .onPlaced { returns.placed(page, key, requester, it) }
-        .onFocusChanged { if (it.hasFocus) returns.used(page, key) }
-        .pointerInput(page, key) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
-                returns.used(page, key)
-            }
-        }
-        .then(if (touchExploration) Modifier.focusProperties { canFocus = true } else Modifier)
+    return this then ReturnFocusElement(returns, page, key) then (if (touchExploration) Modifier.focusProperties { canFocus = true } else Modifier)
+}
+
+private data class ReturnFocusElement(val returns: FocusReturns, val page: String, val key: String) : ModifierNodeElement<ReturnFocusNode>() {
+    override fun create() = ReturnFocusNode(returns, page, key)
+
+    override fun update(node: ReturnFocusNode) = node.become(returns, page, key)
+}
+
+/** One node for a row of a long list: it is registered while it is there, and asked where it is only when a page opens. */
+internal class ReturnFocusNode(private var returns: FocusReturns, private var page: String, private var key: String) :
+    Modifier.Node(), FocusRequesterModifierNode, FocusEventModifierNode, PointerInputModifierNode {
+    override fun onAttach() = returns.register(page, key, this)
+
+    override fun onDetach() = returns.unregister(page, key, this)
+
+    fun become(returns: FocusReturns, page: String, key: String) {
+        this.returns.unregister(this.page, this.key, this)
+        this.returns = returns
+        this.page = page
+        this.key = key
+        if (isAttached) returns.register(page, key, this)
+    }
+
+    /** Where it is in the window now. */
+    fun place(): Offset? = if (isAttached) requireLayoutCoordinates().takeIf { it.isAttached }?.positionInRoot() else null
+
+    override fun onFocusEvent(focusState: FocusState) {
+        if (focusState.hasFocus) returns.used(page, key)
+    }
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        if (pass == PointerEventPass.Initial && pointerEvent.changes.any { it.changedToDownIgnoreConsumed() }) returns.used(page, key)
+    }
+
+    override fun onCancelPointerInput() = Unit
 }
 
 /** A page's title: focused when Back finds neither the card that opened the page nor the next one. */

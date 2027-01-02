@@ -30,6 +30,15 @@ sealed interface Command {
 
     // ---- settings and output
     data class SetSettings(val settings: Settings) : Command
+
+    /**
+     * The password of the Proxy setting's name, for the proxy it names now; blank forgets it. It goes to the
+     * keystore, never into the settings ([ProxySettings.hasPassword]).
+     */
+    data class SetProxyPassword(val password: String) : Command {
+        /** Never the password. */
+        override fun toString(): String = "SetProxyPassword"
+    }
     data class SetEq(val eq: EqSettings) : Command
     data class SetReplayGain(val mode: ReplayGainMode, val preampDb: Float) : Command
     data class SetCrossfade(val crossfade: CrossfadeSettings) : Command

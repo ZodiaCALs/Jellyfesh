@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +24,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +54,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.BasicText
-import kotlinx.coroutines.launch
 import org.jellyfesh.android.AppGraph
 import org.jellyfesh.android.R
 import org.jellyfesh.android.ui.components.Divider
@@ -76,7 +72,6 @@ import org.jellyfesh.android.ui.sources.rememberPluginInstaller
 import org.jellyfesh.android.ui.theme.ButtonStyle
 import org.jellyfesh.android.ui.theme.Jf
 import org.jellyfesh.android.ui.theme.JfButton
-import org.jellyfesh.android.ui.theme.JfMotion
 import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.fadeOutAbove
 import org.jellyfesh.android.ui.theme.fontFamily
@@ -85,6 +80,15 @@ import org.jellyfesh.logic.settings.PluginGuideModel
 import org.jellyfesh.logic.settings.PluginGuideModel.Page
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.tokens.Tokens
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
+import org.jellyfesh.android.ui.motion.Switch
+import org.jellyfesh.android.ui.motion.marked
+import org.jellyfesh.android.ui.motion.marks
+import org.jellyfesh.android.ui.motion.rememberMark
+import org.jellyfesh.logic.motion.PageTurns
 
 /**
  * The plugin guide, "Managing Plugins" (ADR-0048; docs/ui.md, "Plugin Guide"): what plugins are, how to
@@ -130,16 +134,8 @@ private fun GuideContent(guide: PluginGuide, dismiss: () -> Unit) {
     val graph = LocalGraph.current
     val state by graph.store.state.collectAsState()
     val pages = PluginGuideModel.pages(state.sources)
-    val pager = rememberPagerState(guide.page.coerceIn(pages.indices)) { pages.size }
-    LaunchedEffect(pager.targetPage) { guide.page = pager.targetPage }
-    val scope = rememberCoroutineScope()
-    val reduce = Jf.effects.reduceMotion
-    val turn: (Int) -> Unit = { by ->
-        val to = pager.targetPage + by
-        if (to in pages.indices) {
-            scope.launch { if (reduce) pager.scrollToPage(to) else pager.animateScrollToPage(to, animationSpec = JfMotion.fluid(Tokens.Motion.dur3Ms, false)) }
-        }
-    }
+    val shown = guide.page.coerceIn(pages.indices)
+    val turn: (Int) -> Unit = { by -> if (guide.page + by in pages.indices) guide.page += by }
     // With keys, the suggested button has the focus, and the arrows turn the pages from any button.
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val suggested = remember { FocusRequester() }
@@ -158,10 +154,10 @@ private fun GuideContent(guide: PluginGuide, dismiss: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val height = (LocalSheetHeight.current - AroundPage).coerceIn(LeastPageHeight, PageHeight)
-        HorizontalPager(pager, Modifier.fillMaxWidth().height(height), key = { pages[it] }, verticalAlignment = Alignment.Top) { i ->
-            GuidePage(pages[i], state)
+        val moves = Jf.effects.moves
+        Box(Modifier.fillMaxWidth().height(height).clipToBounds().turnsPages(rtl, turn)) {
+            Switch(pages[shown], { from, to -> moves.section(PageTurns.side(pages, from, to)) }, Modifier.fillMaxSize()) { GuidePage(it, state) }
         }
-        val shown = pager.targetPage
         PageDots(shown, pages.size)
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val last = shown == pages.lastIndex
@@ -178,19 +174,32 @@ private fun GuideContent(guide: PluginGuide, dismiss: () -> Unit) {
     }
 }
 
-/** A dot for each page, the one shown in the accent; TalkBack hears "Page 2 of 5" as it changes. */
+/** A swipe turns the pages, each way, as the buttons do. */
+private fun Modifier.turnsPages(rtl: Boolean, turn: (Int) -> Unit): Modifier = pointerInput(rtl) {
+    var way = 0f
+    detectHorizontalDragGestures(
+        onDragStart = { way = 0f },
+        onDragEnd = { if (abs(way) > SWIPE.toPx()) turn(if ((way < 0f) != rtl) 1 else -1) },
+    ) { _, by -> way += by }
+}
+
+/** How far a finger goes sideways to turn a page. */
+private val SWIPE = 40.dp
+
+/** A dot for each page, the one shown in the accent, which glides; TalkBack hears "Page 2 of 5" as it changes. */
 @Composable
 private fun PageDots(shown: Int, count: Int) {
     val colors = Jf.colors
+    val mark = rememberMark()
     val words = stringResource(R.string.plugin_guide_page, shown + 1, count)
     Row(
-        Modifier.padding(vertical = 10.dp).clearAndSetSemantics {
+        Modifier.padding(vertical = 10.dp).marks(mark, colors.accent).clearAndSetSemantics {
             contentDescription = words
             liveRegion = LiveRegionMode.Polite
         },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        repeat(count) { i -> Box(Modifier.size(6.dp).background(if (i == shown) colors.accent else colors.lineStrong, CircleShape)) }
+        repeat(count) { i -> Box(Modifier.size(6.dp).then(if (i == shown) Modifier.marked(mark, i) else Modifier.background(colors.lineStrong, CircleShape))) }
     }
 }
 

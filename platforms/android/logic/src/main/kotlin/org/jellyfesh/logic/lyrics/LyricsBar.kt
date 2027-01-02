@@ -24,6 +24,8 @@ class TimelineArrays(
     val placeStarts: LongArray,
     val placeLines: LongArray,
     val placeCurrent: List<Boolean>,
+    /** Whether each word is a long note, which swells letter by letter while it is sung (ADR-0059). */
+    val wordHeld: List<Boolean> = emptyList(),
 ) {
     /** What line [index] is. */
     fun kind(index: Int): LyricLineKind = lineKinds.getOrElse(index) { LyricLineKind.Words }

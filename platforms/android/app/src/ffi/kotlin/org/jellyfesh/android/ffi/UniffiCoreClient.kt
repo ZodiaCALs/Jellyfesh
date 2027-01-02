@@ -7,6 +7,7 @@ import org.jellyfesh.ffi.CoreFfiException
 import org.jellyfesh.ffi.CoreListener
 import org.jellyfesh.ffi.Event
 import org.jellyfesh.ffi.JellyfeshCore
+import org.jellyfesh.ffi.SystemProxies
 import org.jellyfesh.logic.core.Album
 import org.jellyfesh.logic.core.AlbumSort
 import org.jellyfesh.logic.core.Artist
@@ -20,6 +21,7 @@ import org.jellyfesh.logic.core.Distribution
 import org.jellyfesh.logic.core.StoreEntitlement
 import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.HistoryEntry
+import org.jellyfesh.logic.core.LibraryRevisions
 import org.jellyfesh.logic.core.LibraryStats
 import org.jellyfesh.logic.core.MiniWindow
 import org.jellyfesh.logic.core.NameEdit
@@ -93,6 +95,8 @@ class UniffiCoreClient private constructor(private val core: JellyfeshCore) : Co
 
     override fun isFavorite(track: TrackRef): Boolean = query { core.isFavorite(FfiMapping.ffi(track)) }
 
+    override fun favoritesAmong(tracks: List<TrackRef>): List<Boolean> = query { core.favoritesAmong(tracks.map { FfiMapping.ffi(it) }) }
+
     override fun artworkThumbnail(hash: String, sizePx: Int): String? = query { core.artworkThumbnail(hash, sizePx.u32()) }
 
     override fun queueWindow(offset: Int, limit: Int): List<QueueItem> = query { core.queueWindow(offset.u32(), limit.u32()).map { it.toLogic() } }
@@ -103,10 +107,26 @@ class UniffiCoreClient private constructor(private val core: JellyfeshCore) : Co
 
     override fun stats(): LibraryStats = query { core.stats().toLogic() }
 
+    override fun libraryRevisions(): LibraryRevisions = query { with(FfiMappingV20) { core.libraryRevisions().toLogic() } }
+
+    override fun setLanguage(language: String) = query { core.setLanguage(language) }
+
+    override fun setSystemProxies(proxiesFor: (url: String) -> List<String>) {
+        core.setSystemProxies(
+            object : SystemProxies {
+                override fun proxiesFor(url: String): List<String> = proxiesFor(url)
+            },
+        )
+    }
+
+    override fun proxyAddressOk(address: String): Boolean = query { org.jellyfesh.ffi.proxyAddressOk(address) }
+
     override fun localizedSettingsSchema(plugin: String, language: String): String? =
         query { core.localizedSettingsSchema(plugin, language) }
 
     override fun sourceArtwork(url: String, sizePx: Int): String? = query { core.sourceArtwork(url, sizePx.u32()) }
+
+    override fun forgetSourceArtwork(url: String, sizePx: Int): Boolean = query { core.forgetSourceArtwork(url, sizePx.u32()) }
 
     override fun setStoreEntitlement(entitlement: StoreEntitlement) = query { core.setStoreEntitlement(FfiMappingV7.ffi(entitlement)) }
 

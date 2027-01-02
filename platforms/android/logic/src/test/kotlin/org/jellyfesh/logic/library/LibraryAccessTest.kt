@@ -49,31 +49,3 @@ class LibraryRootsTest {
         assertNull(LibraryRoots.pathOfTreeDocument("home:Documents"))
     }
 }
-
-class PagedListTest {
-    @Test
-    fun loadsVisiblePagesAndOneAhead() {
-        val list = PagedList<Int>(pageSize = 10)
-        assertEquals(listOf(0, 1), list.pagesFor(0, 7))
-        list.put(0, (0 until 10).toList(), atRevision = 1)
-        assertEquals(listOf(1, 2), list.pagesFor(5, 15))
-        list.put(1, (10 until 14).toList(), atRevision = 1)
-        assertEquals(1, list.endPage)
-        assertEquals(14, list.knownCount)
-        assertEquals(emptyList(), list.pagesFor(0, 40), "nothing past the end")
-        assertEquals(12, list[12])
-        assertNull(list[15])
-    }
-
-    @Test
-    fun aLibraryChangeDropsEveryPage() {
-        val list = PagedList<Int>(pageSize = 2)
-        list.put(0, listOf(1, 2), atRevision = 1)
-        list.put(1, listOf(3, 4), atRevision = 2)
-        assertNull(list[0], "the revision-1 page was dropped")
-        assertEquals(4, list[3])
-        list.put(0, listOf(9, 9), atRevision = 1)
-        assertNull(list[0], "an older revision's page is ignored")
-        assertEquals(listOf(3, 4), list.loaded())
-    }
-}

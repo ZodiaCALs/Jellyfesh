@@ -7,7 +7,7 @@ import AppKit
 import XCTest
 @testable import Jellyfesh
 
-/// The sample's songs and albums, again and again, as a large library has them.
+/// The sample's songs and albums, again and again, as a large library has them: ten songs on each of the albums.
 @MainActor
 enum LargeLibrary {
     static func client(_ sample: SampleLibrary, albums: Int = 600, songs: Int = 6_000) -> FakeCoreClient {
@@ -27,6 +27,7 @@ enum LargeLibrary {
             if index >= few.count {
                 song.id = Int64(100_000 + index)
                 song.title += " \(index)"
+                song.albumID = Int64(1_000 + some.count + index / 10)
             }
             return song
         }
@@ -40,6 +41,8 @@ enum LargeLibrary {
 @MainActor
 final class SwitchTimer {
     struct Time {
+        /// From the change to the end of the first frame after it (ms).
+        var first: Double
         /// From the change to the end of the longest stretch of work, whose frame has the new page (ms).
         var shown: Double
         /// The main thread's work in the second after it (ms).
@@ -69,7 +72,8 @@ final class SwitchTimer {
         let done = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes)
         let longest = stretches.max { $0.end - $0.start < $1.end - $1.start }
-        return Time(shown: ((longest?.end ?? began) - began) * 1_000, work: Double(done - work) / 1_000_000)
+        return Time(first: ((stretches.first?.end ?? began) - began) * 1_000, shown: ((longest?.end ?? began) - began) * 1_000,
+                    work: Double(done - work) / 1_000_000)
     }
 }
 
@@ -87,7 +91,7 @@ final class SwitchTimeTests: XCTestCase {
         model.system.picture = PictureMode(still: false)
         model.start()
         await model.library.refresh(force: true)
-        let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760))
+        let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760), reports: false)
         defer {
             stage.close()
             model.shutdown()
@@ -109,6 +113,7 @@ final class SwitchTimeTests: XCTestCase {
             ("now playing closes", { router.showNowPlaying(false) }),
         ]
         var times: [[SwitchTimer.Time]] = Array(repeating: [], count: steps.count)
+        print(MachineSpeed.line)
         for round in 0..<8 {
             for (index, step) in steps.enumerated() {
                 let time = await SwitchTimer.time(step.1)
@@ -116,16 +121,18 @@ final class SwitchTimeTests: XCTestCase {
                 if round > 0 {
                     times[index].append(time)
                 } else {
-                    print(String(format: "first visit: %@: shown %.1f, work %.1f", step.0, time.shown, time.work))
+                    print(String(format: "first visit: %@: first frame %.1f, shown %.1f, work %.1f", step.0, time.first, time.shown,
+                                 time.work))
                 }
             }
             if round == 0 || round == 7 { print(String(format: "memory: %.0f MB after %d rounds", Memory.megabytes, round + 1)) }
         }
         func middle(_ values: [Double]) -> Double { values.sorted()[values.count / 2] }
-        print("switch times, the middle of \(times[0].count) (ms): shown, and the main thread's work in the second after")
+        print("switch times, the middle of \(times[0].count) (ms): the first frame, the longest's end, and the main thread's work "
+            + "in the second after")
         for (step, times) in zip(steps, times) {
-            print(String(format: "switch time: %@: shown %.1f, work %.1f", step.0, middle(times.map(\.shown)),
-                         middle(times.map(\.work))))
+            print(String(format: "switch time: %@: first frame %.1f, shown %.1f, work %.1f", step.0, middle(times.map(\.first)),
+                         middle(times.map(\.shown)), middle(times.map(\.work))))
         }
         XCTAssertFalse(router.nowPlayingShown)
     }
@@ -148,11 +155,12 @@ final class LyricsCostTests: XCTestCase {
         let model = AppModel(client: client)
         model.system.picture = PictureMode(still: false)
         model.start()
-        let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760))
+        let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760), reports: false)
         defer {
             stage.close()
             model.shutdown()
         }
+        print(MachineSpeed.line)
         for panel in [NowPlayingPanel.info, .lyrics] {
             for level in [AnimationsOption.lively, .calm] {
                 model.handle([sample.settings {

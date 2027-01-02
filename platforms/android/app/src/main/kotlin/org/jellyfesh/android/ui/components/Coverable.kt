@@ -25,7 +25,8 @@ import androidx.compose.ui.platform.LocalInputModeManager
 @Composable
 fun Coverable(covered: Boolean, content: @Composable () -> Unit) {
     val real = LocalInputModeManager.current
-    val modes = remember(real) { CoverableModes(real) }
+    val around = LocalCovered.current
+    val modes = remember(real, around) { CoverableModes(real, around) }
     SideEffect { modes.covered = covered }
     CompositionLocalProvider(LocalInputModeManager provides modes, LocalCovered provides modes, content = content)
 }
@@ -34,13 +35,16 @@ fun Coverable(covered: Boolean, content: @Composable () -> Unit) {
 @Composable
 fun Modifier.passedByWhileCovered(): Modifier {
     val modes = LocalCovered.current ?: return this
-    return focusProperties { if (modes.covered) canFocus = false }
+    return focusProperties { if (modes.under) canFocus = false }
 }
 
 private val LocalCovered = staticCompositionLocalOf<CoverableModes?> { null }
 
-private class CoverableModes(private val real: InputModeManager) : InputModeManager by real {
+private class CoverableModes(private val real: InputModeManager, private val around: CoverableModes?) : InputModeManager by real {
     var covered by mutableStateOf(false)
+
+    /** Whether something lies over it, or over what it is in (a page, in the place Now Playing covers). */
+    val under: Boolean get() = covered || around?.under == true
 
     // By touch it is so anyway: what follows the mode then does not follow the cover.
     override val inputMode: InputMode

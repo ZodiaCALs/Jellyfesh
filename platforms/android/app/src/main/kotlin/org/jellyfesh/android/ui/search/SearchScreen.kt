@@ -109,11 +109,16 @@ import org.jellyfesh.logic.search.SearchModel
 import org.jellyfesh.logic.search.SearchState
 import org.jellyfesh.logic.sources.ItemAction
 import org.jellyfesh.logic.sources.Links
+import org.jellyfesh.logic.sources.RowDoes
 import org.jellyfesh.logic.sources.SourceItems
 import org.jellyfesh.logic.sources.YourSources
 import org.jellyfesh.logic.state.CoreState
 import org.jellyfesh.tokens.Tokens
 import org.jellyfesh.android.ui.theme.rounded
+import androidx.compose.foundation.lazy.rememberLazyListState
+import org.jellyfesh.android.ui.motion.SectionRoom
+import org.jellyfesh.android.ui.motion.Sections
+import org.jellyfesh.android.ui.motion.follows
 
 /**
  * Unified search (SearchModel): the library's fast query as the person types, and every enabled
@@ -150,7 +155,7 @@ fun SearchScreen(state: CoreState) {
         onSent = { search = SearchModel.refreshing(search, it) },
         reload = { libraryReads++ },
     )
-    LaunchedEffect(query, state.libraryRevision, libraryReads) {
+    LaunchedEffect(query, state.library.songs, libraryReads) {
         if (query.isBlank()) return@LaunchedEffect
         delay(SearchModel.DEBOUNCE_MS)
         val q = query
@@ -170,99 +175,111 @@ fun SearchScreen(state: CoreState) {
 
     val playing = state.nowPlaying?.track
     val cardPx = with(LocalDensity.current) { 148.dp.roundToPx() }
+    // The tabs: All, Library, then each source that answered (docs/ui.md, "Search"); none until something is asked.
+    val tabs = if (search.isBlank) emptyList() else SearchModel.tabs(search)
     PullToRefresh(refresh.refreshing, onRefresh = refresh::refresh, enabled = !search.isBlank) {
-        LazyColumn(Modifier.fillMaxSize().statusBarFade(), contentPadding = listPadding()) {
-            item(key = "title") { ScreenTitle(stringResource(R.string.tab_search), Modifier.windowInsetsPadding(WindowInsets.statusBars)) }
-            if (!fieldInBar) {
-                item(key = "field") {
-                    SearchField(
-                        query = query,
-                        onQuery = { query = it },
-                        onSubmit = { keyboard?.hide() },
-                        modifier = Modifier.readingWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+        Sections(
+            if (search.isBlank) null else SearchModel.shownTab(search),
+            tabs,
+            Modifier.fillMaxSize().statusBarFade(),
+            key = { it ?: Unit },
+            top = {
+                Column {
+                    ScreenTitle(stringResource(R.string.tab_search), Modifier.windowInsetsPadding(WindowInsets.statusBars))
+                    if (!fieldInBar) {
+                        SearchField(
+                            query = query,
+                            onQuery = { query = it },
+                            onSubmit = { keyboard?.hide() },
+                            modifier = Modifier.readingWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                    if (tabs.isNotEmpty()) {
+                        PillTabs(
+                            options = tabs,
+                            selected = SearchModel.shownTab(search),
+                            label = { searchTabLabel(it, state) },
+                            onSelect = { search = SearchModel.selectTab(search, it) },
+                            description = stringResource(R.string.tab_search),
+                            modifier = Modifier.readingWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
                 }
-            }
-            if (search.isBlank) {
-                item(key = "hint") {
-                    EmptyState(R.drawable.ic_search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body))
+            },
+        ) { tab, here, top ->
+            val list = rememberLazyListState(0, top.startOffset)
+            top.follows(list, here)
+            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding()) {
+                item(key = "top") { SectionRoom(top) }
+                if (tab == null) {
+                    item(key = "hint") {
+                        EmptyState(R.drawable.ic_search, stringResource(R.string.search_empty_title), stringResource(R.string.search_empty_body))
+                    }
+                    return@LazyColumn
                 }
-                return@LazyColumn
-            }
-            // The tabs: All, Library, then each source that answered (docs/ui.md, "Search").
-            val tab = SearchModel.shownTab(search)
-            item(key = "tabs") {
-                PillTabs(
-                    options = SearchModel.tabs(search),
-                    selected = tab,
-                    label = { searchTabLabel(it, state) },
-                    onSelect = { search = SearchModel.selectTab(search, it) },
-                    description = stringResource(R.string.tab_search),
-                    modifier = Modifier.readingWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            val library = search.library
-            val sourcesUnavailable = search.sourcesUnavailable && YourSources.anyOn(state.sources.plugins)
-            when (tab) {
-                SearchTab.All -> {
-                    if (search.libraryQuery == search.query && !search.hasResults && search.done) {
-                        item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_body)) }
-                    }
-                    libraryResults(library, playing, cardPx, graph::send, nav, actions)
-                    // Then From Your Sources: one group per source that allows merging, as each answers,
-                    // then a link to the tab of each source whose terms keep its results apart. The
-                    // heading shows only over a group or the note, never over nothing.
-                    val merged = SearchModel.mergedSections(search)
-                    val separate = SearchModel.separateSections(search)
-                    if (SearchModel.showsFromSources(search, sourcesUnavailable)) {
-                        item(key = "src-h") { SectionHeader(stringResource(R.string.search_from_sources)) }
-                    }
-                    if (sourcesUnavailable) {
-                        item(key = "src-unavailable") { Notice(stringResource(R.string.search_sources_unavailable)) }
-                    }
-                    merged.forEach { section -> sourceGroup(section, state, playing, graph::send, nav, actions, withName = true) }
-                    separate.forEach { section ->
-                        item(key = "src-${section.source}-apart") {
-                            val plugin = state.sources.plugins.firstOrNull { it.id == section.source }
-                            val name = plugin?.name ?: section.source
-                            NavRow(
-                                stringResource(R.string.search_results_from, name),
-                                Links.attributedService(state.sources, section.source)?.let { stringResource(R.string.source_attribution, it) },
-                                onClick = { search = SearchModel.selectTab(search, SearchTab.Source(section.source)) },
-                                leading = { PluginIcon(name, plugin?.icon) },
-                            )
+                val library = search.library
+                val sourcesUnavailable = search.sourcesUnavailable && YourSources.anyOn(state.sources.plugins)
+                when (tab) {
+                    SearchTab.All -> {
+                        if (search.libraryQuery == search.query && !search.hasResults && search.done) {
+                            item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_body)) }
+                        }
+                        libraryResults(library, playing, cardPx, graph::send, nav, actions)
+                        // Then From Your Sources: one group per source that allows merging, as each answers,
+                        // then a link to the tab of each source whose terms keep its results apart. The
+                        // heading shows only over a group or the note, never over nothing.
+                        val merged = SearchModel.mergedSections(search)
+                        val separate = SearchModel.separateSections(search)
+                        if (SearchModel.showsFromSources(search, sourcesUnavailable)) {
+                            item(key = "src-h") { SectionHeader(stringResource(R.string.search_from_sources)) }
+                        }
+                        if (sourcesUnavailable) {
+                            item(key = "src-unavailable") { Notice(stringResource(R.string.search_sources_unavailable)) }
+                        }
+                        merged.forEach { section -> sourceGroup(section, state, playing, graph::send, nav, actions, withName = true) }
+                        separate.forEach { section ->
+                            item(key = "src-${section.source}-apart") {
+                                val plugin = state.sources.plugins.firstOrNull { it.id == section.source }
+                                val name = plugin?.name ?: section.source
+                                NavRow(
+                                    stringResource(R.string.search_results_from, name),
+                                    Links.attributedService(state.sources, section.source)?.let { stringResource(R.string.source_attribution, it) },
+                                    onClick = { search = SearchModel.selectTab(search, SearchTab.Source(section.source)) },
+                                    leading = { PluginIcon(name, plugin?.icon) },
+                                )
+                            }
                         }
                     }
-                }
-                SearchTab.Library -> {
-                    if (search.libraryQuery == search.query && library.isEmpty) {
-                        item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_body)) }
+                    SearchTab.Library -> {
+                        if (search.libraryQuery == search.query && library.isEmpty) {
+                            item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), stringResource(R.string.search_no_results_body)) }
+                        }
+                        libraryResults(library, playing, cardPx, graph::send, nav, actions)
                     }
-                    libraryResults(library, playing, cardPx, graph::send, nav, actions)
-                }
-                is SearchTab.Source -> SearchModel.sourceTab(search, tab.source)?.let { section ->
-                    if (section.tabGroups.isEmpty() && section.error == null) {
-                        item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), null) }
+                    is SearchTab.Source -> SearchModel.sourceTab(search, tab.source)?.let { section ->
+                        if (section.tabGroups.isEmpty() && section.error == null) {
+                            item(key = "none") { EmptyState(R.drawable.ic_search, stringResource(R.string.search_no_results), null) }
+                        }
+                        sourceTabGroups(
+                            section,
+                            search,
+                            state,
+                            playing,
+                            graph::send,
+                            nav,
+                            actions,
+                            onShowMore = { kind ->
+                                SearchModel.showMore(search, section.source, kind)?.let { command ->
+                                    search = SearchModel.moreSent(search, section.source, kind, graph.send(command))
+                                }
+                            },
+                        )
                     }
-                    sourceTabGroups(
-                        section,
-                        search,
-                        state,
-                        playing,
-                        graph::send,
-                        nav,
-                        actions,
-                        onShowMore = { kind ->
-                            SearchModel.showMore(search, section.source, kind)?.let { command ->
-                                search = SearchModel.moreSent(search, section.source, kind, graph.send(command))
-                            }
-                        },
-                    )
                 }
-            }
-            if (!search.done && tab !is SearchTab.Library) {
-                item(key = "searching") {
-                    JfText(stringResource(R.string.search_searching), style = JfType.small, color = Jf.colors.ink50, modifier = Modifier.padding(16.dp))
+                if (!search.done && tab !is SearchTab.Library) {
+                    item(key = "searching") {
+                        JfText(stringResource(R.string.search_searching), style = JfType.small, color = Jf.colors.ink50, modifier = Modifier.padding(16.dp))
+                    }
                 }
             }
         }
@@ -319,6 +336,7 @@ private fun LazyListScope.libraryResults(
                         ArtworkSizes.bucket(cardPx),
                         onClick = { nav.openAlbum(album.id, album.title) },
                         returnKey = ReturnFocus.album(album.id),
+                        artist = album.albumArtist,
                         modifier = Modifier.width(148.dp),
                         onMenu = { actions.showForAlbum(album.id, album.title, album.albumArtist) },
                         onPlay = { send(Command.PlayCollection(CollectionRef.Album(album.id), 0, false)) },
@@ -375,10 +393,7 @@ private fun LazyListScope.sourceGroup(
             JfText(stringResource(kindLabel(kind)), style = JfType.label, color = Jf.colors.ink70, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
         itemsIndexed(items, key = { i, it -> "src-${section.source}-$kind-$i-${it.id}" }) { _, item ->
-            val action = SourceItems.mainAction(item, items)
-            SourceItemRow(item, playing, action, onMore = sourceItemMenu(item, actions)) {
-                runItemAction(action, send, nav::push, actions::openLink)
-            }
+            SourceItemRow(item, actions, playing) { runItemAction(SourceItems.mainAction(item, items), send, nav::push, actions::openLink) }
         }
     }
 }
@@ -411,10 +426,7 @@ private fun LazyListScope.sourceTabGroups(
         val kind = group.kind
         item(key = "tab-${section.source}-$kind") { SectionHeader(stringResource(kindLabel(kind))) }
         itemsIndexed(group.items, key = { i, it -> "tab-${section.source}-$kind-$i-${it.id}" }) { _, item ->
-            val action = SourceItems.mainAction(item, group.items)
-            SourceItemRow(item, playing, action, onMore = sourceItemMenu(item, actions)) {
-                runItemAction(action, send, nav::push, actions::openLink)
-            }
+            SourceItemRow(item, actions, playing) { runItemAction(SourceItems.mainAction(item, group.items), send, nav::push, actions::openLink) }
         }
         search.moreErrors[SearchGroupKey(section.source, kind)]?.let { error ->
             item(key = "tab-${section.source}-$kind-error") { Notice(error, warning = true) }
@@ -459,19 +471,7 @@ fun sourceItemMenu(item: SourceItem, actions: TrackActions): (() -> Unit)? {
     return when {
         item.playable && track != null -> {
             {
-                actions.showFor(
-                    TrackTarget(
-                        track, item.title, subtitle,
-                        albumTitle = item.album,
-                        artist = item.subtitle,
-                        link = item.link,
-                        source = item.source,
-                        sourceAlbumId = item.albumId,
-                        sourceArtistId = item.artistId,
-                        durationMs = item.durationMs,
-                        downloaded = item.downloaded,
-                    ),
-                )
+                actions.showFor(item.target(track, subtitle))
             }
         }
         item.playable && (item.kind == ItemKind.Album || item.kind == ItemKind.Playlist || item.kind == ItemKind.Artist) -> {
@@ -502,55 +502,44 @@ fun kindLabel(kind: ItemKind): Int = when (kind) {
 }
 
 /**
- * A result from an online source: playable rows play and containers open ([action]); a row that
+ * A result from an online source: playable rows play and containers open ([onClick], [SourceItems.does]); a row that
  * cannot play here says why, dimmed, and opens its link in its service when it has one (with the
  * external glyph at its end). A song with a [number] (on an album's page) shows it in place of
- * its artwork.
+ * its artwork. Its menu is [sourceItemMenu]'s.
  */
 @Composable
-fun SourceItemRow(item: SourceItem, playing: TrackRef?, action: ItemAction, onMore: (() -> Unit)?, number: Int? = null, onClick: () -> Unit) {
-    val subtitle = when {
-        !item.playable && item.unplayableReason != null -> item.unplayableReason
-        item.alsoIn.isNotEmpty() -> listOfNotNull(item.subtitle, stringResource(R.string.search_also_in, item.alsoIn.joinToString())).joinToString(" · ")
-        else -> Labels.artistAlbum(item.subtitle, item.album)
-    }
-    val opensLink = action is ItemAction.OpenLink
+fun SourceItemRow(item: SourceItem, actions: TrackActions, playing: TrackRef?, number: Int? = null, onClick: () -> Unit) {
+    val reason = item.unplayableReason?.takeIf { !item.playable }
+    val alsoIn = if (reason == null && item.alsoIn.isNotEmpty()) stringResource(R.string.search_also_in, item.alsoIn.joinToString()) else null
+    val subtitle = remember(item, alsoIn) { reason ?: if (alsoIn != null) listOfNotNull(item.subtitle, alsoIn).joinToString(" · ") else Labels.artistAlbum(item.subtitle, item.album) }
+    val does = remember(item) { SourceItems.does(item) }
+    val onMore = remember(item, actions) { sourceItemMenu(item, actions) }
+    val returnKey = remember(item) { ReturnFocus.item(item) }
+    val art = remember(item) { ArtKey.of(item) }
     if (item.kind == ItemKind.Track) {
-        val actions = rememberTrackActions()
-        val openIn = if (opensLink) actions.openInLabel(item.source) else null
+        val openIn = if (does == RowDoes.OpensLink) actions.openInLabel(item.source) else null
         val track = item.track
         // Its heart and names (v0.0.10): why it cannot play, or where else it is, after the names.
-        val note = when {
-            !item.playable && item.unplayableReason != null -> item.unplayableReason
-            item.alsoIn.isNotEmpty() -> stringResource(R.string.search_also_in, item.alsoIn.joinToString())
-            else -> null
-        }
-        val target = track?.let {
-            TrackTarget(
-                it, item.title, subtitle, albumTitle = item.album, artist = item.subtitle, link = item.link, source = item.source,
-                sourceAlbumId = item.albumId, sourceArtistId = item.artistId, durationMs = item.durationMs, downloaded = item.downloaded,
-            )
-        }
+        val target = remember(item, subtitle) { track?.let { item.target(it, subtitle) } }
         TrackRow(
-            returnKey = ReturnFocus.item(item),
+            returnKey = returnKey,
             heart = track?.let { rememberHeart(it) },
-            names = target?.let { rememberNames(actions, it, showAlbum = number == null, note = note) },
+            names = target?.let { rememberNames(actions, it, showAlbum = number == null, note = reason ?: alsoIn) },
             title = item.title,
             subtitle = subtitle,
-            art = ArtKey.of(item),
+            art = art,
             showArt = number == null,
             number = number,
             durationMs = item.durationMs,
-            playing = item.track != null && item.track == playing,
+            playing = track != null && track == playing,
             downloaded = item.downloaded,
             dimmed = !item.playable,
-            enabled = action != ItemAction.None,
+            enabled = does != RowDoes.Nothing,
             onClick = onClick,
             onMore = onMore,
             trailing = openIn?.let { label -> { JfIcon(R.drawable.ic_external, Jf.colors.ink50, size = 18.dp, description = label) } },
         )
     } else {
-        val art = ArtKey.of(item)
         NavRow(
             item.title,
             subtitle,
@@ -564,11 +553,17 @@ fun SourceItemRow(item: SourceItem, playing: TrackRef?, action: ItemAction, onMo
                 }
             },
             onMore = onMore,
-            trailingIcon = if (opensLink) R.drawable.ic_external else R.drawable.ic_chevron_right,
-            returnKey = ReturnFocus.item(item),
+            trailingIcon = if (does == RowDoes.OpensLink) R.drawable.ic_external else R.drawable.ic_chevron_right,
+            returnKey = returnKey,
         )
     }
 }
+
+/** What the song menu and the row's names know of a source's [track]. */
+private fun SourceItem.target(track: TrackRef, subtitle: String?) = TrackTarget(
+    track, title, subtitle, albumTitle = album, artist = this.subtitle, link = link, source = source,
+    sourceAlbumId = albumId, sourceArtistId = artistId, durationMs = durationMs, downloaded = downloaded,
+)
 
 fun kindIcon(kind: ItemKind): Int = when (kind) {
     ItemKind.Track -> R.drawable.ic_song

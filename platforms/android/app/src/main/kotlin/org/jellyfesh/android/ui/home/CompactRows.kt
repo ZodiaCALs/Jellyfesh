@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +47,7 @@ import org.jellyfesh.android.ui.theme.JfType
 import org.jellyfesh.android.ui.theme.LevelGlyph
 import org.jellyfesh.android.ui.theme.LocalPlaybackRunning
 import org.jellyfesh.android.ui.theme.TouchTarget
+import org.jellyfesh.android.ui.theme.rememberTouches
 import org.jellyfesh.android.ui.theme.rounded
 import org.jellyfesh.android.ui.theme.spaced
 import org.jellyfesh.logic.format.TimeFormat
@@ -61,8 +60,8 @@ import org.jellyfesh.tokens.Tokens
  * entries in as many columns of small rows as fit ([CompactGrid]), on one grouped surface.
  */
 @Composable
-internal fun CompactSection(count: Int, row: @Composable (Int) -> Unit) {
-    Panel {
+internal fun CompactSection(count: Int, modifier: Modifier = Modifier, row: @Composable (Int) -> Unit) {
+    Panel(modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Tokens.Space.s2.dp, vertical = Tokens.Space.s1.dp)) {
             val grid = CompactGrid.of(maxWidth.value, count)
             Row(horizontalArrangement = Arrangement.spacedBy(CompactGrid.GAP_DP.dp)) {
@@ -95,8 +94,8 @@ internal fun CompactRow(
     returnKey: String? = null,
 ) {
     val colors = Jf.colors
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
+    val interaction = rememberTouches()
+    val hovered = interaction.hovered
     // Focus on the row or on a button in it: they stay while keys move between them.
     var focusWithin by remember { mutableStateOf(false) }
     val raised = hovered || focusWithin

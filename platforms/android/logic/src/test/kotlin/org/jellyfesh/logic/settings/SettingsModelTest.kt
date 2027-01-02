@@ -13,7 +13,6 @@ import org.jellyfesh.logic.core.EqPreset
 import org.jellyfesh.logic.core.EqSettings
 import org.jellyfesh.logic.core.HueSource
 import org.jellyfesh.logic.core.LyricsAlign
-import org.jellyfesh.logic.core.LyricsSize
 import org.jellyfesh.logic.core.Settings
 import org.jellyfesh.logic.nav.SettingsSection
 import org.jellyfesh.logic.theme.AccentChoices
@@ -56,10 +55,10 @@ class SettingsModelTest {
         // core/jf-core/src/types.rs, Settings::default().
         val settings = Settings()
         assertEquals(0.5f, settings.transparency)
-        assertEquals(LyricsSize.Medium, settings.lyricsSize)
+        assertEquals(1f, settings.lyricsScale)
         assertEquals(LyricsAlign.Start, settings.lyricsAlign)
-        val changed = SettingsEdits.set(settings) { copy(transparency = 0.2f, lyricsSize = LyricsSize.Large, lyricsAlign = LyricsAlign.Center) }
-        assertEquals(Command.SetSettings(Settings(transparency = 0.2f, lyricsSize = LyricsSize.Large, lyricsAlign = LyricsAlign.Center)), changed)
+        val changed = SettingsEdits.set(settings) { copy(transparency = 0.2f, lyricsScale = 1.2f, lyricsAlign = LyricsAlign.Center) }
+        assertEquals(Command.SetSettings(Settings(transparency = 0.2f, lyricsScale = 1.2f, lyricsAlign = LyricsAlign.Center)), changed)
     }
 
     @Test
@@ -128,7 +127,8 @@ class SettingsModelTest {
                 SettingsGroup.Lyrics,
                 SettingsGroup.MiniPlayer,
                 SettingsGroup.AppIcon,
-                SettingsGroup.OpeningAnimation,
+                SettingsGroup.Animations,
+                SettingsGroup.Language,
                 SettingsGroup.Customize,
             ),
             SettingsLayout.groups(SettingsSection.Appearance),
@@ -163,7 +163,7 @@ class SettingsModelTest {
             SettingsLayout.groups(SettingsSection.Downloads),
         )
         assertEquals(
-            listOf(SettingsGroup.AddSource, SettingsGroup.Installed, SettingsGroup.CommunityPlugins),
+            listOf(SettingsGroup.AddSource, SettingsGroup.Installed, SettingsGroup.CommunityPlugins, SettingsGroup.Proxy),
             SettingsLayout.groups(SettingsSection.Sources),
         )
         assertEquals(listOf(SettingsGroup.JellyfeshPro, SettingsGroup.InstalledExtensions), SettingsLayout.groups(SettingsSection.Extensions))
