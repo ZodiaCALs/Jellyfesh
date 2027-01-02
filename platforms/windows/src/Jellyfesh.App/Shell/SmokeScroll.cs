@@ -20,12 +20,21 @@ namespace Jellyfesh.App.Shell;
 /// library of thousands of songs (SmokeLibrary): Songs and one long playlist, moved a part of the way with every
 /// frame, so that what a row costs shows, and not how fast a wheel turns. Each line of the log has the frames (how
 /// long they were on average, the longest of twenty and of all), what a row that came into view cost the window's
-/// thread, and how many rows were still empty. Machines differ: a plain line of text is measured first, and a row
-/// is held to a multiple of that. A covers' page and the window being sized are measured the same way.
+/// thread, and how many rows were still empty. Machines differ, so a plain line of text is measured first and a row is said
+/// in lines too. A source's liked songs in Favourites, a queue of thousands, a covers' page and the window being sized are measured the
+/// same way. What does not depend on the machine is held to: how much a row is made of, that only the rows in view are made,
+/// and that a list stays where it is while what it shows goes on.
 /// </summary>
 internal sealed partial class SmokeScroll(MainWindow window)
 {
     private const double RowHeight = 52;
+
+    /// <summary>The most elements a song's row may be made of, its container with it, and the most rows of a list that may be made at once.</summary>
+    private const int MostParts = 18;
+    private const int MostRows = 150;
+
+    /// <summary>What was not as it should be; the rest is measured all the same.</summary>
+    private readonly List<string> _flaws = [];
 
     /// <summary>What measuring one plain line of text costs the window's thread here, in milliseconds.</summary>
     private double _line;
@@ -55,10 +64,25 @@ internal sealed partial class SmokeScroll(MainWindow window)
         await PartsAsync(songs);
         await CollectionsAsync(songs);
         await PlaylistAsync();
+        await SourceAsync();
         await OpenAsync("albums");
         await CoversAsync((ListViewBase)window.ShownPage!.FindName("AlbumGrid"));
         await SizingAsync();
+        await QueueAsync();
         Memory("after them");
+        if (_flaws.Count > 0)
+        {
+            throw new InvalidOperationException(string.Join("; ", _flaws));
+        }
+    }
+
+    private void Expect(bool met, string what)
+    {
+        if (!met)
+        {
+            _flaws.Add(what);
+            AppLog.Write($"smoke test: long lists: {what}");
+        }
     }
 
     private async Task OpenAsync(string section)
@@ -77,7 +101,9 @@ internal sealed partial class SmokeScroll(MainWindow window)
         await ToAsync(view, 0);
         var parts = list.ContainerFromIndex(0) is DependencyObject row ? Parts(row) : 0;
         AppLog.Write($"timing: scrolling {name}: {list.Items.Count} rows of {parts} elements");
-        Report($"{name}, 8 rows a frame", await MoveAsync(list, view, 8 * RowHeight, 150), 150 * 8);
+        Expect(parts is > 0 and <= MostParts, $"a row of {name} is made of {parts} elements");
+        var fast = await MoveAsync(list, view, 8 * RowHeight, 150);
+        Report($"{name}, 8 rows a frame", fast, 150 * 8);
         Report($"{name}, a row in two frames", await MoveAsync(list, view, RowHeight / 2, 200), 100);
         await ToAsync(view, 0);
 
@@ -174,6 +200,68 @@ internal sealed partial class SmokeScroll(MainWindow window)
         AppHost.Services.Send(new CoreCommand.DeletePlaylist(made!.Id));
     }
 
+    /// <summary>A source's liked songs, thousands of them on a page among other things (Controls/RowList).</summary>
+    private async Task SourceAsync()
+    {
+        await OpenAsync("favorites");
+        if (window.ShownPage is not FavoritesPage page || page.FindName("SourceLists") is not SourceSections { Model: { } sources } sections)
+        {
+            throw new InvalidOperationException("Favourites did not open");
+        }
+
+        var started = Stopwatch.GetTimestamp();
+        sources.Update(SmokeLibrary.LikedSongs());
+        await SmokeTest.FramesAsync(3);
+        Timing.Took("showing a source's liked songs", started);
+        var view = Visuals.All<ScrollViewer>(page).First();
+        var list = Visuals.All<Controls.RowList>(sections).First(l => l.Visibility == Visibility.Visible);
+        await ToAsync(view, 0);
+        var row = Visuals.All<Controls.PageRow>(list).FirstOrDefault();
+        var parts = row is null ? 0 : Parts(row);
+        AppLog.Write($"timing: scrolling a source's songs: {list.ItemsSourceView.Count} rows of {parts} elements, {Made()} of them made");
+        Expect(list.ItemsSourceView.Count == SmokeLibrary.Count && parts is > 0 and <= MostParts, $"a source's liked songs are {list.ItemsSourceView.Count} rows of {parts} elements");
+        Report("a source's songs, 8 rows a frame", await MoveAsync(list, view, 8 * RowHeight, 150), 150 * 8);
+        Expect(Made() is > 0 and <= MostRows, $"{Made()} rows of a source's {list.ItemsSourceView.Count} liked songs are made");
+        Report("a source's songs, a row in two frames", await MoveAsync(list, view, RowHeight / 2, 200), 100);
+
+        // Nobody has signed in: the page shows what the core has again.
+        sources.Update(AppHost.Services.Hub.State.SourceLibrary);
+        await ToAsync(view, 0);
+
+        int Made() => Visuals.All<Controls.PageRow>(list).Count();
+    }
+
+    /// <summary>A queue of thousands: its rows come page by page, and stay where they are when the next song begins.</summary>
+    private async Task QueueAsync()
+    {
+        var songs = await Task.Run(() => AppHost.Services.Core.Tracks(new TrackQuery(0, (uint)SmokeLibrary.Count, TrackSort.Title)).Select(t => (TrackRef)new TrackRef.Library(t.Id)).ToList());
+        AppHost.Services.Send(new CoreCommand.PlayTracks(songs, 0));
+        AppHost.Services.Send(new CoreCommand.Pause());
+        var queue = AppHost.App.Queue;
+        await SmokeTest.UntilAsync(() => queue.UpNext.Count >= 50, "a long queue is made", 10);
+        window.OpenNowPlaying(NowPlayingPanel.Queue);
+        await Task.Delay(1500);
+        var list = (ListViewBase)Visuals.All<QueueView>(window.ContentRoot).First().FindName("List");
+        var view = Visuals.All<ScrollViewer>(list).First();
+        AppLog.Write($"timing: scrolling the queue: rows of {(list.ContainerFromIndex(0) is DependencyObject row ? Parts(row) : 0)} elements");
+        Report("the queue, 4 rows a frame", await MoveAsync(list, view, 4 * RowHeight, 150), 150 * 4);
+        await Task.Delay(500);
+
+        var (place, rows) = (First(), queue.UpNext.Count);
+        var playing = queue.Current;
+        AppHost.Services.Send(new CoreCommand.Next());
+        await SmokeTest.UntilAsync(() => !ReferenceEquals(queue.Current, playing), "the next song of a long queue begins");
+        AppHost.Services.Send(new CoreCommand.Pause());
+        await Task.Delay(700);
+        Expect(rows > 200 && queue.UpNext.Count > rows - 20 && ReferenceEquals(First(), place),
+            $"a queue scrolled to row {(place is null ? -1 : queue.UpNext.IndexOf(place))} of {rows} shows row {(list.ItemsPanelRoot as ItemsStackPanel)?.FirstVisibleIndex} of {queue.UpNext.Count} when the next song has begun");
+        window.CloseNowPlaying();
+        AppHost.Services.Send(new CoreCommand.ClearQueue());
+        await Task.Delay(700);
+
+        QueueEntryItem? First() => list.ItemsPanelRoot is ItemsStackPanel { FirstVisibleIndex: >= 0 and var first } && first < queue.UpNext.Count ? queue.UpNext[first] : null;
+    }
+
     private async Task CoversAsync(ListViewBase grid)
     {
         var view = Visuals.All<ScrollViewer>(grid).First();
@@ -228,21 +316,41 @@ internal sealed partial class SmokeScroll(MainWindow window)
     /// <param name="Paused">How long .NET stopped everything in it to collect what is no longer used, and the oldest generation it looked at.</param>
     private readonly record struct Frame(double Took, double Busy, int Empty, int Made, double Paused, int Generation, long Allocated);
 
-    private async Task<List<Frame>> MoveAsync(ListViewBase list, ScrollViewer view, double step, int frames)
+    private async Task<List<Frame>> MoveAsync(FrameworkElement list, ScrollViewer view, double step, int frames)
     {
         var from = view.VerticalOffset;
         var made = 0;
-        list.ContainerContentChanging += OnMade;
+        var (all, listed) = (list as ListViewBase, list as Controls.RowList);
+        if (all is not null)
+        {
+            all.ContainerContentChanging += OnMade;
+        }
+
+        if (listed is not null)
+        {
+            listed.ElementPrepared += OnPrepared;
+        }
+
         try
         {
-            return await FramesAsync(frames, i => view.ChangeView(null, from + (step * (i + 1)), null, true), () => Empty(list), () => made);
+            return await FramesAsync(frames, i => view.ChangeView(null, from + (step * (i + 1)), null, true), () => all is null ? 0 : Empty(all), () => made);
         }
         finally
         {
-            list.ContainerContentChanging -= OnMade;
+            if (all is not null)
+            {
+                all.ContainerContentChanging -= OnMade;
+            }
+
+            if (listed is not null)
+            {
+                listed.ElementPrepared -= OnPrepared;
+            }
         }
 
         void OnMade(ListViewBase sender, ContainerContentChangingEventArgs e) => made += !e.InRecycleQueue && e.Phase == 0 ? 1 : 0;
+
+        void OnPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs e) => made++;
     }
 
     /// <summary>Does <paramref name="step"/> at every frame, and says how long each frame was, how long the window's thread was at work in it, and how many rows it showed empty.</summary>
@@ -308,7 +416,7 @@ internal sealed partial class SmokeScroll(MainWindow window)
         var empty = 0;
         for (var i = panel.FirstVisibleIndex; i <= panel.LastVisibleIndex; i++)
         {
-            empty += list.Items[i] is TrackItem { IsLoaded: false } ? 1 : 0;
+            empty += list.Items[i] is TrackItem { IsLoaded: false } or QueueEntryItem { Title.Length: 0 } ? 1 : 0;
         }
 
         return empty;
