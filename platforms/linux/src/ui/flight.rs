@@ -174,7 +174,7 @@ impl Cover {
                 shadow[2] as f32,
             );
         }
-        art::append_cover(snapshot, &outline, &self.texture);
+        art::append_cover(snapshot, &outline, &self.texture, gsk::ScalingFilter::Trilinear);
     }
 
     fn show(&self, shown: bool) {

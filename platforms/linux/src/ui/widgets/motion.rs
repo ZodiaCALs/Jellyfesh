@@ -311,7 +311,7 @@ struct Moving {
     last: RefCell<Option<gsk::RenderNode>>,
 }
 
-/// Where a widget is that draws itself on its way (`rows::ListRow`, `rows::Card`).
+/// Where a widget is that draws itself on its way (`rows::ListRow`, `cards::Card`).
 #[derive(Debug, Clone)]
 pub struct Mover(Rc<Moving>);
 

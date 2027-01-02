@@ -3,8 +3,9 @@
 //! List rows and cards ask for artwork by content hash and size; a worker
 //! thread gets the core's thumbnail (`Core::artwork_thumbnail`), decodes and
 //! scales it, and hands back a texture. Requests are served newest first, so
-//! the rows on screen win over rows scrolled past, and decoded textures are
-//! kept in a byte-budget LRU.
+//! the rows on screen win over rows further away, and a row that shows another
+//! song takes its request back ([`Ticket`]): what was scrolled past is not
+//! loaded. Decoded textures are kept in a byte-budget LRU.
 //!
 //! Until the core's thumbnails land (it answers "not available in this build
 //! yet"), the worker scales the original cached artwork
@@ -17,10 +18,10 @@
 //! core is fetching it, and the request waits for `Event::Artwork`, which
 //! [`Thumbs::artwork_ready`] answers.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 
 use gtk::prelude::*;
@@ -32,8 +33,6 @@ use crate::ui::state::try_app;
 
 /// Decoded artwork kept in memory.
 const CACHE_BYTES: usize = 64 * 1024 * 1024;
-/// Requests beyond this many waiting are dropped (oldest first).
-const MAX_QUEUED: usize = 256;
 
 /// What to load.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -49,6 +48,81 @@ pub enum ArtKey {
 type Request = (ArtKey, u32);
 type Waiter = Box<dyn FnOnce(Option<&gdk::Texture>)>;
 
+/// What is to be loaded, the newest last; `None` once the worker is to stop.
+#[derive(Debug)]
+struct Queue {
+    requests: Mutex<Option<Vec<Request>>>,
+    came: Condvar,
+}
+
+impl Queue {
+    fn new() -> Queue {
+        Queue {
+            requests: Mutex::new(Some(Vec::new())),
+            came: Condvar::new(),
+        }
+    }
+
+    fn requests(&self) -> MutexGuard<'_, Option<Vec<Request>>> {
+        self.requests.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn push(&self, request: Request) {
+        if let Some(requests) = self.requests().as_mut() {
+            requests.retain(|waiting| *waiting != request);
+            requests.push(request);
+        }
+        self.came.notify_one();
+    }
+
+    /// Nobody waits for it any more.
+    fn take_back(&self, request: &Request) {
+        if let Some(requests) = self.requests().as_mut() {
+            requests.retain(|waiting| waiting != request);
+        }
+    }
+
+    /// The newest, once there is one.
+    fn next(&self) -> Option<Request> {
+        let mut requests = self.requests();
+        loop {
+            if let Some(next) = requests.as_mut()?.pop() {
+                return Some(next);
+            }
+            requests = self.came.wait(requests).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    fn close(&self) {
+        *self.requests() = None;
+        self.came.notify_one();
+    }
+}
+
+/// A picture that is being loaded for somebody. Dropped, it is taken back: it is not
+/// loaded unless somebody else waits for it too.
+#[must_use]
+#[derive(Debug)]
+pub struct Ticket {
+    request: Request,
+    number: u64,
+}
+
+impl Ticket {
+    /// The picture is wanted in any case.
+    pub fn keep(self) {
+        std::mem::forget(self);
+    }
+}
+
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        if let Some(app) = try_app() {
+            app.thumbs.take_back(&self.request, self.number);
+        }
+    }
+}
+
 /// What the worker made of a request.
 enum Loaded {
     Done(Option<gdk::Texture>),
@@ -57,11 +131,14 @@ enum Loaded {
 }
 
 pub struct Thumbs {
+    core: Arc<Core>,
     cache: RefCell<Lru<Request, gdk::Texture>>,
-    waiting: RefCell<HashMap<Request, Vec<Waiter>>>,
+    /// Who waits for what, each by the number of its ticket.
+    waiting: RefCell<HashMap<Request, Vec<(u64, Waiter)>>>,
+    tickets: Cell<u64>,
     /// Source pictures the core could not get: not asked for again.
     missing: RefCell<std::collections::HashSet<Request>>,
-    tx: RefCell<Option<crossbeam_channel::Sender<Request>>>,
+    queue: Arc<Queue>,
     thread: RefCell<Option<JoinHandle<()>>>,
 }
 
@@ -82,28 +159,14 @@ pub fn size_for(px: i32) -> u32 {
 
 impl Thumbs {
     pub fn start(core: Arc<Core>, cache_dir: PathBuf) -> std::io::Result<Thumbs> {
-        let (tx, rx) = crossbeam_channel::unbounded::<Request>();
+        let queue = Arc::new(Queue::new());
         let (done_tx, done_rx) = async_channel::unbounded::<(Request, Loaded)>();
-        let dir = cache_dir.clone();
+        let (from, by) = (queue.clone(), core.clone());
         let thread = std::thread::Builder::new()
             .name("jf-gtk-artwork".into())
             .spawn(move || {
-                let mut stack: Vec<Request> = Vec::new();
-                loop {
-                    if stack.is_empty() {
-                        match rx.recv() {
-                            Ok(r) => stack.push(r),
-                            Err(_) => break,
-                        }
-                    }
-                    stack.extend(rx.try_iter());
-                    if stack.len() > MAX_QUEUED {
-                        let excess = stack.len() - MAX_QUEUED;
-                        stack.drain(..excess);
-                    }
-                    let Some(req) = stack.pop() else { continue };
-                    stack.retain(|r| *r != req);
-                    let texture = load(&core, &dir, &req);
+                while let Some(req) = from.next() {
+                    let texture = load(&by, &cache_dir, &req);
                     if done_tx.send_blocking((req, texture)).is_err() {
                         break;
                     }
@@ -117,10 +180,12 @@ impl Thumbs {
             }
         });
         Ok(Thumbs {
+            core,
             cache: RefCell::new(Lru::new(CACHE_BYTES)),
             waiting: RefCell::new(HashMap::new()),
+            tickets: Cell::new(0),
             missing: RefCell::new(std::collections::HashSet::new()),
-            tx: RefCell::new(Some(tx)),
+            queue,
             thread: RefCell::new(Some(thread)),
         })
     }
@@ -134,10 +199,8 @@ impl Thumbs {
             self.deliver(req, None);
             return;
         }
-        if self.waiting.borrow().contains_key(&req)
-            && let Some(tx) = self.tx.borrow().as_ref()
-        {
-            let _ = tx.send(req);
+        if self.waiting.borrow().contains_key(&req) {
+            self.queue.push(req);
         }
     }
 
@@ -146,23 +209,54 @@ impl Thumbs {
         self.cache.borrow_mut().get(&(key.clone(), size))
     }
 
-    /// Loads artwork; `done` runs on the main thread, at once when cached.
-    pub fn load(&self, key: ArtKey, size: u32, done: impl FnOnce(Option<&gdk::Texture>) + 'static) {
+    /// Loads artwork; `done` runs on the main thread, at once when cached. Otherwise
+    /// it is loaded as long as its ticket is kept.
+    pub fn load(
+        &self,
+        key: ArtKey,
+        size: u32,
+        done: impl FnOnce(Option<&gdk::Texture>) + 'static,
+    ) -> Option<Ticket> {
         let req = (key, size);
         if let Some(t) = self.cache.borrow_mut().get(&req) {
             done(Some(&t));
-            return;
+            return None;
         }
         if self.missing.borrow().contains(&req) {
             done(None);
-            return;
+            return None;
         }
+        let number = self.tickets.get() + 1;
+        self.tickets.set(number);
         let mut waiting = self.waiting.borrow_mut();
         let first = !waiting.contains_key(&req);
-        waiting.entry(req.clone()).or_default().push(Box::new(done));
+        waiting
+            .entry(req.clone())
+            .or_default()
+            .push((number, Box::new(done)));
         drop(waiting);
-        if first && let Some(tx) = self.tx.borrow().as_ref() {
-            let _ = tx.send(req);
+        if first {
+            self.queue.push(req.clone());
+        }
+        Some(Ticket { request: req, number })
+    }
+
+    /// The holder of a ticket shows something else now.
+    fn take_back(&self, req: &Request, number: u64) {
+        {
+            let mut waiting = self.waiting.borrow_mut();
+            let Some(waiters) = waiting.get_mut(req) else {
+                return;
+            };
+            waiters.retain(|(ticket, _)| *ticket != number);
+            if !waiters.is_empty() {
+                return;
+            }
+            waiting.remove(req);
+        }
+        self.queue.take_back(req);
+        if let (ArtKey::Url(url), size) = req {
+            self.core.forget_source_artwork(url, *size);
         }
     }
 
@@ -172,14 +266,14 @@ impl Thumbs {
             self.cache.borrow_mut().put(req.clone(), t.clone(), bytes);
         }
         let waiters = self.waiting.borrow_mut().remove(&req).unwrap_or_default();
-        for w in waiters {
+        for (_, w) in waiters {
             w(texture.as_ref());
         }
     }
 
     /// Stops the worker (at shutdown).
     pub fn stop(&self) {
-        self.tx.borrow_mut().take();
+        self.queue.close();
         self.waiting.borrow_mut().clear();
         if let Some(t) = self.thread.borrow_mut().take() {
             let _ = t.join();
@@ -231,6 +325,26 @@ mod tests {
         assert_eq!(size_for(80), 128);
         assert_eq!(size_for(400), 512);
         assert_eq!(size_for(5_000), 1024);
+    }
+
+    #[test]
+    fn the_newest_is_loaded_first_and_what_was_scrolled_past_is_not() {
+        let queue = Queue::new();
+        let request = |hash: &str| (ArtKey::Hash(hash.into()), 64);
+        for hash in ["a", "b", "c", "a"] {
+            queue.push(request(hash));
+        }
+        // Asked for again: it is the newest, and there once.
+        assert_eq!(queue.next(), Some(request("a")));
+        queue.take_back(&request("c"));
+        queue.push(request("d"));
+        assert_eq!(queue.next(), Some(request("d")));
+        assert_eq!(queue.next(), Some(request("b")));
+        queue.push(request("e"));
+        queue.close();
+        assert_eq!(queue.next(), None);
+        queue.push(request("f"));
+        assert_eq!(queue.next(), None, "it has stopped");
     }
 
     #[test]

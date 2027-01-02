@@ -16,6 +16,7 @@ use gtk::glib;
 use jf_core::{Collection, HomeLayout, Track, TrackRef};
 
 use crate::logic::layout::COMPACT_ITEMS;
+use crate::ui::cards::Card;
 use crate::ui::convert;
 use crate::ui::fresh::Fresh;
 use crate::ui::i18n::{tr, trc, trn};
@@ -24,7 +25,7 @@ use crate::ui::pages::detail::fill_track_box;
 use crate::ui::pages::{
     follow_title, frame, heading, keep_alive, large_title, refresh_button, scroller, small_title,
 };
-use crate::ui::rows::{Card, Handler, ListRow, RowStyle};
+use crate::ui::rows::{Handler, ListRow, RowStyle, is_usable};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
 use crate::ui::widgets::compactgrid::CompactGrid;
@@ -50,7 +51,7 @@ fn compact_row(data: &ItemData, open: Handler, play: Handler) -> gtk::Button {
     row.bind(&Item::new(Some(data.clone())));
     let button = gtk::Button::builder().child(&row).build();
     button.add_css_class("compact-row");
-    button.set_sensitive(row.is_sensitive());
+    button.set_sensitive(is_usable(data));
     let name = crate::logic::format::dot_join([Some(data.title.as_str()), Some(data.subtitle.as_str())]);
     button.update_property(&[gtk::accessible::Property::Label(&name)]);
     button.connect_clicked(move |_| {
