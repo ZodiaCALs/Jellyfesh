@@ -73,6 +73,7 @@ private struct LyricsLookMenu: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(LookStore.self) private var look
     @Environment(ProStore.self) private var pro
+    @Environment(\.palette) private var palette
     @Environment(\.look) private var style
     /// The row the keyboard is at; none until a key is pressed.
     @State private var at: LyricsLookRow?
@@ -122,11 +123,15 @@ private struct LyricsLookMenu: View {
 
     private var rows: some View {
         AsHighAsItIs(most: most) {
+            title("Lyrics Look")
+                .padding(.horizontal, Tokens.Space.s4)
+                .padding(.top, Tokens.Space.s3)
             ScrollViewReader { reader in
                 ScrollView {
                     LyricsLookRows(place: .menu, at: at)
                         .padding(.horizontal, Tokens.Space.s4)
-                        .padding(.vertical, Tokens.Space.s3)
+                        .padding(.top, Tokens.Space.s1)
+                        .padding(.bottom, Tokens.Space.s3)
                 }
                 .clearScrollTrack()
                 .scrollBounceBehavior(.basedOnSize)
@@ -136,6 +141,16 @@ private struct LyricsLookMenu: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+    }
+
+    /// What the menu, or its list of fonts, is called: as high as the button that stands beside the list's name.
+    private func title(_ name: LocalizedStringKey) -> some View {
+        Text(name)
+            .lookFont(size: 15, weight: .semibold)
+            .foregroundStyle(palette[Tokens.Ink.ink90])
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: CircleSize.small.side, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var fonts: some View {
@@ -149,9 +164,7 @@ private struct LyricsLookMenu: View {
                 .buttonStyle(IconButtonStyle(.small))
                 .accessibilityLabel(Text("Back"))
                 .help(Text("Back"))
-                Text("Font")
-                    .lookFont(size: 13, weight: .semibold)
-                    .accessibilityAddTraits(.isHeader)
+                title("Font")
             }
             // The button's circle reaches past its glyph, which stands over the names.
             .padding(.leading, -Tokens.Space.s1)
@@ -198,18 +211,28 @@ private struct LyricsLookMenu: View {
     }
 }
 
-/// A scroll view as high as what is in it, up to `most`.
+/// A title over a scroll view, together as high as what is in them, up to `most`: what has no room scrolls.
 private struct AsHighAsItIs: Layout {
     var most: CGFloat
 
+    /// How large each would be in this width. Without a height a scroll view asks for its content's, and for its bar's
+    /// width beside what it is given.
+    private func sizes(_ subviews: Subviews, width: CGFloat?) -> [CGSize] {
+        subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        // Without a height a scroll view asks for its content's, and for its bar's width beside what it is given.
-        let own = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
-        return CGSize(width: proposal.width ?? own.width, height: min(own.height, most))
+        let sizes = sizes(subviews, width: proposal.width)
+        return CGSize(width: proposal.width ?? sizes.map(\.width).max() ?? 0, height: min(sizes.reduce(0) { $0 + $1.height }, most))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        var y = bounds.minY
+        for (subview, size) in zip(subviews, sizes(subviews, width: bounds.width)) {
+            let height = min(size.height, bounds.maxY - y)
+            subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: height))
+            y += height
+        }
     }
 }
 
