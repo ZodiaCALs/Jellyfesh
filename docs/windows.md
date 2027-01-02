@@ -75,6 +75,11 @@ out. Each kind of movement has a class of its own beside it: `Stage` (a page tha
   animation runs on while the page is made and shows the frame the cover goes to, which is empty until the
   page's larger picture is decoded. The player's cover into Now Playing is WinUI's, as both are there all the time.
 * **WinUI's own movements are off** where ours are: page transitions, list items' theme transitions, the flyouts' and the dialogs'.
+* **A dialog** (`Sheets`) is in a popup that only the list of open popups gives. Its transitions are taken away in `Loading`, as WinUI sets
+  them up with the first layout. It goes before it closes: `Closing` waits for the sheet, 0.4 s at most, as nothing moves in a window that
+  is minimised. **A menu** goes at once: WinUI takes it out of the window as it closes. Behind a solid one there is no acrylic of
+  Windows', which showed round it while it grew.
+* **Rows** (`RowGlide`) are measured against the one the list keeps in its place: scrolled down, nothing glides for what goes above.
 * `Motion.Moving` is what the setting, Windows' animation effects and Reduce Motion and Transparency come to.
   Where Windows' effects are off, everything changes at once and Settings says so.
 * **The smoke test** (`Shell/SmokeMotion`) takes a strip of twelve moments through each main movement and reads in numbers how a

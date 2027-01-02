@@ -201,6 +201,9 @@ internal static class ThemeBrushes
         ApplyPanel();
     }
 
+    /// <summary>Menus and popovers open on solid Cloud, and nothing behind it shows through.</summary>
+    public static bool PanelIsSolid => Panel.AlwaysUseFallback;
+
     /// <summary>Settings › Appearance › Transparency › Panel Material: what menus and popovers open on.</summary>
     public static void SetPanelMaterial(PanelMaterial material)
     {
