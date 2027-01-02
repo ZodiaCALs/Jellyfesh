@@ -50,7 +50,8 @@ class LongListTest {
         said("down", frames(window) { repeat(12) { fling(width, height, up = false) } })
         val back = frames(window) { repeat(12) { fling(width, height, up = true) } }
         said("back up", back)
-        assertTrue("the list moved: ${back.size} frames", back.size > 200)
+        // Some frames for each of them: an emulator that paints in software makes about ten a second.
+        assertTrue("the list moved: ${back.size} frames", back.size > 12 * 4)
         assertEquals(SONGS.toLong(), graph.client?.stats()?.tracks)
         instrumentation.runOnMainSync { activity.finish() }
         graph.send(Command.RemoveRoot(music.path))

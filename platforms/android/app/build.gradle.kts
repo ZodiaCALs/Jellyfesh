@@ -142,6 +142,8 @@ tasks.withType<Test>().configureEach {
         systemProperty("jellyfesh.screenshots", file(folder).absolutePath)
         systemProperty("robolectric.pixelCopyRenderMode", "hardware")
         maxHeapSize = "3g"
+        // A list lays out its rows while it is drawn here, deep inside the picture.
+        jvmArgs("-Xss8m")
         // Which picture it is at, and what it says when one fails.
         testLogging.showStandardStreams = true
     }

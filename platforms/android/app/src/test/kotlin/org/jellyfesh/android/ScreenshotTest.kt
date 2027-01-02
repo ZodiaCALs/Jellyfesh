@@ -85,9 +85,22 @@ class ScreenshotTest {
         val out = folder!!.apply { mkdirs() }
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+        val options = RoborazziOptions(taskType = RoborazziTaskType.Record)
+        // Frames come as the time passes here. Else each one is there as soon as it is asked for, and a page where something
+        // goes on for ever (the bars of the song that plays) never lets go of the looper.
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(FRAME_MS))
+        // An empty window first, before anything of the app runs: Robolectric's native code looks up its Java classes at the
+        // first picture, and has ended the process there ("JniConstants: Class not found") while the app's threads were at work.
+        val first = File(app.cacheDir, "first.png")
+        Robolectric.buildActivity(ComponentActivity::class.java).setup().also { empty ->
+            settle(1)
+            captureScreenRoboImage(first, options)
+            empty.pause().stop().destroy()
+        }
+        System.err.println("an empty window was drawn")
         val graph = AppGraph(app)
         val sample = SampleLibrary(File(app.cacheDir, "sample-media"), graph::nowNs)
-        val first = File(app.cacheDir, "first.png")
 
         val library = Screen.Library()
         val album = Screen.Album(1, SampleLibrary.ALBUMS[0].title)
@@ -161,11 +174,6 @@ class ScreenshotTest {
                 Shot("$name-wide-dark", "$WIDE-night-hdpi", stacked(Tab.Settings, Screen.Settings(section))),
             )
         }
-        val options = RoborazziOptions(taskType = RoborazziTaskType.Record)
-        // Frames come as the time passes here. Else each one is there as soon as it is asked for, and a page where something
-        // goes on for ever (the bars of the song that plays) never lets go of the looper.
-        ShadowChoreographer.setPaused(true)
-        ShadowChoreographer.setFrameDelay(Duration.ofMillis(FRAME_MS))
         val watch = Watch(Thread.currentThread())
         var taken = 0
         for (shot in shots) {
@@ -233,6 +241,7 @@ class ScreenshotTest {
 
         fun takes(name: String) {
             ends()
+            System.err.println("screenshot $name")
             synchronized(this) {
                 shot = name
                 since = System.nanoTime()
@@ -241,7 +250,7 @@ class ScreenshotTest {
 
         fun ends() {
             val (name, seconds) = now()
-            if (name.isNotEmpty()) System.err.println("screenshot $name: %.1f s".format(seconds))
+            if (name.isNotEmpty()) System.err.println("screenshot $name was taken in %.1f s".format(seconds))
             synchronized(this) { shot = "" }
         }
 
@@ -256,9 +265,9 @@ class ScreenshotTest {
     }
 
     /** Lets pictures decode off the main thread, and frames, animations and their results run on it. */
-    private fun settle() {
+    private fun settle(times: Int = 15) {
         val looper = shadowOf(Looper.getMainLooper())
-        repeat(15) {
+        repeat(times) {
             Thread.sleep(40)
             repeat(6) { looper.idleFor(Duration.ofMillis(FRAME_MS)) }
         }
