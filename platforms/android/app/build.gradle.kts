@@ -128,6 +128,10 @@ android {
     }
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose-stability.conf"))
+}
+
 /**
  * The screenshot test (src/test/kotlin/org/jellyfesh/android/ScreenshotTest.kt, docs/testing.md
  * "Screenshots") runs only with `-Pjellyfesh.screenshots=<folder>`, the folder its pictures go to,

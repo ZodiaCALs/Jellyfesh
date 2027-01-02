@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -365,7 +366,7 @@ private fun AlbumsGrid(state: CoreState, head: LibraryHead) {
     val actions = rememberTrackActions()
     var sortField by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_ALBUMS.field) }
     var descending by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_ALBUMS.descending) }
-    val order = SortOrder(sortField, descending)
+    val order = remember(sortField, descending) { SortOrder(sortField, descending) }
     val gridState = head.gridState()
     val albums = rememberPagedGridSource(gridState, state.library.songs, order, rowOffset = 1, total = { it.stats().albums.toInt() }) { core, offset, limit ->
         core.albumsSorted(order.field, order.descending, offset, limit)
@@ -563,7 +564,7 @@ private fun SongsList(state: CoreState, head: LibraryHead) {
     val listState = head.listState()
     var sortField by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_SONGS.field) }
     var descending by rememberSaveable { mutableStateOf(SortMenus.DEFAULT_SONGS.descending) }
-    val order = SortOrder(sortField, descending)
+    val order = remember(sortField, descending) { SortOrder(sortField, descending) }
     val songs = rememberPagedSource(listState, state.library.rows, order, rowOffset = 2, total = { it.stats().tracks.toInt() }) { core, offset, limit ->
         SongItem.page(core, SortMenus.songsQuery(order, offset, limit))
     }
