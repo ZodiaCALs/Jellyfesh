@@ -12,6 +12,13 @@ extension View {
     func at(_ passage: Passage, away: Bool, grows: Bool = false, most: CGFloat = .infinity) -> some View {
         modifier(AtPassage(passage: passage, away: away, grows: grows, most: most))
     }
+
+    /// This far from its place, on its way there and back as `move` says; nil: at once. SwiftUI hands a plain offset down to
+    /// each text and picture in the view, and those go with whatever animation is around them, or with none.
+    func shifted(_ shift: CGSize, _ move: Animation?) -> some View {
+        // At once is the next frame: what changes in this one is animated with what is around it.
+        animation(move ?? .linear(duration: 0.001)) { $0.modifier(Shifted(shift: shift)) }
+    }
 }
 
 private struct AtPassage: ViewModifier {
@@ -26,15 +33,30 @@ private struct AtPassage: ViewModifier {
     }
 
     @ViewBuilder private func moved(_ content: Content) -> some View {
+        let shift = away ? passage.shift : .zero
         if grows {
-            content.animation(passage.move) { content in
-                content
-                    .modifier(Grown(scale: away ? passage.scale : 1, most: most, anchor: passage.anchor))
-                    .offset(away ? passage.shift : .zero)
-            }
+            content
+                .animation(passage.move) {
+                    $0.modifier(Grown(scale: away ? passage.scale : 1, most: most, anchor: passage.anchor))
+                }
+                .shifted(shift, passage.move)
         } else {
-            content.animation(passage.move) { $0.offset(away ? passage.shift : .zero) }
+            content.shifted(shift, passage.move)
         }
+    }
+}
+
+/// An offset on its way.
+private struct Shifted: ViewModifier, Animatable {
+    var shift: CGSize
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(shift.width, shift.height) }
+        set { shift = CGSize(width: newValue.first, height: newValue.second) }
+    }
+
+    func body(content: Content) -> some View {
+        content.offset(shift)
     }
 }
 
