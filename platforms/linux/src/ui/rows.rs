@@ -180,6 +180,9 @@ const MARK: i32 = 16;
 const DETAIL_WIDTH: i32 = 190;
 /// The words of a row that is not too narrow for them.
 const WORDS_WIDTH: i32 = 200;
+/// Where large text makes the rows higher, they are no closer than this: a title
+/// belongs to the line under it, not to the one over it.
+const BETWEEN_ROWS: i32 = 6;
 const LEVEL: i32 = 14;
 
 /// What stands at a row's start.
@@ -346,7 +349,7 @@ mod imp {
                 Some(parts) => super::words_height(parts),
                 None => WORDS_HEIGHT.with(Cell::get),
             };
-            let height = words.max(art_side(style));
+            let height = (words + BETWEEN_ROWS).max(art_side(style));
             (height, height, -1, -1)
         }
 
@@ -1006,7 +1009,7 @@ impl ListRow {
         }
         // A row without words yet is as high as one with them.
         let words = lines_height(title, Some(high(&parts.line)));
-        if WORDS_HEIGHT.with(|h| h.replace(words)) < words && words > ROW_HEIGHT as i32 {
+        if WORDS_HEIGHT.with(|h| h.replace(words)) < words && words + BETWEEN_ROWS > ROW_HEIGHT as i32 {
             crate::ui::state::soon(|| all_rows().iter().for_each(|row| row.queue_resize()));
         }
     }
