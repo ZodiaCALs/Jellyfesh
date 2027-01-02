@@ -137,6 +137,12 @@ they scroll.
   | a playlist of 5 000 | 13.9 → 5.1 | 37.9 → 8.8 | 32.3 → 6.8 |
   | Albums | 8.7 → 4.8 | 33.9 → 8.5 | 18.6 → 6.0 |
 
+  The first number of each pair is from just before the rows were made this way. v0.1.2
+  has no `fling`; with the same pointer on the wheel and on the scrollbar, a frame of it
+  cost 28 to 34 and 33 to 35 ms in Songs (now 3 to 4 and 6), 47 to 56 and 29 to 32 in
+  the playlist (4 and 7), 21 to 25 and 24 to 25 in Albums (5 and 6), and its rows were
+  still empty when the scrollbar stopped.
+
 ## Movement (v0.2.0, ADR-0056)
 
 `src/logic/motion.rs` says what each movement of [`ui.md`](ui.md) is for a level
@@ -155,6 +161,10 @@ it, and has no number of its own.
 * What the stylesheet moves (held down, pointed at) is in a sheet of its own over the
   others (`motion::css`): a transition that another sheet gives the same button does not
   count.
+* **A spring in the stylesheet** is a curve that passes its end only in a transition. What
+  opens has keyframes, and those go along the spring in steps of even time
+  (`motion::keyframes`): GTK divides by zero where the curve of an animation is below 0 or
+  above 1, what opens is then infinitely large, and the GL renderer ends the app.
 * **Look at it**: a picture at rest shows nothing. `JELLYFESH_SLOW=10` makes a debug build
   take ten times as long for every movement: take some pictures a second and put them side
   by side.
