@@ -60,6 +60,8 @@ mod imp {
         /// Where it is on its way to its place (`ui::rowmoves`).
         pub mover: Mover,
         pub filling: Filling,
+        /// How high its words were when it was asked for its size.
+        pub asked: Cell<i32>,
     }
 
     impl std::fmt::Debug for Card {
@@ -107,6 +109,8 @@ mod imp {
                 Some(parts) => super::words_height(parts),
                 None => WORDS_HEIGHT.with(Cell::get),
             };
+            WORDS_HEIGHT.with(|height| height.set(words));
+            self.asked.set(words);
             let side = if for_size > 0 { for_size } else { size };
             (side + words, side + words, -1, -1)
         }
@@ -115,8 +119,6 @@ mod imp {
             let Some(parts) = self.parts.borrow().clone() else {
                 return;
             };
-            let words = super::words_height(&parts);
-            WORDS_HEIGHT.with(|h| h.set(words));
             let mut y = 0;
             for (child, high) in [
                 (parts.cover.upcast_ref::<gtk::Widget>(), width),
@@ -179,7 +181,7 @@ mod imp {
 
 thread_local! {
     /// How high the words under a cover are, with the gaps, as the last card that was
-    /// seen had them.
+    /// asked had them.
     static WORDS_HEIGHT: Cell<i32> = const { Cell::new(0) };
 }
 
@@ -399,6 +401,10 @@ impl Card {
             self.show_more(&parts);
         }
         self.point();
+        if words_height(&parts) != self.imp().asked.get() {
+            // Its text has another size than when it was asked without it.
+            self.queue_resize();
+        }
         if let Some(d) = d {
             let name = format::dot_join([Some(d.title.as_str()), Some(d.subtitle.as_str())]);
             let name = [gtk::accessible::Property::Label(&name)];

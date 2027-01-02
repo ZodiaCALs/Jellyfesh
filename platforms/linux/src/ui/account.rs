@@ -16,7 +16,7 @@ use crate::logic::motion::{self, Side};
 use crate::logic::pro::Checked;
 use crate::ui::i18n::{ago, tr, trf, trn};
 use crate::ui::popups;
-use crate::ui::prefs::WrapRow;
+use crate::ui::prefs::{self, WrapRow};
 use crate::ui::pro::{date, utc_offset_s};
 use crate::ui::state::{Change, app, soon, spawn};
 use crate::ui::style;
@@ -661,6 +661,7 @@ struct Yours {
     line: gtk::Label,
     until: gtk::Label,
     devices: adw::PreferencesGroup,
+    devices_title: gtk::Label,
     rows: RefCell<Vec<gtk::Widget>>,
     others: gtk::Button,
     devices_problem: gtk::Label,
@@ -720,10 +721,9 @@ impl Yours {
         for label in [&name, &line, &until] {
             head.append(label);
         }
-        let devices = adw::PreferencesGroup::new();
         let others = small_pill(&tr("Sign Out All Others"));
         others.set_valign(gtk::Align::Center);
-        devices.set_header_suffix(Some(&others));
+        let (devices, devices_title) = prefs::titled_group(&tr("Devices"), &others);
         let devices_problem = problem_label();
         let passwords = adw::PreferencesGroup::builder()
             .title(tr("Change Password"))
@@ -777,6 +777,7 @@ impl Yours {
             line,
             until,
             devices,
+            devices_title,
             rows: RefCell::default(),
             others,
             devices_problem,
@@ -879,7 +880,7 @@ impl Yours {
         say(&self.until, account::works_until(account).map(works_until_text));
 
         let all = account::devices(state.account_devices.as_deref().unwrap_or_default(), now_ms());
-        self.devices.set_title(&match account.limit {
+        self.devices_title.set_label(&match account.limit {
             Some(limit) if !all.is_empty() => trf(
                 "Devices ({count} of {limit})",
                 &[("count", &all.len().to_string()), ("limit", &limit.to_string())],

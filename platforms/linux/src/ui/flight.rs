@@ -184,6 +184,13 @@ impl Cover {
     }
 }
 
+/// A card's cover has its buttons on it, which go and come with it.
+fn with_what_is_on_it(art: Art) -> gtk::Widget {
+    art.parent()
+        .filter(|around| around.has_css_class("card-cover"))
+        .unwrap_or_else(|| art.upcast())
+}
+
 glib::wrapper! {
     /// The layer over the window on which covers fly.
     pub struct Flight(ObjectSubclass<imp::Flight>)
@@ -274,7 +281,7 @@ impl Flight {
             hidden: source
                 .into_iter()
                 .chain([to.clone()])
-                .map(|art| art.upcast::<gtk::Widget>().downgrade())
+                .map(|art| with_what_is_on_it(art).downgrade())
                 .collect(),
         };
         cover.show(false);

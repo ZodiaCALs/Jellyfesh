@@ -1279,12 +1279,15 @@ fn update_look(inner: &Inner) {
     let pane = panel_clamp_of(&inner.panel).is_some_and(|pane| pane.get_visible());
     let lyrics = pane && inner.tab.get() == Tab::Lyrics && inner.lyrics.shows_lines();
     inner.look.show(lyrics, inner.view_size.get().0);
+    update_translation(inner);
 }
 
 /// Show Translations: shown while the lyrics have a translation, pressed
-/// while they show.
+/// while they show. A phone's width has room for the tabs or for this button: it
+/// goes while Lyrics Look is beside it, whose menu has the same switch.
 fn update_translation(inner: &Inner) {
-    let shown = translatable();
+    let phone = crate::ui::popups::as_on_a_phone(inner.view_size.get().0);
+    let shown = translatable() && !(phone && inner.look.root.is_visible());
     inner.translation.set_visible(shown);
     let on = app().settings.borrow().show_translation;
     set_on(&inner.translation, on, &tr("Show Translations"));

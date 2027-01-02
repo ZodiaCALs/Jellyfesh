@@ -505,10 +505,22 @@ impl Lyrics {
                     "Lyrics aren't shown while {service} plays.",
                     &[("service", &name)],
                 )));
-                self.stack.set_visible_child_name("remote");
+                self.turn_to("remote");
             }
             None => self.rebuild(),
         }
+    }
+
+    /// Shows the lines, or why there are none: lyrics that had to be found take the
+    /// place of the empty pane in a short fade (ADR-0056).
+    fn turn_to(&self, page: &str) {
+        let ms = motion::loaded_ms(style::movement());
+        self.stack.set_transition_duration(ms);
+        self.stack.set_transition_type(match ms {
+            0 => gtk::StackTransitionType::None,
+            _ => gtk::StackTransitionType::Crossfade,
+        });
+        self.stack.set_visible_child_name(page);
     }
 
     /// Shows the lyrics of the current song.
@@ -587,7 +599,7 @@ impl Lyrics {
                 .set_title(&if loading { String::new() } else { tr("No Lyrics") });
             self.empty
                 .set_description(if loading { None } else { Some(&hint) });
-            self.stack.set_visible_child_name("empty");
+            self.turn_to("empty");
             self.update_making();
             return;
         };
@@ -603,7 +615,7 @@ impl Lyrics {
             .map(|(i, line)| line_kind(line, timeline, i))
             .collect();
         if kinds.iter().all(|kind| *kind == LineKind::End) {
-            self.stack.set_visible_child_name("empty");
+            self.turn_to("empty");
             self.update_making();
             return;
         }
@@ -689,7 +701,7 @@ impl Lyrics {
         // Time These Lyrics, a job, or who made them: after the last line.
         self.column.append(&self.making_lines.root);
         self.update_making();
-        self.stack.set_visible_child_name("lines");
+        self.turn_to("lines");
         self.scroll.vadjustment().set_value(0.0);
         self.column.set_motion(|_| 0.0);
         self.update_now();
