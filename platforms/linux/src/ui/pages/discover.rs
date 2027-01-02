@@ -17,13 +17,14 @@ use adw::prelude::*;
 use jf_core::{Command, CommandId, DiscoverPage, Shelf, ShelfStyle};
 
 use crate::logic::discover::{self, Known};
+use crate::ui::cards::Card;
 use crate::ui::convert;
 use crate::ui::i18n::tr;
 use crate::ui::models::{Item, ItemData};
 use crate::ui::pages::detail::{fill_track_box, track_box};
 use crate::ui::pages::sources::{account_text, attribution_text, badge_text};
 use crate::ui::pages::{follow_title, frame, heading, keep_alive, large_title, scroller, small_title};
-use crate::ui::rows::{Card, RowStyle};
+use crate::ui::rows::RowStyle;
 use crate::ui::state::{Change, app};
 use crate::ui::widgets::buttons::{page_pill, pill, small_pill};
 use crate::ui::widgets::maxwidth::MaxWidth;

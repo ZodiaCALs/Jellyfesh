@@ -15,13 +15,14 @@ use jf_core::{Collection, Track, TrackQuery, TrackSort};
 use crate::logic::format::{self, Length};
 use crate::logic::library;
 use crate::logic::motion;
+use crate::ui::cards::Card;
 use crate::ui::convert;
 use crate::ui::fresh::Fresh;
 use crate::ui::i18n::{tr, trf, trn};
 use crate::ui::models::{Item, ItemData, Kind};
 use crate::ui::pages::{column_scroller, frame, heading, scroller};
 use crate::ui::rowmoves;
-use crate::ui::rows::{Card, ListRow, RowStyle, from_the_start, row_factory};
+use crate::ui::rows::{ListRow, RowStyle, from_the_start, row_factory};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::thumbs::ArtKey;
 use crate::ui::widgets::art::Art;
@@ -415,13 +416,7 @@ pub fn album_page(id: i64, known: Option<ItemData>) -> adw::NavigationPage {
                 let result = app()
                     .query(move |core| {
                         core.album_tracks(id).map(|tracks| {
-                            let favorites: Vec<bool> = tracks
-                                .iter()
-                                .map(|t| {
-                                    core.is_favorite(&jf_core::TrackRef::Library(t.id))
-                                        .unwrap_or(false)
-                                })
-                                .collect();
+                            let favorites = convert::hearts_of(core, &tracks);
                             (tracks, favorites)
                         })
                     })
@@ -589,7 +584,7 @@ fn load_artist(
                 let rows: Option<Vec<ItemData>> = tracks
                     .as_ref()
                     .ok()
-                    .map(|t| t.iter().map(|t| convert::track_with_favorite(core, t)).collect());
+                    .map(|tracks| convert::with_hearts(core, tracks));
                 (tracks, albums, rows, name)
             })
             .await;

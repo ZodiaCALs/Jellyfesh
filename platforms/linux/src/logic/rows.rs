@@ -10,6 +10,8 @@
 //! search row's, so it offers Go to Album, Go to Artist and Open in
 //! {Service} whenever the source has them.
 
+use std::ops::Range;
+
 use jf_core::{Collection, ItemKind, QueueItem, SourceItem, SourceTrack, TrackRef, TrackRow};
 
 use crate::logic::links::{self, MainAction};
@@ -127,17 +129,126 @@ pub const HEART_WIDTH: i32 = 32;
 pub const LENGTH_WIDTH: i32 = 48;
 pub const TRAILING_GAP: i32 = 4;
 
+/// Between the parts of a row, and between the title's column and the album's.
+pub const ROW_GAP: i32 = 12;
+/// Between the title and the line under it.
+const LINE_GAP: i32 = 2;
+
 /// Whether a row `row_width` px wide shows the album in its own column.
 pub fn album_column(row_width: i32) -> bool {
     row_width >= ALBUM_COLUMN_FROM
 }
 
-/// The title's and the album's columns in `width` px with `gap` between
-/// them: the title 1.4 parts, the album 1.
-pub fn song_columns(width: i32, gap: i32) -> (i32, i32) {
-    let room = (width - gap).max(0);
+/// The title's and the album's columns in `width` px: the title 1.4 parts, the
+/// album 1.
+pub fn song_columns(width: i32) -> (i32, i32) {
+    let room = (width - ROW_GAP).max(0);
     let title = room * 7 / 12;
     (title, room - title)
+}
+
+/// How wide each thing beside a row's words is, in px; `None` for what the row does
+/// not have or show.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Beside {
+    /// What a row is dragged by.
+    pub handle: Option<i32>,
+    /// The artwork, the number or the avatar.
+    pub lead: Option<i32>,
+    pub downloaded: Option<i32>,
+    /// A year, a count: as wide as its words.
+    pub detail: Option<i32>,
+    pub link: Option<i32>,
+    pub heart: Option<i32>,
+    pub length: Option<i32>,
+    pub more: Option<i32>,
+    pub remove: Option<i32>,
+}
+
+/// Where something begins, from the row's start, and how wide it is.
+pub type Span = (i32, i32);
+
+/// Where everything in a row stands.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RowPlaces {
+    pub handle: Option<Span>,
+    pub lead: Option<Span>,
+    pub words: Span,
+    pub downloaded: Option<Span>,
+    pub detail: Option<Span>,
+    pub link: Option<Span>,
+    pub heart: Option<Span>,
+    pub length: Option<Span>,
+    pub more: Option<Span>,
+    pub remove: Option<Span>,
+}
+
+/// What a row needs for everything but its words.
+pub fn least_width(beside: &Beside) -> i32 {
+    let others = Beside {
+        detail: None,
+        ..*beside
+    };
+    -place_row(0, &others).words.1
+}
+
+/// Shares a row's `width` out: everything beside the words keeps its width, the heart,
+/// the length and More close together, and the words have the rest. A detail takes no
+/// more than half of what it shares with them.
+pub fn place_row(width: i32, beside: &Beside) -> RowPlaces {
+    let mut start = 0;
+    let mut from_start = |wide: Option<i32>| {
+        let span = (start, wide?);
+        start += span.1 + ROW_GAP;
+        Some(span)
+    };
+    let handle = from_start(beside.handle);
+    let lead = from_start(beside.lead);
+    let mut end = width;
+    let from_end = |end: &mut i32, wide: Option<i32>, gap: i32| {
+        let wide = wide?;
+        let span = (*end - wide, wide);
+        *end = span.0 - gap;
+        Some(span)
+    };
+    let remove = from_end(&mut end, beside.remove, ROW_GAP);
+    let after = |others: &[Option<i32>]| match others.iter().any(Option::is_some) {
+        true => TRAILING_GAP,
+        false => ROW_GAP,
+    };
+    let more = from_end(&mut end, beside.more, after(&[beside.length, beside.heart]));
+    let length = from_end(&mut end, beside.length, after(&[beside.heart]));
+    let heart = from_end(&mut end, beside.heart, ROW_GAP);
+    let link = from_end(&mut end, beside.link, ROW_GAP);
+    let taken = beside.downloaded.map_or(0, |wide| wide + ROW_GAP);
+    let detail = beside
+        .detail
+        .map(|wide| wide.min((end - start - taken).max(0) / 2));
+    let detail = from_end(&mut end, detail, ROW_GAP);
+    let downloaded = from_end(&mut end, beside.downloaded, ROW_GAP);
+    RowPlaces {
+        handle,
+        lead,
+        words: (start, end - start),
+        downloaded,
+        detail,
+        link,
+        heart,
+        length,
+        more,
+        remove,
+    }
+}
+
+/// How high a title `title` px high is with the line under it, if it has one.
+pub fn lines_height(title: i32, line: Option<i32>) -> i32 {
+    title + line.map_or(0, |line| LINE_GAP + line)
+}
+
+/// Where the title and the line under it begin, in the middle of `height` px.
+pub fn place_lines(height: i32, title: i32, line: Option<i32>) -> (i32, i32) {
+    let top = ((height - lines_height(title, line)) / 2).max(0);
+    (top, top + title + LINE_GAP)
 }
 
 /// A name under a song's title: its words, and the key of the page it opens
@@ -179,6 +290,49 @@ pub fn names_markup(names: &[Name<'_>], after: Option<&str>) -> String {
         .collect();
     parts.extend(after.filter(|a| !a.trim().is_empty()).map(escape_markup));
     parts.join(" · ")
+}
+
+/// Words on one line, and the names in them that open a page.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Words {
+    pub text: String,
+    /// Where each is in the text, in bytes, and the key of its page.
+    pub names: Vec<(Range<usize>, &'static str)>,
+}
+
+impl Words {
+    pub fn plain(text: &str) -> Words {
+        Words {
+            text: text.to_owned(),
+            names: Vec::new(),
+        }
+    }
+
+    /// The line under a song's title, or its album's column (docs/ui.md, v0.0.10): the
+    /// names, then `after` as plain words, " · " between. Empty ones are left out.
+    pub fn of_names(names: &[Name<'_>], after: Option<&str>) -> Words {
+        let mut words = Words::default();
+        let after = after.map(|text| Name { text, link: None });
+        for name in names.iter().chain(after.iter()) {
+            if name.text.trim().is_empty() {
+                continue;
+            }
+            if !words.text.is_empty() {
+                words.text.push_str(" · ");
+            }
+            let from = words.text.len();
+            words.text.push_str(name.text);
+            if let Some(key) = name.link {
+                words.names.push((from..words.text.len(), key));
+            }
+        }
+        words
+    }
+
+    /// The name that has the byte `at` of the text.
+    pub fn name_at(&self, at: usize) -> Option<usize> {
+        self.names.iter().position(|(range, _)| range.contains(&at))
+    }
 }
 
 #[cfg(test)]
@@ -403,10 +557,118 @@ mod tests {
         assert!(!album_column(719));
         assert!(album_column(720));
         // The title 1.4 parts, the album 1, 12 px apart.
-        assert_eq!(song_columns(492, 12), (280, 200));
-        assert_eq!(song_columns(10, 12), (0, 0));
+        assert_eq!(song_columns(492), (280, 200));
+        assert_eq!(song_columns(10), (0, 0));
         // The trailing columns: the heart, the length and More, 4 px apart.
         assert_eq!(HEART_WIDTH + TRAILING_GAP + LENGTH_WIDTH, 84);
+    }
+
+    #[test]
+    fn a_rows_words_have_what_the_others_leave() {
+        let song = Beside {
+            lead: Some(40),
+            heart: Some(HEART_WIDTH),
+            length: Some(LENGTH_WIDTH),
+            more: Some(28),
+            ..Beside::default()
+        };
+        let places = place_row(900, &song);
+        assert_eq!(places.lead, Some((0, 40)));
+        assert_eq!(places.more, Some((872, 28)));
+        assert_eq!(places.length, Some((820, 48)));
+        assert_eq!(places.heart, Some((784, 32)));
+        assert_eq!(places.words, (52, 720));
+        assert_eq!((places.handle, places.remove, places.detail), (None, None, None));
+        // Everything keeps its width, and the words go first.
+        assert_eq!(least_width(&song), 180);
+        assert_eq!(place_row(180, &song).words, (52, 0));
+
+        // A playlist's entry can be dragged and taken out.
+        let entry = Beside {
+            handle: Some(16),
+            remove: Some(28),
+            ..song
+        };
+        let places = place_row(900, &entry);
+        assert_eq!((places.handle, places.lead), (Some((0, 16)), Some((28, 40))));
+        assert_eq!((places.remove, places.more), (Some((872, 28)), Some((832, 28))));
+        assert_eq!(places.words, (80, 652));
+
+        // A heart alone, or More alone, stands as far from the words as the three do.
+        let heart = Beside {
+            heart: Some(32),
+            ..Beside::default()
+        };
+        assert_eq!(place_row(100, &heart).words, (0, 56));
+        let more = Beside {
+            more: Some(28),
+            ..Beside::default()
+        };
+        assert_eq!(place_row(100, &more).words, (0, 60));
+    }
+
+    #[test]
+    fn a_detail_leaves_the_words_half_the_room() {
+        let album = |detail| Beside {
+            lead: Some(40),
+            downloaded: Some(16),
+            detail: Some(detail),
+            more: Some(28),
+            ..Beside::default()
+        };
+        let places = place_row(412, &album(60));
+        assert_eq!(places.detail, Some((312, 60)));
+        assert_eq!(places.downloaded, Some((284, 16)));
+        assert_eq!(places.words, (52, 220));
+        // 292 px for both, with the mark between them.
+        let places = place_row(412, &album(900));
+        assert_eq!(places.detail, Some((226, 146)));
+        assert_eq!(places.words, (52, 134));
+        // It is no part of what a row needs.
+        assert_eq!(least_width(&album(900)), least_width(&album(60)));
+    }
+
+    #[test]
+    fn the_lines_stand_in_the_middle() {
+        assert_eq!(place_lines(52, 19, Some(16)), (7, 28));
+        assert_eq!(place_lines(52, 19, None).0, 16);
+        assert_eq!(place_lines(20, 19, Some(16)).0, 0);
+        assert_eq!(lines_height(19, Some(16)), 37);
+        assert_eq!(lines_height(19, None), 19);
+    }
+
+    #[test]
+    fn a_line_knows_where_its_names_are() {
+        let artist = Name {
+            text: "Björk",
+            link: Some("artist"),
+        };
+        let album = Name {
+            text: "Début",
+            link: None,
+        };
+        let words = Words::of_names(&[artist, album], Some("Also in Jellyfin"));
+        assert_eq!(words.text, "Björk · Début · Also in Jellyfin");
+        assert_eq!(words.names, [(0..6, "artist")]);
+        assert_eq!(&words.text[words.names[0].0.clone()], "Björk");
+        assert_eq!((words.name_at(0), words.name_at(5)), (Some(0), Some(0)));
+        assert_eq!((words.name_at(6), words.name_at(12)), (None, None));
+        // An album that has a page, after an artist without a name.
+        let none = Name { text: " ", ..artist };
+        let both = [
+            none,
+            Name {
+                link: Some("album"),
+                ..album
+            },
+        ];
+        let words = Words::of_names(&both, None);
+        assert_eq!(
+            (words.text.as_str(), &words.names[..]),
+            ("Début", &[(0..6, "album")][..])
+        );
+        assert_eq!(Words::of_names(&[], None), Words::default());
+        assert_eq!(Words::plain("12 songs").names, []);
     }
 
     #[test]

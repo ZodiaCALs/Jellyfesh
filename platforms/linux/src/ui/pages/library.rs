@@ -9,6 +9,7 @@ use gtk::glib;
 use jf_core::{Command, LibraryStats, TrackQuery};
 
 use crate::logic::{layout, library};
+use crate::ui::cards::card_factory;
 use crate::ui::convert;
 use crate::ui::fresh::Fresh;
 use crate::ui::i18n::tr;
@@ -17,7 +18,7 @@ use crate::ui::pages::{
     frame, play_and_shuffle, show_small_title, status, titled_scroller, titled_scroller_with,
 };
 use crate::ui::rowmoves;
-use crate::ui::rows::{RowStyle, card_factory, row_factory};
+use crate::ui::rows::{RowStyle, row_factory};
 use crate::ui::state::{Change, app, spawn};
 use crate::ui::widgets::buttons::{self, Circle};
 use crate::ui::window;
@@ -387,11 +388,8 @@ pub fn songs() -> adw::NavigationPage {
         spawn(async move {
             let rows = app()
                 .query(move |core| {
-                    core.tracks(&query).map(|v| {
-                        v.iter()
-                            .map(|t| convert::track_with_favorite(core, t))
-                            .collect::<Vec<_>>()
-                    })
+                    core.tracks(&query)
+                        .map(|tracks| convert::with_hearts(core, &tracks))
                 })
                 .await;
             let Some(model) = weak.upgrade() else { return };
