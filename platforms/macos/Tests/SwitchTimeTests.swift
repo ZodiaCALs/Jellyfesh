@@ -88,7 +88,7 @@ final class SwitchTimeTests: XCTestCase {
         model.system.picture = PictureMode(still: false)
         model.start()
         await model.library.refresh(force: true)
-        let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760))
+        let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760), reports: false)
         defer {
             stage.close()
             model.shutdown()
@@ -149,7 +149,7 @@ final class LyricsCostTests: XCTestCase {
         let model = AppModel(client: client)
         model.system.picture = PictureMode(still: false)
         model.start()
-        let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760))
+        let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760), reports: false)
         defer {
             stage.close()
             model.shutdown()

@@ -47,7 +47,7 @@ final class StartCostTests: XCTestCase {
             let stores = lap()
             model.start()
             let state = lap()
-            let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760))
+            let stage = ShotWindow(model: model, size: CGSize(width: 1180, height: 760), reports: false)
             stage.window.displayIfNeeded()
             let window = lap()
             print(String(format: "start cost: %@: the core %.0f ms, the stores %.0f ms, its state %.0f ms, the window %.0f ms",
