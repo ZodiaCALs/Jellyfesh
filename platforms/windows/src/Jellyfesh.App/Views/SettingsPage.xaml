@@ -91,50 +91,62 @@
         <DataTemplate x:Key="FieldChoice" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
                 <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
-                <ComboBox Header="{x:Bind Label}" ItemsSource="{x:Bind Options}" SelectedItem="{x:Bind SelectedOption, Mode=OneWay}" SelectionChanged="OnFieldChoiceChanged" />
-                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
+                <controls:SettingRow>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="{x:Bind Label}" />
+                        <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
+                    </StackPanel>
+                    <ComboBox VerticalAlignment="Center" AutomationProperties.Name="{x:Bind Label}" ItemsSource="{x:Bind Options}" SelectedItem="{x:Bind SelectedOption, Mode=OneWay}" SelectionChanged="OnFieldChoiceChanged" />
+                </controls:SettingRow>
             </StackPanel>
         </DataTemplate>
         <!-- Profile 1.2: a number between two bounds is a slider, multipleOf its step. -->
         <DataTemplate x:Key="FieldSlider" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
                 <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="56" />
-                    </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="{x:Bind Label}" />
+                            <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" VerticalAlignment="Bottom" Style="{StaticResource JfTimeText}" Text="{x:Bind ValueText, Mode=OneWay}" />
+                    </Grid>
                     <Slider
-                        MaxWidth="360"
-                        HorizontalAlignment="Left"
                         AutomationProperties.Name="{x:Bind Label}"
-                        Header="{x:Bind Label}"
                         Maximum="{x:Bind SliderMaximum}"
                         Minimum="{x:Bind SliderMinimum}"
                         StepFrequency="{x:Bind SliderStep}"
+                        Style="{StaticResource JfThinSliderStyle}"
                         Value="{x:Bind Value, Mode=TwoWay}" />
-                    <TextBlock Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,0,8" Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind ValueText, Mode=OneWay}" />
-                </Grid>
-                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
+                </StackPanel>
             </StackPanel>
         </DataTemplate>
         <!-- Profile 1.2: "format": "color", a colour well that opens a colour picker. -->
         <DataTemplate x:Key="FieldColor" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
                 <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
-                <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Label}" />
-                <Button AutomationProperties.Name="{x:Bind Label}" Style="{StaticResource JfPillStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Ellipse Width="18" Height="18" Fill="{x:Bind shell:Bind.ColorBrush(Text), Mode=OneWay}" Stroke="{ThemeResource JfLineSoft}" StrokeThickness="1" />
-                        <TextBlock VerticalAlignment="Center" Text="{x:Bind Text, Mode=OneWay}" />
+                <controls:SettingRow>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="{x:Bind Label}" />
+                        <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
                     </StackPanel>
-                    <Button.Flyout>
-                        <Flyout controls:Grow.In="True" Opening="OnColorFlyoutOpening">
-                            <ColorPicker ColorChanged="OnFieldColorChanged" IsAlphaEnabled="False" IsMoreButtonVisible="False" Tag="{x:Bind}" />
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-                <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
+                    <Button VerticalAlignment="Center" AutomationProperties.Name="{x:Bind Label}" Style="{StaticResource JfPillStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse Width="18" Height="18" Fill="{x:Bind shell:Bind.ColorBrush(Text), Mode=OneWay}" Stroke="{ThemeResource JfLineSoft}" StrokeThickness="1" />
+                            <TextBlock VerticalAlignment="Center" Text="{x:Bind Text, Mode=OneWay}" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout controls:Grow.In="True" Opening="OnColorFlyoutOpening">
+                                <ColorPicker ColorChanged="OnFieldColorChanged" IsAlphaEnabled="False" IsMoreButtonVisible="False" Tag="{x:Bind}" />
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </controls:SettingRow>
                 <TextBlock FontSize="{ThemeResource JfType12}" Foreground="{ThemeResource JfDanger}" Text="{x:Bind shell:Bind.Text(ErrorKey), Mode=OneWay}" Visibility="{x:Bind shell:Bind.VisibleIf(ErrorKey), Mode=OneWay}" />
             </StackPanel>
         </DataTemplate>
@@ -142,7 +154,7 @@
         <DataTemplate x:Key="FieldChecklist" x:DataType="settings:SettingField">
             <StackPanel Spacing="4">
                 <TextBlock Style="{StaticResource FieldGroupTitle}" Text="{x:Bind Group}" Visibility="{x:Bind shell:Bind.Visible(StartsGroup)}" />
-                <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Label}" />
+                <TextBlock Style="{StaticResource RowTitle}" Text="{x:Bind Label}" />
                 <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
                 <ItemsRepeater ItemsSource="{x:Bind Items}">
                     <ItemsRepeater.Layout>
@@ -207,7 +219,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Margin="0,0,8,0" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Style="{StaticResource JfBodyText}" Text="{x:Bind Label}" />
+                        <TextBlock Style="{StaticResource RowTitle}" Text="{x:Bind Label}" />
                         <TextBlock Style="{StaticResource JfSecondaryBodyText}" Text="{x:Bind Description}" TextWrapping="Wrap" Visibility="{x:Bind shell:Bind.VisibleIf(Description)}" />
                     </StackPanel>
                     <Button x:Uid="Shortcut_Default" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind Shortcut.ResetCommand}" Content="Use Default" Style="{StaticResource JfSmallPillStyle}" Visibility="{x:Bind shell:Bind.Visible(Shortcut.CanReset), Mode=OneWay}" />
@@ -385,7 +397,6 @@
                                         x:Name="HueSlider"
                                         x:Uid="Appearance_Hue"
                                         Grid.Column="1"
-                                        MaxWidth="420"
                                         AutomationProperties.Name="Hue"
                                         Style="{StaticResource JfHueSliderStyle}"
                                         Value="{x:Bind ViewModel.FixedHue, Mode=TwoWay}" />
@@ -428,7 +439,6 @@
                                 <Slider
                                     x:Uid="Appearance_TransparencySlider"
                                     Grid.Column="1"
-                                    MaxWidth="420"
                                     AutomationProperties.Name="Transparency"
                                     IsEnabled="{x:Bind shell:Bind.Not(ViewModel.ReduceEffects), Mode=OneWay}"
                                     Maximum="100"
@@ -447,7 +457,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock x:Uid="Appearance_GlassStyle" Style="{StaticResource JfBodyText}" Text="Glass Style" />
+                                    <TextBlock x:Uid="Appearance_GlassStyle" Style="{StaticResource RowTitle}" Text="Glass Style" />
                                     <TextBlock x:Uid="Appearance_GlassStyleHint" Style="{StaticResource JfSecondaryBodyText}" Text="How glass looks everywhere: Standard is Misty’s; the others change its blur, tint and colour." TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Border Grid.Column="1" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
@@ -466,7 +476,7 @@
                             <!-- Panel Material: what menus and popovers open on, Solid (the default) or Frosted; solid anyway while glass is. -->
                             <controls:SettingRow>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock x:Uid="Appearance_PanelMaterial" Style="{StaticResource JfBodyText}" Text="Panel Material" />
+                                    <TextBlock x:Uid="Appearance_PanelMaterial" Style="{StaticResource RowTitle}" Text="Panel Material" />
                                     <TextBlock x:Uid="Appearance_PanelMaterialHint" Style="{StaticResource JfSecondaryBodyText}" Text="Menus and popovers open on a solid surface. Frosted lets the page show faintly through them." TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Border Style="{StaticResource JfSegmentTrackStyle}">
@@ -575,7 +585,7 @@
                             <TextBlock x:Uid="Appearance_StyleFluidHint" Style="{StaticResource JfSecondaryBodyText}" Text="Fluid moves the cover’s colours slowly behind Now Playing. It stays still while motion is reduced." TextWrapping="Wrap" />
                             <!-- Fluid Motion: how the Fluid backdrop moves, while it is chosen. -->
                             <controls:SettingRow Visibility="{x:Bind shell:Bind.Visible(ViewModel.ShowFluidMotion), Mode=OneWay}">
-                                <TextBlock x:Uid="Appearance_FluidMotion" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Fluid Motion" />
+                                <TextBlock x:Uid="Appearance_FluidMotion" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Fluid Motion" />
                                 <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_FluidMotionChoice" AutomationProperties.Name="Fluid Motion" Orientation="Horizontal">
                                         <RadioButton x:Name="FluidCalm" x:Uid="Appearance_FluidCalm" Checked="OnFluidMotionChecked" Content="Calm" GroupName="FluidMotion" Style="{StaticResource JfSegmentStyle}" />
@@ -600,7 +610,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Uid="Appearance_LyricsSize" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Lyrics Size" TextWrapping="Wrap" />
+                                <TextBlock x:Uid="Appearance_LyricsSize" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Lyrics Size" TextWrapping="Wrap" />
                                 <TextBlock Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" Style="{StaticResource JfCaptionText}" Text="A" />
                                 <Slider
                                     x:Uid="Appearance_LyricsSizeSlider"
@@ -618,7 +628,7 @@
 
                             <!-- Font, Weight and Colour (Jellyfesh Pro), and words one by one (ADR-0059), as in the lyrics' menu in Now Playing. -->
                             <controls:SettingRow>
-                                <TextBlock x:Uid="Appearance_LyricsFont" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Font" />
+                                <TextBlock x:Uid="Appearance_LyricsFont" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Font" />
                                 <Button x:Name="LyricsFontButton" Style="{StaticResource JfPillStyle}">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <TextBlock MaxWidth="260" VerticalAlignment="Center" FontFamily="{x:Bind views:FontList.Face(ViewModel.LyricsLook.Font), Mode=OneWay}" Text="{x:Bind ViewModel.LyricsLook.FontTitle, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
@@ -633,7 +643,7 @@
                             </controls:SettingRow>
                             <controls:SettingRow>
                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
-                                    <TextBlock x:Uid="Appearance_LyricsWeight" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Weight" />
+                                    <TextBlock x:Uid="Appearance_LyricsWeight" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Weight" />
                                     <Border VerticalAlignment="Center" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
                                         <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
                                     </Border>
@@ -645,7 +655,7 @@
                             </controls:SettingRow>
                             <controls:SettingRow>
                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
-                                    <TextBlock x:Uid="Appearance_LyricsColour" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Colour" />
+                                    <TextBlock x:Uid="Appearance_LyricsColour" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Colour" />
                                     <Border VerticalAlignment="Center" Style="{StaticResource JfProBadgeStyle}" Visibility="{x:Bind shell:Bind.Visible(ViewModel.LooksNeedPro), Mode=OneWay}">
                                         <TextBlock x:Uid="Pro_Badge" Style="{StaticResource JfProBadgeText}" Text="Pro" />
                                     </Border>
@@ -659,7 +669,7 @@
                                 <controls:SwitchRow x:Uid="Appearance_EstimateWords" Hint="For lyrics with times for lines only. The words may not match the singing." IsOn="{x:Bind ViewModel.LyricsLook.EstimateWords, Mode=TwoWay}" Label="Estimate the Words" />
                             </StackPanel>
                             <controls:SettingRow>
-                                <TextBlock x:Uid="Appearance_LyricsAlign" VerticalAlignment="Center" Style="{StaticResource JfBodyText}" Text="Lyrics Alignment" />
+                                <TextBlock x:Uid="Appearance_LyricsAlign" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Lyrics Alignment" />
                                 <Border Style="{StaticResource JfSegmentTrackStyle}">
                                     <StackPanel x:Uid="Appearance_LyricsAlignChoice" AutomationProperties.Name="Lyrics Alignment" Orientation="Horizontal">
                                         <RadioButton x:Name="LyricsStart" x:Uid="Appearance_LyricsStart" Checked="OnLyricsAlignChecked" Content="Start" GroupName="LyricsAlign" Style="{StaticResource JfSegmentStyle}" />
@@ -864,8 +874,13 @@
                     <Border Style="{StaticResource SettingsGroup}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Uid="Playback_Output" Style="{StaticResource CardHeading}" Text="Output" />
-                            <ComboBox x:Name="DeviceBox" x:Uid="Playback_OutputChoice" AutomationProperties.Name="Output Device" Header="Output Device" ItemsSource="{x:Bind ViewModel.Player.Devices}" SelectionChanged="OnDeviceChanged" />
-                            <TextBlock x:Uid="Playback_OutputHint" Style="{StaticResource JfSecondaryBodyText}" Text="Where the sound goes." />
+                            <controls:SettingRow>
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Uid="Playback_OutputDevice" Style="{StaticResource RowTitle}" Text="Output Device" />
+                                    <TextBlock x:Uid="Playback_OutputHint" Style="{StaticResource JfSecondaryBodyText}" Text="Where the sound goes." />
+                                </StackPanel>
+                                <ComboBox x:Name="DeviceBox" x:Uid="Playback_OutputChoice" VerticalAlignment="Center" AutomationProperties.Name="Output Device" ItemsSource="{x:Bind ViewModel.Player.Devices}" SelectionChanged="OnDeviceChanged" />
+                            </controls:SettingRow>
                         </StackPanel>
                     </Border>
 
@@ -883,24 +898,25 @@
                                 </StackPanel>
                                 <ToggleSwitch x:Uid="Playback_CrossfadeOn" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Crossfade" IsOn="{x:Bind ViewModel.CrossfadeEnabled, Mode=TwoWay}" />
                             </Grid>
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <StackPanel Opacity="{x:Bind shell:Bind.DimUnless(ViewModel.CrossfadeEnabled), Mode=OneWay}">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Uid="Playback_CrossfadeLengthTitle" Style="{StaticResource RowTitle}" Text="Length" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.CrossfadeText, Mode=OneWay}" />
+                                </Grid>
                                 <Slider
                                     x:Uid="Playback_CrossfadeLength"
-                                    HorizontalAlignment="Stretch"
-                                    Header="Length"
+                                    AutomationProperties.Name="Length"
                                     IsEnabled="{x:Bind ViewModel.CrossfadeEnabled, Mode=OneWay}"
                                     Maximum="12"
                                     Minimum="1"
                                     StepFrequency="1"
-                                    TickFrequency="1"
-                                    TickPlacement="Outside"
+                                    Style="{StaticResource JfThinSliderStyle}"
                                     Value="{x:Bind ViewModel.CrossfadeSeconds, Mode=TwoWay}" />
-                                <TextBlock Grid.Column="1" MinWidth="40" VerticalAlignment="Bottom" Margin="0,0,0,8" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.CrossfadeText, Mode=OneWay}" TextAlignment="Right" />
-                            </Grid>
+                            </StackPanel>
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -932,14 +948,17 @@
                                     </StackPanel>
                                 </Border>
                             </controls:SettingRow>
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Slider x:Uid="Playback_Preamp" HorizontalAlignment="Stretch" Header="Preamp" Maximum="15" Minimum="-15" StepFrequency="0.5" Value="{x:Bind ViewModel.ReplayGainPreampDb, Mode=TwoWay}" />
-                                <TextBlock Grid.Column="1" MinWidth="64" VerticalAlignment="Bottom" Margin="0,0,0,8" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.ReplayGainPreampText, Mode=OneWay}" TextAlignment="Right" />
-                            </Grid>
+                            <StackPanel>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Uid="Playback_PreampTitle" Style="{StaticResource RowTitle}" Text="Preamp" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.ReplayGainPreampText, Mode=OneWay}" />
+                                </Grid>
+                                <Slider x:Uid="Playback_Preamp" AutomationProperties.Name="Preamp" Maximum="15" Minimum="-15" StepFrequency="0.5" Style="{StaticResource JfThinSliderStyle}" Value="{x:Bind ViewModel.ReplayGainPreampDb, Mode=TwoWay}" />
+                            </StackPanel>
                         </StackPanel>
                     </Border>
 
@@ -957,15 +976,21 @@
                             <!-- Everything below is greyed while the equalizer is off (a disabled parent disables its controls). -->
                             <ContentControl HorizontalContentAlignment="Stretch" IsEnabled="{x:Bind ViewModel.EqEnabled, Mode=OneWay}" IsTabStop="False">
                                 <StackPanel Spacing="12">
-                                    <ComboBox x:Name="PresetBox" x:Uid="Playback_EqPreset" AutomationProperties.Name="Preset" Header="Preset" ItemsSource="{x:Bind ViewModel.Presets}" SelectionChanged="OnPresetChanged" />
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Slider x:Uid="Playback_EqPreamp" MaxWidth="420" HorizontalAlignment="Stretch" Header="Preamp" Maximum="12" Minimum="-12" StepFrequency="0.5" Value="{x:Bind ViewModel.EqPreampDb, Mode=TwoWay}" />
-                                        <TextBlock Grid.Column="1" MinWidth="64" VerticalAlignment="Bottom" Margin="0,0,0,8" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.EqPreampText, Mode=OneWay}" TextAlignment="Right" />
-                                    </Grid>
+                                    <controls:SettingRow>
+                                        <TextBlock x:Uid="Playback_EqPresetTitle" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Preset" />
+                                        <ComboBox x:Name="PresetBox" x:Uid="Playback_EqPreset" VerticalAlignment="Center" AutomationProperties.Name="Preset" ItemsSource="{x:Bind ViewModel.Presets}" SelectionChanged="OnPresetChanged" />
+                                    </controls:SettingRow>
+                                    <StackPanel>
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Uid="Playback_EqPreampTitle" Style="{StaticResource RowTitle}" Text="Preamp" />
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource JfTimeText}" Text="{x:Bind ViewModel.EqPreampText, Mode=OneWay}" />
+                                        </Grid>
+                                        <Slider x:Uid="Playback_EqPreamp" AutomationProperties.Name="Preamp" Maximum="12" Minimum="-12" StepFrequency="0.5" Style="{StaticResource JfThinSliderStyle}" Value="{x:Bind ViewModel.EqPreampDb, Mode=TwoWay}" />
+                                    </StackPanel>
                                     <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollMode="Disabled">
                                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Bands}">
                                             <ItemsRepeater.Layout>
@@ -1301,19 +1326,23 @@
                                 </StackPanel>
                                 <ToggleSwitch x:Uid="Downloads_Metered" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.Name="Pause on Metered Connections" IsOn="{x:Bind ViewModel.Downloads.PauseOnMetered, Mode=TwoWay}" />
                             </Grid>
-                            <Slider
-                                x:Uid="Downloads_AtOnce"
-                                MaxWidth="420"
-                                HorizontalAlignment="Left"
-                                AutomationProperties.Name="Downloads at Once"
-                                Header="Downloads at Once"
-                                Maximum="4"
-                                Minimum="1"
-                                SnapsTo="Ticks"
-                                StepFrequency="1"
-                                TickFrequency="1"
-                                TickPlacement="Outside"
-                                Value="{x:Bind ViewModel.Downloads.AtOnce, Mode=TwoWay}" />
+                            <controls:SettingRow>
+                                <TextBlock x:Uid="Downloads_AtOnceTitle" VerticalAlignment="Center" Style="{StaticResource RowTitle}" Text="Downloads at Once" />
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Slider
+                                        x:Uid="Downloads_AtOnce"
+                                        Width="220"
+                                        AutomationProperties.Name="Downloads at Once"
+                                        Maximum="4"
+                                        Minimum="1"
+                                        SnapsTo="Ticks"
+                                        StepFrequency="1"
+                                        Style="{StaticResource JfThinSliderStyle}"
+                                        TickFrequency="1"
+                                        Value="{x:Bind ViewModel.Downloads.AtOnce, Mode=TwoWay}" />
+                                    <TextBlock MinWidth="16" VerticalAlignment="Center" Style="{StaticResource JfTimeText}" Text="{x:Bind shell:Bind.Number(ViewModel.Downloads.AtOnce), Mode=OneWay}" TextAlignment="Right" />
+                                </StackPanel>
+                            </controls:SettingRow>
                         </StackPanel>
                     </Border>
 
@@ -1701,10 +1730,12 @@
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
                     </ItemsRepeater>
-                    <StackPanel Spacing="2" Visibility="{x:Bind shell:Bind.VisibleIfNone(ViewModel.Extensions.Count), Mode=OneWay}">
-                        <TextBlock x:Uid="Extensions_None" Style="{StaticResource RowTitle}" Text="No Extensions Installed" />
-                        <TextBlock x:Uid="Extensions_NoneHint" Style="{StaticResource JfSecondaryBodyText}" Text="AI Lyrics and Customize come with Jellyfesh; others install from a .jfpkg file." TextWrapping="Wrap" />
-                    </StackPanel>
+                    <Border Style="{StaticResource SettingsGroup}" Visibility="{x:Bind shell:Bind.VisibleIfNone(ViewModel.Extensions.Count), Mode=OneWay}">
+                        <StackPanel Spacing="2">
+                            <TextBlock x:Uid="Extensions_None" Style="{StaticResource RowTitle}" Text="No Extensions Installed" />
+                            <TextBlock x:Uid="Extensions_NoneHint" Style="{StaticResource JfSecondaryBodyText}" Text="AI Lyrics and Customize come with Jellyfesh; others install from a .jfpkg file." TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- ===== About: the version (from the build), the website and the licences where the build knows them, the log folder ===== -->
