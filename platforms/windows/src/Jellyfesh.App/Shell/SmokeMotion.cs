@@ -4,6 +4,7 @@ using Jellyfesh.App.Platform;
 using Jellyfesh.App.Views;
 using Jellyfesh.Core;
 using Jellyfesh.Drawing;
+using Jellyfesh.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -91,6 +92,8 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
         await Task.Delay(400);
         await FilmAsync($"motion-player-close-{level}", window.CloseNowPlaying);
 
+        await RowsAsync(level);
+
         // A sheet and a menu, there and away.
         await Task.Delay(300);
         Task<bool>? asked = null;
@@ -133,6 +136,36 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
 
         await Task.Delay(600);
         await shots.CaptureAsync(window, $"motion-after-haste-{level}", settle: 100);
+    }
+
+    /// <summary>A heart taken away in Favourites: its row goes, and those under it come up.</summary>
+    private async Task RowsAsync(string level)
+    {
+        var core = AppHost.Services.Core;
+        TrackRef[] songs = [.. core.Tracks(new TrackQuery(0, 6, TrackSort.Title)).Select(song => new TrackRef.Library(song.Id))];
+        var loved = core.FavoritesAmong(songs);
+        Heart(songs, true);
+        await RestAsync(() => window.ShowSection("favorites"));
+        var list = (ListViewBase)window.ShownPage!.FindName("FavoriteList");
+        await SmokeTest.UntilAsync(() => list.Items.Count >= songs.Length && list.Items.Take(songs.Length).All(row => row is TrackItem { IsLoaded: true }), "the songs with a heart are listed");
+        await Task.Delay(500);
+        var moved = RowGlide.MovedForSmokeTest;
+        var gone = ((TrackItem)list.Items[1]).Ref!;
+        await FilmAsync($"motion-rows-{level}", () => Heart([gone], false));
+        await SmokeTest.UntilAsync(() => RowGlide.MovedForSmokeTest > moved, "the rows under a heart that was taken come up");
+        Heart([.. songs.Where((_, i) => !loved[i])], false);
+        if (!songs.Contains(gone) || loved[Array.IndexOf(songs, gone)])
+        {
+            Heart([gone], true); // it had one before
+        }
+
+        static void Heart(IEnumerable<TrackRef> songs, bool on)
+        {
+            foreach (var song in songs)
+            {
+                AppHost.Services.Send(new CoreCommand.SetFavorite(song, on));
+            }
+        }
     }
 
     /// <summary>In slow motion: this computer draws a frame in some 50 ms while a sheet or a menu comes, which is a third of its way.</summary>
