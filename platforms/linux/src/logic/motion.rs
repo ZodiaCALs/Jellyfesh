@@ -1115,11 +1115,15 @@ pub fn delayed_progress(elapsed_ms: f64, delay_ms: f64, duration_ms: f64) -> f64
 
 // ---- The stylesheet's part ------------------------------------------------------------------
 
-/// The springs as CSS has them: how long, and a curve that passes its end. GTK's
-/// transitions know no springs; these follow them within two hundredths of the
-/// way (tested below).
-const STANDARD_CSS: (f64, [f32; 4]) = (285.0, [0.185, -0.007, 0.294, 1.082]);
+/// The quick spring as a CSS transition has it: how long, and a curve that passes
+/// its end. GTK's transitions know no springs; this follows it within two
+/// hundredths of the way (tested below). It is for transitions only: see
+/// [`keyframes`].
 const SNAPPY_CSS: (f64, [f32; 4]) = (259.0, [0.278, 0.222, 0.191, 1.354]);
+
+/// In how many steps of even time keyframes go along a spring. Straight from one to
+/// the next they are never much further from it than a hundredth of the way.
+const SPRING_STEPS: u32 = 32;
 
 /// What is pressed like a button: every pill, circle and capsule, but for what is a
 /// row, a line of text or a segment, whose mark moves instead.
@@ -1268,29 +1272,22 @@ fn opening(m: Movement, slow: f64) -> String {
     let mut css = format!("@keyframes {SHOW} {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}\n");
     for (what, name, step) in kinds {
         let mut parts: Vec<String> = Vec::new();
-        if let Some(timing) = drive_css(step.travel, slow) {
-            let num = crate::logic::tokens_css::num;
-            css.push_str(&format!(
-                "@keyframes {name} {{ from {{ transform: translate({}px, {}px) scale({}); }} \
-                 to {{ transform: translate(0px, 0px) scale(1); }} }}\n",
-                num(step.x),
-                num(step.y),
-                num(step.scale),
-            ));
+        if let Some((steps, timing)) = keyframes(step, slow) {
+            css.push_str(&format!("@keyframes {name} {{ {steps} }}\n"));
             parts.push(format!("{name} {timing}"));
         }
-        if let Some(timing) = drive_css(step.fade, slow) {
+        if let Some(timing) = curve_css(step.fade, slow) {
             parts.push(format!("{SHOW} {timing}"));
         }
         css.push_str(&format!("{what} {{ animation: {}; }}\n", parts.join(", ")));
     }
-    if let Some(timing) = drive_css(sheet(m).coming.fade, slow) {
+    if let Some(timing) = curve_css(sheet(m).coming.fade, slow) {
         css.push_str(&format!(
             ".grows floating-sheet > dimming {{ animation: {SHOW} {timing}; }}\n"
         ));
     }
     // Its arrow is no part of what grows: it shows with it.
-    if let Some(timing) = drive_css(popup(m).coming.fade, slow) {
+    if let Some(timing) = curve_css(popup(m).coming.fade, slow) {
         css.push_str(&format!(
             "@keyframes jf-arrow {{ from {{ background-color: transparent; border-color: transparent; }} }}\n\
              popover.grows > arrow {{ animation: jf-arrow {timing}; }}\n"
@@ -1307,16 +1304,54 @@ fn opening(m: Movement, slow: f64) -> String {
     css
 }
 
-/// How a CSS animation goes the way of `drive`; `None`: at once.
-fn drive_css(drive: Drive, slow: f64) -> Option<String> {
-    let (ms, points) = match drive {
-        Drive::Jump => return None,
-        Drive::Spring(spring) if spring == Spring::SNAPPY => SNAPPY_CSS,
-        Drive::Spring(_) => STANDARD_CSS,
-        Drive::Curve { ms, curve } if curve == EXIT => (f64::from(ms), motion::EASE_EXIT),
-        Drive::Curve { ms, .. } => (f64::from(ms), motion::EASE_FLUID),
+/// The keyframes of what travels as `step` says, and how the animation that plays
+/// them goes; `None`: it is in its place at once.
+///
+/// A spring is written out, step by step in even time, and not left to a curve that
+/// passes its ends. GTK divides by the distance between the two keyframes which its
+/// curve is between. Below 0 and above 1 there is only one, and the distance is 0:
+/// what opens in that moment is infinitely large, and the renderer ends the app.
+fn keyframes(step: Step, slow: f64) -> Option<(String, String)> {
+    let num = crate::logic::tokens_css::num;
+    // What it looks like with this share of its way behind it.
+    let look = |share: f64| {
+        let left = 1.0 - share;
+        format!(
+            "{{ transform: translate({}px, {}px) scale({}); }}",
+            num(step.x * left),
+            num(step.y * left),
+            num(1.0 + (step.scale - 1.0) * left),
+        )
     };
-    Some(timing(ms * slow, points))
+    let Drive::Spring(_) = step.travel else {
+        let timing = curve_css(step.travel, slow)?;
+        return Some((format!("from {} to {}", look(0.0), look(1.0)), timing));
+    };
+    let whole = step.travel.ms();
+    let steps: Vec<String> = (0..=SPRING_STEPS)
+        .map(|k| {
+            let time = f64::from(k) / f64::from(SPRING_STEPS);
+            // It rests in its place, and not a thousandth beside it.
+            let share = if k == SPRING_STEPS {
+                1.0
+            } else {
+                step.travel.at(whole * time)
+            };
+            format!("{}% {}", num(time * 100.0), look(share))
+        })
+        .collect();
+    Some((steps.join(" "), format!("{}ms linear", num(whole * slow))))
+}
+
+/// How a CSS animation goes along a curve; `None`: at once. The design's curves stay
+/// between 0 and 1, which [`keyframes`] need.
+fn curve_css(drive: Drive, slow: f64) -> Option<String> {
+    let points = match drive {
+        Drive::Jump => return None,
+        Drive::Curve { curve, .. } if curve == EXIT => motion::EASE_EXIT,
+        Drive::Curve { .. } | Drive::Spring(_) => motion::EASE_FLUID,
+    };
+    Some(timing(drive.ms() * slow, points))
 }
 
 /// The point of a popover that stays where it is while it grows, in hundredths of
@@ -1430,13 +1465,85 @@ mod tests {
     }
 
     #[test]
-    fn the_stylesheets_curves_follow_the_springs() {
-        for (drive, (whole, points)) in [(Drive::STANDARD, STANDARD_CSS), (Drive::SNAPPY, SNAPPY_CSS)] {
-            let curve = CubicBezier::new(points);
-            for ms in (0..600).step_by(5) {
-                let ms = f64::from(ms);
-                let (spring, css) = (drive.at(ms), curve.ease(ms / whole));
-                assert!((spring - css).abs() < 0.02, "{drive:?} at {ms}: {spring} {css}");
+    fn the_stylesheets_curve_follows_the_quick_spring() {
+        let (whole, points) = SNAPPY_CSS;
+        let curve = CubicBezier::new(points);
+        for ms in (0..600).step_by(5) {
+            let ms = f64::from(ms);
+            let (spring, css) = (Drive::SNAPPY.at(ms), curve.ease(ms / whole));
+            assert!((spring - css).abs() < 0.02, "at {ms}: {spring} {css}");
+        }
+    }
+
+    /// The steps of the keyframes `name` in `css`: when, in hundredths of their time,
+    /// how far down and how large.
+    fn steps_of(css: &str, name: &str) -> Vec<(f64, f64, f64)> {
+        let rule = css
+            .lines()
+            .find(|l| l.starts_with(&format!("@keyframes {name} ")))
+            .unwrap();
+        let number = |text: &str| text.trim().parse::<f64>().unwrap();
+        rule.split("% { transform: translate(")
+            .collect::<Vec<_>>()
+            .windows(2)
+            .map(|pair| {
+                let when = number(pair[0].rsplit([' ', '{', '}']).next().unwrap());
+                let (place, rest) = pair[1].split_once(") scale(").unwrap();
+                let down = place.split_once("px, ").unwrap().1.trim_end_matches("px");
+                (when, number(down), number(rest.split_once(')').unwrap().0))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn what_opens_goes_along_its_spring() {
+        let css = css(Movement::Lively, 1.0);
+        for (name, step) in [
+            ("jf-popup", popup(Movement::Lively).coming),
+            ("jf-sheet", sheet(Movement::Lively).coming),
+            ("jf-notice", notice(Movement::Lively).coming),
+        ] {
+            let steps = steps_of(&css, name);
+            assert_eq!(steps.len(), SPRING_STEPS as usize + 1, "{name}");
+            // The stylesheet has four decimals.
+            let scale = (step.scale * 10_000.0).round() / 10_000.0;
+            assert_eq!(steps[0], (0.0, step.y, scale), "{name}");
+            assert_eq!(steps[steps.len() - 1], (100.0, 0.0, 1.0), "{name}");
+            let whole = step.travel.ms();
+            for ms in 0..whole as u32 {
+                let (ms, time) = (f64::from(ms), f64::from(ms) / whole * 100.0);
+                let after = steps.iter().position(|s| s.0 > time).unwrap();
+                let (a, b) = (steps[after - 1], steps[after]);
+                let between = (time - a.0) / (b.0 - a.0);
+                let left = 1.0 - step.travel.at(ms);
+                let down = a.1 + (b.1 - a.1) * between;
+                let size = a.2 + (b.2 - a.2) * between;
+                // A third of a pixel, and a thousandth of the size.
+                assert!((down - step.y * left).abs() < 0.3, "{name} at {ms}: {down}");
+                let spring = 1.0 + (step.scale - 1.0) * left;
+                assert!((size - spring).abs() < 0.001, "{name} at {ms}: {size} {spring}");
+            }
+        }
+    }
+
+    #[test]
+    fn no_animation_leaves_its_keyframes() {
+        // GTK divides by 0 there (see `keyframes`), and the app ends.
+        for m in LEVELS {
+            for slow in [1.0, 10.0] {
+                let css = css(m, slow);
+                for rule in css.split("animation:").skip(1) {
+                    let rule = &rule[..rule.find(';').unwrap()];
+                    for curve in rule.split("cubic-bezier(").skip(1) {
+                        let points: Vec<f64> = curve[..curve.find(')').unwrap()]
+                            .split(", ")
+                            .map(|p| p.parse().unwrap())
+                            .collect();
+                        for way in [points[1], points[3]] {
+                            assert!((0.0..=1.0).contains(&way), "{m:?}: {rule}");
+                        }
+                    }
+                }
             }
         }
     }
@@ -1818,12 +1925,12 @@ mod tests {
     fn what_the_toolkit_opens_grows_as_the_table_says() {
         let lively = css(Movement::Lively, 1.0);
         for part in [
-            "@keyframes jf-popup { from { transform: translate(0px, 0px) scale(0.92); }",
-            "@keyframes jf-sheet { from { transform: translate(0px, 16px) scale(0.92); }",
-            "@keyframes jf-notice { from { transform: translate(0px, 24px) scale(1); }",
-            "popover.grows > contents { animation: jf-popup 285ms cubic-bezier(0.185, -0.007, 0.294, 1.082), \
+            "@keyframes jf-popup { 0% { transform: translate(0px, 0px) scale(0.92); }",
+            "@keyframes jf-sheet { 0% { transform: translate(0px, 16px) scale(0.92); }",
+            "@keyframes jf-notice { 0% { transform: translate(0px, 24px) scale(1); }",
+            "popover.grows > contents { animation: jf-popup 473ms linear, \
              jf-show 140ms cubic-bezier(0.22, 1, 0.36, 1); }",
-            "toast.grows { animation: jf-notice 259ms",
+            "toast.grows { animation: jf-notice 430ms linear",
             ".grows floating-sheet > dimming { animation: jf-show 140ms",
             "popover.corner-75-100 > contents { transform-origin: 75% 100%; }",
         ] {
