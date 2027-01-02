@@ -36,6 +36,12 @@ internal static class Motion
     /// <summary>What waits for the next frame (<see cref="AfterFrame"/>).</summary>
     private static List<Action>? _afterFrame;
 
+    /// <summary>
+    /// How many times longer everything takes: more than one only while the smoke test reads how something comes and goes, on a
+    /// computer without a graphics card, which draws fewer frames than a movement is long.
+    /// </summary>
+    internal static double Slowed { get; set; } = 1;
+
     /// <summary>How much moves now: what a view asks <see cref="Movement"/> with.</summary>
     public static Moving Moving => AppHost.App.Moving;
 
@@ -456,10 +462,10 @@ internal static class Motion
 
     private static void Time(KeyFrameAnimation animation, Pace pace, int delayMs)
     {
-        animation.Duration = TimeSpan.FromMilliseconds(Math.Max(1, pace.Ends));
+        animation.Duration = TimeSpan.FromMilliseconds(Math.Max(1, pace.Ends * Slowed));
         if (delayMs > 0)
         {
-            animation.DelayTime = TimeSpan.FromMilliseconds(delayMs);
+            animation.DelayTime = TimeSpan.FromMilliseconds(delayMs * Slowed);
             animation.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
         }
     }

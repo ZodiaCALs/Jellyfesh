@@ -255,24 +255,43 @@ internal sealed class SmokeDialogs(MainWindow window, SmokeScreenshots? shots, S
         settings.ViewModel.Extensions.Clear();
         settings.ViewModel.Extensions.Add(extension);
         await SmokeTest.FramesAsync(3);
-        var marks = Visuals.All<Controls.ModelRadio>(settings).ToArray();
-        Require(marks.Length == models.Length && marks.Count(m => m.IsChecked == true) == 1 && marks[1].IsChecked == true, $"{marks.Length} models show, {marks.Count(m => m.IsChecked == true)} of them in use");
-        marks[3].StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false });
+        var list = Visuals.All<ItemsRepeater>(settings).First(repeater => ReferenceEquals(repeater.ItemsSource, extension.Models));
+        var inUse = new List<int>();
+        for (var i = 0; i < models.Length; i++)
+        {
+            if ((await MarkAsync(i, 0.5)).IsChecked == true)
+            {
+                inUse.Add(i);
+            }
+        }
+
+        Require(inUse is [1], $"the models in use are {string.Join(", ", inUse)}, not 1");
+        await MarkAsync(3, 0.5);
         await shapes.CheckAsync(window, "the on-device models");
         await pictures.CaptureAsync(window, "models");
         await pictures.SetAppearanceAsync(AppearancePreference.Dark);
         window.ResizeForSmokeTest(ShellLayout.LeastWidth, ShellLayout.LeastHeight);
-        marks[4].StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.3, AnimationDesired = false });
+        await MarkAsync(4, 0.3);
         await pictures.CaptureAsync(window, "models-smallest-dark");
         window.ResizeForSmokeTest(1280, 860);
         await pictures.SetAppearanceAsync(AppearancePreference.Light);
 
         // Choosing one that is not here asks, and the mark waits for the core.
-        new Microsoft.UI.Xaml.Automation.Peers.RadioButtonAutomationPeer(marks[0]).Select();
+        new Microsoft.UI.Xaml.Automation.Peers.RadioButtonAutomationPeer(await MarkAsync(0, 0.3)).Select();
         await LookAsync(() => AppHost.Platform.Open, "models-question");
-        Require(marks[0].IsChecked != true && marks[1].IsChecked == true, "the mark moved before the core said so");
+        Require((await MarkAsync(0, 0.3)).IsChecked != true && (await MarkAsync(1, 0.3)).IsChecked == true, "the mark moved before the core said so");
         await CloseAsync(() => AppHost.Platform.Open);
         settings.ViewModel.Activate(); // what the core has, in the stand-in's place
+
+        // The round mark of a model, which the list makes when its row comes into view.
+        async Task<Controls.ModelRadio> MarkAsync(int i, double at)
+        {
+            var row = list.GetOrCreateElement(i);
+            row.UpdateLayout();
+            row.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = at, AnimationDesired = false });
+            await SmokeTest.FramesAsync(3);
+            return Visuals.All<Controls.ModelRadio>(list.TryGetElement(i) ?? row).First();
+        }
     }
 
     /// <summary>Cancels the question, and waits until Your Account has its place again.</summary>

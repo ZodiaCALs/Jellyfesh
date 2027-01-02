@@ -154,7 +154,9 @@ internal sealed partial class SmokeScroll(MainWindow window)
 
     // ---- measuring ----
 
-    private readonly record struct Frame(double Took, double Busy, int Empty, int Made, int Collected);
+    /// <param name="Made">How many rows were made in it, or given another song.</param>
+    /// <param name="Paused">How long .NET stopped everything in it to collect what is no longer used, and the oldest generation it looked at.</param>
+    private readonly record struct Frame(double Took, double Busy, int Empty, int Made, double Paused, int Generation, long Allocated);
 
     private async Task<List<Frame>> MoveAsync(ListViewBase list, ScrollViewer view, double step, int frames)
     {
@@ -181,16 +183,18 @@ internal sealed partial class SmokeScroll(MainWindow window)
         var frames = new List<Frame>(count);
         var done = new TaskCompletionSource();
         var (at, last, lastBusy) = (0, 0L, 0UL);
-        var (rows, collected) = (0, GC.CollectionCount(0));
+        var (rows, paused, collected, allocated) = (0, GC.GetTotalPauseDuration(), GC.CollectionCount(0), GC.GetAllocatedBytesForCurrentThread());
         void OnRendering(object? sender, object e)
         {
             var now = Stopwatch.GetTimestamp();
             QueryThreadCycleTime(GetCurrentThread(), out var busy);
             if (last != 0)
             {
-                var (madeNow, collectedNow) = (made?.Invoke() ?? 0, GC.CollectionCount(0));
-                frames.Add(new Frame((now - last) * 1000.0 / Stopwatch.Frequency, (busy - lastBusy) / CyclesInMs, empty?.Invoke() ?? 0, madeNow - rows, collectedNow - collected));
-                (rows, collected) = (madeNow, collectedNow);
+                var (madeNow, pausedNow, collectedNow, allocatedNow) = (made?.Invoke() ?? 0, GC.GetTotalPauseDuration(), GC.CollectionCount(0), GC.GetAllocatedBytesForCurrentThread());
+                frames.Add(new Frame(
+                    (now - last) * 1000.0 / Stopwatch.Frequency, (busy - lastBusy) / CyclesInMs, empty?.Invoke() ?? 0, madeNow - rows,
+                    (pausedNow - paused).TotalMilliseconds, collectedNow == collected ? -1 : GC.GetGCMemoryInfo(GCKind.Any).Generation, allocatedNow - allocated));
+                (rows, paused, collected, allocated) = (madeNow, pausedNow, collectedNow, allocatedNow);
             }
 
             (last, lastBusy) = (now, busy);
@@ -216,11 +220,11 @@ internal sealed partial class SmokeScroll(MainWindow window)
         var busy = frames.Sum(f => f.Busy);
         var row = rows > 0 ? string.Create(CultureInfo.InvariantCulture, $", {busy / rows:F2} a row ({busy / rows / _line:F0} lines of text)") : string.Empty;
         AppLog.Write(string.Create(CultureInfo.InvariantCulture,
-            $"timing: scrolling {what}: {took.Count} frames of {took.Average():F1} ms, half within {took[took.Count / 2]:F0}, 95 % within {took[took.Count * 95 / 100]:F0}, the longest {took[^1]:F0}; the window's thread {busy / frames.Count:F1} ms a frame{row}; {frames.Sum(f => f.Made)} rows made; empty rows at most {frames.Max(f => f.Empty)}"));
+            $"timing: scrolling {what}: {took.Count} frames of {took.Average():F1} ms, half within {took[took.Count / 2]:F0}, 95 % within {took[took.Count * 95 / 100]:F0}, the longest {took[^1]:F0}; the window's thread {busy / frames.Count:F1} ms a frame{row}; {frames.Sum(f => f.Made)} rows made; empty rows at most {frames.Max(f => f.Empty)}; {frames.Average(f => f.Allocated) / 1024:F0} KB of .NET's a frame, collected in {frames.Count(f => f.Generation >= 0)} frames, {frames.Count(f => f.Generation == 2)} of them all of it, {frames.Sum(f => f.Paused):F0} ms in all"));
 
         // What was in the longest ones: a hitch is seen where an average is not.
         var longest = frames.Index().OrderByDescending(f => f.Item.Took).Take(3);
-        AppLog.Write($"timing:   the longest: {string.Join("; ", longest.Select(f => string.Create(CultureInfo.InvariantCulture, $"frame {f.Index} {f.Item.Took:F0} ms, the thread {f.Item.Busy:F0} ms, {f.Item.Made} rows made, {f.Item.Collected} collections")))}");
+        AppLog.Write($"timing:   the longest: {string.Join("; ", longest.Select(f => string.Create(CultureInfo.InvariantCulture, $"frame {f.Index} {f.Item.Took:F0} ms, the thread {f.Item.Busy:F0} ms, {f.Item.Made} rows made{(f.Item.Generation < 0 ? "" : $", {f.Item.Paused:F0} ms of it a collection of generation {f.Item.Generation}")}")))}");
     }
 
     /// <summary>How many of the rows in view have nothing to show yet.</summary>

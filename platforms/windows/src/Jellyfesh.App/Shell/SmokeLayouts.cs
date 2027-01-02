@@ -128,7 +128,7 @@ internal sealed class SmokeLayouts(MainWindow window, SmokeScreenshots shots, Sm
     {
         var notice = Visuals.All<Views.NoticePanel>(window.ContentRoot).First(panel => panel.IsShown);
         await SmokeDesktop.PointAtAsync(window, (FrameworkElement)notice.FindName("DismissButton"));
-        Require(notice.IsHeld, "the pointer on a notice does not hold it");
+        await SmokeTest.UntilAsync(() => notice.IsHeld, "the pointer on a notice holds it");
         await SmokeDesktop.ClickAsync();
         await SmokeTest.UntilAsync(() => !notice.IsShown, "Dismiss closes it");
         SmokeDesktop.Park();

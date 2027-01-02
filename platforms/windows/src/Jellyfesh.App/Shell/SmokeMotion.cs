@@ -17,6 +17,9 @@ namespace Jellyfesh.App.Shell;
 /// </summary>
 internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
 {
+    /// <summary>How long a movement in slow motion is looked at.</summary>
+    private const int SlowMs = 2600;
+
     public async Task RunAsync()
     {
         if (!SmokeDesktop.IsThere || !AppHost.App.Player.HasTrack)
@@ -99,13 +102,13 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
             await asked;
         }
 
-        await TraceSheetAsync(level);
+        await SlowedAsync(() => TraceSheetAsync(level));
         if (Visuals.All<Button>(window.BarForSmokeTest).LastOrDefault(b => b.IsLoaded && b.ActualWidth > 0) is { } more)
         {
             await SmokeDesktop.PointAtAsync(window, more);
             await FilmAsync($"motion-menu-{level}", () => _ = SmokeDesktop.ClickAsync(), BarPart(), after: 200);
             await FilmAsync($"motion-menu-away-{level}", () => _ = SmokeDesktop.KeyAsync(Windows.System.VirtualKey.Escape), BarPart());
-            await TraceMenuAsync(level);
+            await SlowedAsync(() => TraceMenuAsync(level));
         }
 
         SmokeDesktop.Park();
@@ -132,6 +135,20 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
         await shots.CaptureAsync(window, $"motion-after-haste-{level}", settle: 100);
     }
 
+    /// <summary>In slow motion: this computer draws a frame in some 50 ms while a sheet or a menu comes, which is a third of its way.</summary>
+    private static async Task SlowedAsync(Func<Task> look)
+    {
+        Motion.Slowed = 6;
+        try
+        {
+            await look();
+        }
+        finally
+        {
+            Motion.Slowed = 1;
+        }
+    }
+
     /// <summary>A sheet again, in numbers: it and what dims the window under it come and go little by little.</summary>
     private async Task TraceSheetAsync(string level)
     {
@@ -140,8 +157,8 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
         (string, PixelRect)[] parts = [("the sheet", new(x + 60, y - 6, 6, 6)), ("the window under it", new(x - 222, y + 104, 6, 6))];
         var dialog = new ContentDialog { Title = "Jellyfesh", Content = new TextBlock { Text = "1 2 3" }, CloseButtonText = AppHost.L.Get("Action_Cancel") };
         Task<bool>? asked = null;
-        await SmokeFilm.TraceAsync(window, $"motion-sheet-{level} comes", () => asked = AskAsync(dialog), parts);
-        await SmokeFilm.TraceAsync(window, $"motion-sheet-{level} goes", dialog.Hide, parts);
+        await SmokeFilm.TraceAsync(window, $"motion-sheet-{level} comes", () => asked = AskAsync(dialog), parts, SlowMs);
+        await SmokeFilm.TraceAsync(window, $"motion-sheet-{level} goes", dialog.Hide, parts, SlowMs);
         if (asked is not null)
         {
             await asked;
@@ -156,8 +173,8 @@ internal sealed class SmokeMotion(MainWindow window, SmokeScreenshots shots)
         await Task.Delay(400);
         var place = SmokeDesktop.PlaceOf(window.Handle, Menu()!);
         (string, PixelRect)[] parts = [("the menu", new(place.X + place.Width - 14, place.Y + (place.Height / 2), 5, 5))]; // beside its words
-        await SmokeFilm.TraceAsync(window, $"motion-menu-{level} goes", () => _ = SmokeDesktop.KeyAsync(Windows.System.VirtualKey.Escape), parts);
-        await SmokeFilm.TraceAsync(window, $"motion-menu-{level} comes", () => _ = SmokeDesktop.ClickAsync(), parts);
+        await SmokeFilm.TraceAsync(window, $"motion-menu-{level} goes", () => _ = SmokeDesktop.KeyAsync(Windows.System.VirtualKey.Escape), parts, SlowMs);
+        await SmokeFilm.TraceAsync(window, $"motion-menu-{level} comes", () => _ = SmokeDesktop.ClickAsync(), parts, SlowMs);
         await SmokeDesktop.KeyAsync(Windows.System.VirtualKey.Escape);
         await Task.Delay(300);
 
