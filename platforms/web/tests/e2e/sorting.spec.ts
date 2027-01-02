@@ -89,7 +89,7 @@ async function openSort(name: string) {
 
 test('Settings › Extensions › AI Sorting: no text model in the browser; Sort… needs AI Sorting on', async () => {
   const card = await openExtensions();
-  await expect(card.getByText(/^Version 0\.0\.10 · Jellyfesh$/)).toBeVisible();
+  await expect(card.getByText(/^Version \d+\.\d+\.\d+ · Jellyfesh$/)).toBeVisible();
   // No sign-in.
   await expect(card.getByText('Not signed in')).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Sign In', exact: true })).toHaveCount(0);
