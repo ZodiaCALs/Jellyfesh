@@ -367,7 +367,7 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 .prelude:disabled .again { display: none; }
 .prelude:hover .again { text-decoration: underline; text-underline-offset: 3px; }
 /* A row of the page that something above links to: clear of the bar at the top. */
-.feature .row[id] { scroll-margin-top: calc(var(--top-h) + 48px); }
+.feature .row[id], .lyrics .row[id] { scroll-margin-top: calc(var(--top-h) + 48px); }
 @media (prefers-color-scheme: dark) {
   .prelude {
     --tile-top: #7299ab; --tile-bottom: #192f46; --shine: #9cc5d659;
@@ -423,10 +423,10 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
 /* Feature rows: words on one side, a framed screen on the other. */
 .feature { position: relative; padding: 96px 0; }
 .feature .head { max-width: 760px; }
-.feature .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 72px); align-items: center; margin-bottom: 80px; }
+.feature .row, .lyrics .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 72px); align-items: center; margin-bottom: 80px; }
 .feature .row.flip .text { order: 2; }
 .feature .row.flip.wide { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-.feature .row .lead { margin-bottom: 0; }
+.feature .row .lead, .lyrics .row .lead { margin-bottom: 0; }
 .feature .row:last-child { margin-bottom: 0; }
 /* A card under a row's words (Export Playlist…). */
 .feature .row .text .follow { margin-top: 28px; }
@@ -595,13 +595,13 @@ footer img { height: 12px; width: auto; opacity: 0.7; }
   .news .cols { grid-template-columns: minmax(0, 1fr); }
   .prelude { min-height: 320px; width: 100%; }
   .sing { grid-template-rows: 320px auto; }
-  .tour .cols, .feature .row { display: block; }
+  .tour .cols, .feature .row, .lyrics .row { display: block; }
   .tour .hold { display: none; }
   .tour .step { min-height: 0; padding: 28px 0; }
   .fx .tour .step { opacity: 1; }
   .tour .step .inline { display: block; margin-top: 18px; }
-  .feature .row .art { margin-top: 32px; }
-  .feature .row { margin-bottom: 64px; }
+  .feature .row .art, .lyrics .row .art { margin-top: 32px; }
+  .feature .row, .lyrics .row { margin-bottom: 64px; }
 }
 @media (max-width: 640px) {
   /* The gallery becomes a row to swipe through, so it doesn't run for screens and screens. */

@@ -102,6 +102,10 @@ PRO_CODES_FILE = "pro-codes.json"
 # servers' invented library: the captions say sample music), as (file stem, caption).
 WEB_SHOTS = [
     ("home-light-desktop", "Home"),
+    # v0.2.0: the lyrics' menu, on a phone too, and signing in to an account.
+    ("lyrics-look-dark-desktop", "Lyrics Look beside the lyrics, dark"),
+    ("lyrics-look-light-phone", "Lyrics Look on a phone"),
+    ("account-sign-in-light-desktop", "Signing in to Jellyfesh Pro"),
     # v0.1.2: the page layouts, the plugin guide and the shortcut keys.
     ("home-top-bar-compact-dark-desktop", "The top bar over a compact Home, dark"),
     ("home-icon-rail-light-desktop", "The places as an icon rail"),
@@ -130,7 +134,9 @@ PAGE_SHOTS = [
                    # v0.1.2: the plugin guide at Add a Source, the top bar over a compact Home, the
                    # shortcut keys, and the mini player's layouts (at twice their pixels).
                    "plugin-guide-source", "home-top-bar-compact", "shortcut-keys",
-                   "mini-player-card", "mini-player-cover", "mini-player-bar")
+                   "mini-player-card", "mini-player-cover", "mini-player-bar",
+                   # v0.2.0: the lyrics' menu, and the devices of an account.
+                   "lyrics-look", "your-account")
       for look in ("light", "dark")],
     ("now-playing-artwork-light-desktop", "now-playing-artwork-light-desktop", None),
     ("now-playing-misty-dark-desktop", "now-playing-misty-dark-desktop", None),
